@@ -1,0 +1,14 @@
+[
+  {"maximize": true},
+  {"wait": 5000},
+  {"click": "Continue"},
+  {"wait": 4000},
+  {"click": "", "selector": "[data-testid=chat-input]"},
+  {"type": "Write me a hello world"},
+  {"wait": 500},
+  {"key": "Enter"},
+  {"wait": 8000},
+  {"eval": "({url: location.href, recents: (document.querySelector('[data-testid=sidebar-recents]')||{}).outerHTML?.slice(0, 3000)})"},
+  {"shot": "chat-sent"},
+  {"quit": true}
+]

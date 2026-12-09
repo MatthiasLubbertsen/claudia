@@ -91,6 +91,11 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
           page().sendInputEvent({ type: 'keyUp', keyCode: step.key, modifiers: step.modifiers || [] });
         }
         else if (step.settings) openSettings();
+        else if (step.spawn) {
+          // A second Claudia with these args, like the OS does for a claude:// link.
+          const child = require('child_process').spawn(process.execPath, ['--no-sandbox', ...step.spawn], { env: process.env, stdio: 'ignore', detached: true });
+          child.unref();
+        }
         else if (step.shot) {
           const file = path.join(outDir, `${step.shot}.png`);
           if (step.window === 'settings') {

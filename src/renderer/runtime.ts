@@ -192,7 +192,10 @@ function boot() {
         },
       },
       assetUrl: (p) => data.assetBase + p.split('/').map(encodeURIComponent).join('/'),
-      toast: (text, opts) => track(showToast(text, opts)),
+      toast: (text, opts) => {
+        const t = showToast(text, opts);
+        return Object.assign(track(t), { update: t.update });
+      },
       log: (...args) => bridge.log('info', `[${id}] ${fmt(args)}`),
     };
   }

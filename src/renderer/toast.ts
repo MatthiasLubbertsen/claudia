@@ -21,10 +21,12 @@ function ensureHost(): HTMLDivElement {
   return host;
 }
 
+export type ToastHandle = (() => void) & { update(text: string): void };
+
 export function showToast(
   text: string,
   opts: { timeoutMs?: number; action?: { label: string; run: () => void } } = {},
-): () => void {
+): ToastHandle {
   const el = document.createElement('div');
   el.setAttribute('role', 'status');
   Object.assign(el.style, {
@@ -71,5 +73,5 @@ export function showToast(
   }
   ensureHost().appendChild(el);
   if (opts.timeoutMs !== 0) timer = setTimeout(close, opts.timeoutMs ?? 4000);
-  return close;
+  return Object.assign(close, { update: (t: string) => void (label.textContent = t) });
 }

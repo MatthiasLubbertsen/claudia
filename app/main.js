@@ -25,7 +25,7 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
 // src/main/index.ts
 var import_node_fs12 = __toESM(require("node:fs"));
 var import_node_path13 = __toESM(require("node:path"));
-var import_electron7 = require("electron");
+var import_electron8 = require("electron");
 
 // src/main/claudeFinder.ts
 var import_node_child_process = require("node:child_process");
@@ -181,20 +181,20 @@ function findSquirrel() {
   return null;
 }
 function findMac() {
-  for (const app5 of ["/Applications/Claude.app", import_node_path2.default.join(import_node_os2.default.homedir(), "Applications", "Claude.app")]) {
-    const resources = import_node_path2.default.join(app5, "Contents", "Resources");
+  for (const app6 of ["/Applications/Claude.app", import_node_path2.default.join(import_node_os2.default.homedir(), "Applications", "Claude.app")]) {
+    const resources = import_node_path2.default.join(app6, "Contents", "Resources");
     if (!hasAsar(resources)) continue;
     const asar = import_node_path2.default.join(resources, "app.asar");
     let electron2 = "";
     try {
       const plist = import_node_fs.default.readFileSync(
-        import_node_path2.default.join(app5, "Contents", "Frameworks", "Electron Framework.framework", "Resources", "Info.plist"),
+        import_node_path2.default.join(app6, "Contents", "Frameworks", "Electron Framework.framework", "Resources", "Info.plist"),
         "utf8"
       );
       electron2 = /<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1] ?? "";
     } catch {
     }
-    return { kind: "mac", resources, asar, exe: app5, version: readPackageVersion(asar), electron: electron2 };
+    return { kind: "mac", resources, asar, exe: app6, version: readPackageVersion(asar), electron: electron2 };
   }
   return null;
 }
@@ -1526,9 +1526,121 @@ var meta_default2 = {
   liveSettings: ["sans", "serif", "mono", "sansFile", "scale"]
 };
 
+// src/plugins/AutoSend/meta.ts
+var meta_default3 = {
+  id: "AutoSend",
+  pluginName: "Auto Send",
+  description: "When you open a claude:// link that starts a new chat with a prompt (claude://claude.ai/new?q=…), send that prompt for you after a short countdown you can cancel. Only prompts from links you opened, never anything else.",
+  defaultEnabled: false,
+  settings: {
+    delay: {
+      type: "number",
+      label: "Countdown (seconds)",
+      description: "Time to read the prompt and cancel. Typing or clicking in the box also cancels.",
+      default: 3,
+      min: 0,
+      max: 30,
+      step: 1
+    }
+  },
+  liveSettings: ["delay"],
+  note: 'Links have to open in Claudia (Claudia Settings → Claudia → "Open claude:// links in Claudia"). A link from a web page can carry any prompt, so keep a delay you can react to.'
+};
+
+// src/plugins/AutoSend/main.ts
+var import_electron7 = require("electron");
+var CLAUDE_Q_LIMIT = 14336;
+var FRESH_MS = 6e4;
+var pending = null;
+var armed = null;
+var log2 = () => {
+};
+function normalize(text) {
+  return text.replace(/\s+/g, " ").trim();
+}
+function linkPrompt(arg) {
+  if (!/^claude:/i.test(arg)) return null;
+  let url;
+  try {
+    url = new URL(arg);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "claude:" || url.host !== "claude.ai" || url.pathname !== "/new") return null;
+  const q = url.searchParams.get("q");
+  if (!q || !normalize(q)) return null;
+  return q.slice(0, CLAUDE_Q_LIMIT);
+}
+function scan(argv) {
+  for (const arg of argv) {
+    const prompt = linkPrompt(arg);
+    if (prompt !== null) {
+      pending = { prompt, at: Date.now() };
+      log2(`link prompt received (${prompt.length} chars)`);
+    }
+  }
+}
+function fresh() {
+  if (pending && Date.now() - pending.at > FRESH_MS) pending = null;
+  return pending;
+}
+var onSecondInstance = (_e, argv) => scan(argv);
+var onOpenUrl = (_e, url) => scan([url]);
+var listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  import_electron7.app.on("second-instance", onSecondInstance);
+  import_electron7.app.on("open-url", onOpenUrl);
+}
+var main_default2 = {
+  id: "AutoSend",
+  boot(ctx) {
+    log2 = ctx.log;
+    scan(process.argv);
+    listen();
+  },
+  ready(ctx) {
+    log2 = ctx.log;
+    listen();
+    return () => {
+      import_electron7.app.off("second-instance", onSecondInstance);
+      import_electron7.app.off("open-url", onOpenUrl);
+      listening = false;
+      pending = null;
+      armed = null;
+    };
+  },
+  rpc: {
+    /** Is a link prompt waiting? (No text: the page has to show it first.) */
+    pending() {
+      return !!fresh();
+    },
+    /** The page's composer holds `text`. If it's the link's prompt, it may be sent once. */
+    claim(ctx, [text], sender) {
+      const p = fresh();
+      if (!p || typeof text !== "string") return null;
+      if (normalize(text) !== normalize(p.prompt)) return null;
+      pending = null;
+      const delay = Number(ctx.settings().delay);
+      const delayMs = Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1e3;
+      armed = { contentsId: sender.id, until: Date.now() + delayMs + 15e3 };
+      return { delayMs };
+    },
+    /** Presses Enter in the page, as the keyboard would. Fallback when there's no send button. */
+    enter(_ctx, _args, sender) {
+      const ok = !!armed && armed.contentsId === sender.id && Date.now() < armed.until;
+      armed = null;
+      if (!ok) return false;
+      for (const type of ["keyDown", "char", "keyUp"]) sender.sendInputEvent({ type, keyCode: type === "char" ? "\r" : "Enter" });
+      return true;
+    }
+  }
+};
+
 // claudia:claudia:plugins/main
-var metas2 = [meta_default, meta_default2];
-var mains2 = [main_default];
+var metas2 = [meta_default, meta_default2, meta_default3];
+var mains2 = [main_default, main_default2];
 
 // claudia:claudia:themes
 var claudia_themes_default = { "amoled": { "name": "AMOLED", "description": "True black, for OLED screens", "author": "Claudia", "palette": { "background": "#000000", "sidebar": "#000000", "surface": "#0a0a0a", "popover": "#121212", "text": "#ececec", "subtext": "#b4b4b4", "muted": "#7d7d7d", "border": "#222222", "accent": "#d97757", "brand": "#d97757", "userMessage": "#161616", "danger": "#ff6b6b", "success": "#5fd38d", "warning": "#f5c451" } }, "catppuccin-frappe": { "name": "Catppuccin Frappé", "description": "Soothing pastel, muted dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#303446", "sidebar": "#292c3c", "surface": "#292c3c", "popover": "#414559", "text": "#c6d0f5", "subtext": "#b5bfe2", "muted": "#737994", "border": "#414559", "accent": "#ca9ee6", "brand": "#ef9f76", "userMessage": "#414559", "danger": "#e78284", "success": "#a6d189", "warning": "#e5c890" } }, "catppuccin-latte": { "name": "Catppuccin Latte", "description": "Soothing pastel, light", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "catppuccin-macchiato": { "name": "Catppuccin Macchiato", "description": "Soothing pastel, medium dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#24273a", "sidebar": "#1e2030", "surface": "#1e2030", "popover": "#363a4f", "text": "#cad3f5", "subtext": "#b8c0e0", "muted": "#6e738d", "border": "#363a4f", "accent": "#c6a0f6", "brand": "#f5a97f", "userMessage": "#363a4f", "danger": "#ed8796", "success": "#a6da95", "warning": "#eed49f" } }, "catppuccin-mocha": { "name": "Catppuccin Mocha", "description": "Soothing pastel, darkest", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } }, "catppuccin": { "name": "Catppuccin (follows light/dark)", "description": "Latte in light mode, Mocha in dark mode", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "light": { "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "dark": { "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } } }, "gruvbox-dark": { "name": "Gruvbox Dark", "description": "Warm retro colors", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#282828", "sidebar": "#1d2021", "surface": "#32302f", "popover": "#3c3836", "text": "#ebdbb2", "subtext": "#d5c4a1", "muted": "#928374", "border": "#504945", "accent": "#fabd2f", "brand": "#fe8019", "userMessage": "#3c3836", "danger": "#fb4934", "success": "#b8bb26", "warning": "#fabd2f" } }, "gruvbox-light": { "name": "Gruvbox Light", "description": "Warm retro colors, light", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#fbf1c7", "sidebar": "#f2e5bc", "surface": "#f9f5d7", "popover": "#fbf1c7", "text": "#3c3836", "subtext": "#504945", "muted": "#7c6f64", "border": "#d5c4a1", "accent": "#076678", "brand": "#af3a03", "userMessage": "#ebdbb2", "danger": "#9d0006", "success": "#79740e", "warning": "#b57614" } }, "nord-light": { "name": "Nord Light", "description": "Snow Storm with Frost accents", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#eceff4", "sidebar": "#e5e9f0", "surface": "#f2f4f8", "popover": "#ffffff", "text": "#2e3440", "subtext": "#3b4252", "muted": "#6c7a92", "border": "#d8dee9", "accent": "#5e81ac", "brand": "#d08770", "userMessage": "#e5e9f0", "danger": "#bf616a", "success": "#6b8f4e", "warning": "#c08a2e" } }, "nord": { "name": "Nord", "description": "Arctic, north-bluish (dark)", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#2e3440", "sidebar": "#272c36", "surface": "#3b4252", "popover": "#3b4252", "text": "#eceff4", "subtext": "#d8dee9", "muted": "#8a93a6", "border": "#434c5e", "accent": "#88c0d0", "brand": "#d08770", "userMessage": "#3b4252", "danger": "#bf616a", "success": "#a3be8c", "warning": "#ebcb8b" } } };
@@ -1578,7 +1690,7 @@ function main() {
   const claude = findClaude();
   if (flags.has("--claudia-official")) {
     launchOfficialClaude(claude, claudeLinksIn(process.argv));
-    import_electron7.app.exit(0);
+    import_electron8.app.exit(0);
     return;
   }
   if (!claude) return failSafe("not-found", "Claude Desktop is not installed (or not where Claudia looks).", null);
@@ -1589,9 +1701,9 @@ function main() {
     return failSafe("crash-loop", `Claude ${claude.version} failed to start in Claudia 3 times in a row.`, claude);
   }
   import_node_fs12.default.mkdirSync(paths.profile, { recursive: true });
-  import_electron7.app.setPath("userData", paths.profile);
-  import_electron7.app.setAppLogsPath(import_node_path13.default.join(paths.logs, "claude"));
-  if (process.platform === "win32") import_electron7.app.setAppUserModelId(CLAUDIA_AUMID);
+  import_electron8.app.setPath("userData", paths.profile);
+  import_electron8.app.setAppLogsPath(import_node_path13.default.join(paths.logs, "claude"));
+  if (process.platform === "win32") import_electron8.app.setAppUserModelId(CLAUDIA_AUMID);
   const settings = settingsStore.load();
   try {
     prepareNatives(claude);
@@ -1626,29 +1738,29 @@ function main() {
   const openSettings = () => openSettingsWindow(appDir);
   const focusedClaudePage = () => {
     const pages2 = pluginHost.pages();
-    const focused = import_electron7.webContents.getFocusedWebContents();
+    const focused = import_electron8.webContents.getFocusedWebContents();
     return focused && pages2.includes(focused) ? focused : pages2[0];
   };
   const restart = (safe = false) => {
     const args = process.argv.slice(1).filter((a) => !/^claude:\/\//i.test(a));
-    import_electron7.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
-    import_electron7.app.exit(0);
+    import_electron8.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
+    import_electron8.app.exit(0);
   };
   const openOfficial = () => launchOfficialClaude(claude);
   setMenuHandlers({
     openSettings,
     reload: () => focusedClaudePage()?.reload(),
     toggleDevTools: () => {
-      const c = import_electron7.webContents.getFocusedWebContents() ?? focusedClaudePage();
+      const c = import_electron8.webContents.getFocusedWebContents() ?? focusedClaudePage();
       c?.toggleDevTools();
     },
     openOfficial,
-    openLogs: () => void import_electron7.shell.openPath(paths.logs),
+    openLogs: () => void import_electron8.shell.openPath(paths.logs),
     safeMode: () => restart(true)
   });
   pluginHost.boot();
-  import_electron7.app.once("ready", () => {
-    if (import_electron7.app.hasSingleInstanceLock()) {
+  import_electron8.app.once("ready", () => {
+    if (import_electron8.app.hasSingleInstanceLock()) {
       const prev = readState().boot;
       const same = prev && prev.claudeVersion === claude.version && prev.claudiaVersion === CLAUDIA_VERSION;
       writeState({
@@ -1656,7 +1768,7 @@ function main() {
       });
       setTimeout(() => succeed("still running after a minute"), 6e4).unref();
       setTimeout(() => {
-        if (!succeeded && earlyError && import_electron7.BrowserWindow.getAllWindows().length === 0) {
+        if (!succeeded && earlyError && import_electron8.BrowserWindow.getAllWindows().length === 0) {
           failSafe("no-window", `Claude did not open a window and threw: ${String(earlyError)}`, claude);
         }
       }, 45e3).unref();
@@ -1683,7 +1795,7 @@ function main() {
       });
       pluginHost.ready();
       const hook = process.env.CLAUDIA_TEST_HOOK;
-      if (hook) require(hook)({ app: import_electron7.app, BrowserWindow: import_electron7.BrowserWindow, webContents: import_electron7.webContents, pluginHost, settingsStore, paths, log, openSettings });
+      if (hook) require(hook)({ app: import_electron8.app, BrowserWindow: import_electron8.BrowserWindow, webContents: import_electron8.webContents, pluginHost, settingsStore, paths, log, openSettings });
     } catch (e) {
       log.error("Claudia setup after ready failed; continuing without plugins:", e);
     }

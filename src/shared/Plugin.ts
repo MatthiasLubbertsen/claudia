@@ -54,8 +54,11 @@ export interface ClaudiaAPI {
   };
   /** URL of a file in Claudia's app folder, served over claudia:// (bypasses CSP). */
   assetUrl(path: string): string;
-  /** Small non-blocking notice in the corner of the window. */
-  toast(text: string, opts?: { timeoutMs?: number; action?: { label: string; run: () => void } }): () => void;
+  /** Small non-blocking notice in the corner of the window. timeoutMs 0 keeps it up. Call the result to close it. */
+  toast(
+    text: string,
+    opts?: { timeoutMs?: number; action?: { label: string; run: () => void } },
+  ): (() => void) & { update(text: string): void };
   log(...args: unknown[]): void;
 }
 

@@ -324,8 +324,105 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     }
   };
 
+  // src/plugins/AutoSend/index.ts
+  var COMPOSER = '[data-testid="chat-input"]';
+  var SEND = '[data-testid="chat-input-send"]';
+  var WAIT_MS = 15e3;
+  var AutoSend = class extends ClaudiaPlugin {
+    run = 0;
+    // bumps when the page really changes, so an old attempt stops
+    path = "";
+    key = "";
+    start() {
+      this.api.onNavigate((url) => {
+        const q = url.searchParams.get("q");
+        if (url.pathname === this.path && !q) return;
+        const key = url.pathname + (q ? `?${q}` : "");
+        if (key === this.key) return;
+        this.path = url.pathname;
+        this.key = key;
+        const id = ++this.run;
+        if (/\/new\/?$/.test(url.pathname)) void this.attempt(id);
+      });
+    }
+    alive(id) {
+      return id === this.run && !this.api.signal.aborted;
+    }
+    composerText() {
+      const el = document.querySelector(COMPOSER);
+      if (!el) return null;
+      return (el.innerText || el.textContent || "").trim() || null;
+    }
+    async attempt(id) {
+      if (!await this.api.main.call("pending").catch(() => false)) return;
+      const deadline = Date.now() + WAIT_MS;
+      let claim = null;
+      let text = null;
+      while (this.alive(id) && Date.now() < deadline) {
+        text = this.composerText();
+        if (text) {
+          claim = await this.api.main.call("claim", text).catch(() => null);
+          if (claim) break;
+        }
+        await sleep(250);
+      }
+      if (!claim || !text || !this.alive(id)) return;
+      const sent = await this.countdown(id, claim.delayMs);
+      if (!sent) return;
+      if (!this.alive(id) || this.composerText() !== text) return this.cancelled("the message changed");
+      await this.send();
+    }
+    /** Resolves true when the countdown ran out, false if anything cancelled it. */
+    countdown(id, ms) {
+      if (ms <= 0) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const ac = new AbortController();
+        let left = Math.ceil(ms / 1e3);
+        const label = () => `Sending the prompt from your link in ${left}s`;
+        const finish = (ok, why) => {
+          ac.abort();
+          clearInterval(tick);
+          toast();
+          if (!ok && why) this.cancelled(why);
+          resolve(ok);
+        };
+        const toast = this.api.toast(label(), { timeoutMs: 0, action: { label: "Cancel", run: () => finish(false) } });
+        const tick = setInterval(() => {
+          if (!this.alive(id)) return finish(false);
+          left -= 1;
+          if (left <= 0) return finish(true);
+          toast.update(label());
+        }, 1e3);
+        const opts = { capture: true, signal: ac.signal };
+        document.addEventListener("keydown", (e) => {
+          if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) finish(false, "you started typing");
+        }, opts);
+        document.addEventListener("pointerdown", (e) => {
+          if (e.target?.closest?.(COMPOSER)) finish(false, "you clicked in the message");
+        }, opts);
+        this.api.signal.addEventListener("abort", () => finish(false), { signal: ac.signal });
+      });
+    }
+    cancelled(why) {
+      this.api.toast(`Not sent: ${why}.`, { timeoutMs: 2500 });
+    }
+    async send() {
+      const btn = document.querySelector(SEND);
+      if (btn && !btn.disabled) {
+        btn.click();
+        this.log("sent the link prompt");
+        return;
+      }
+      const box = document.querySelector(COMPOSER);
+      box?.focus();
+      const ok = await this.api.main.call("enter").catch(() => false);
+      this.log(ok ? "sent the link prompt (Enter)" : "could not send the link prompt");
+    }
+  };
+  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
   // claudia:claudia:plugins/renderer
-  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts };
+  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend };
 
   // src/shared/settings.ts
   var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -426,7 +523,7 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     }
     ensureHost().appendChild(el);
     if (opts.timeoutMs !== 0) timer = setTimeout(close, opts.timeoutMs ?? 4e3);
-    return close;
+    return Object.assign(close, { update: (t) => void (label.textContent = t) });
   }
 
   // src/renderer/runtime.ts
@@ -568,7 +665,10 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
           }
         },
         assetUrl: (p) => data.assetBase + p.split("/").map(encodeURIComponent).join("/"),
-        toast: (text, opts) => track(showToast(text, opts)),
+        toast: (text, opts) => {
+          const t = showToast(text, opts);
+          return Object.assign(track(t), { update: t.update });
+        },
         log: (...args) => bridge.log("info", `[${id}] ${fmt(args)}`)
       };
     }
