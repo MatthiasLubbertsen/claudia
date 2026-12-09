@@ -21,6 +21,16 @@ export type PluginMeta = {
 /** What a renderer plugin gets from Claudia. Everything registered here is undone on stop. */
 export interface ClaudiaAPI {
   readonly id: string;
+  /** Read-only facts about where the plugin runs. */
+  readonly env: {
+    platform: string;
+    claudeVersion: string;
+    claudiaVersion: string;
+    /** Every theme Claudia knows (shipped + the user's). */
+    themes: { id: string; source: string; theme: Record<string, unknown> }[];
+  };
+  /** URL for a file the user picked in one of this plugin's 'file' settings (null if none). */
+  userFileUrl(key: string): Promise<string | null>;
   /** Aborted when the plugin stops. Pass it to addEventListener(..., { signal }). */
   readonly signal: AbortSignal;
   /** Add or replace an owned stylesheet; null removes it. CSP-proof (constructable sheets). */

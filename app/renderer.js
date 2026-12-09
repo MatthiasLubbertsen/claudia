@@ -1,7 +1,331 @@
 "use strict";
 (() => {
+  // src/shared/Plugin.ts
+  var ClaudiaPlugin = class {
+    constructor(api, config) {
+      this.api = api;
+      this.config = config;
+    }
+    stop() {
+    }
+    /** Called instead of a restart when every changed key is in meta.liveSettings. */
+    onSettingsChange(_changed) {
+    }
+    log = (...args) => this.api.log(...args);
+  };
+
+  // src/plugins/Themes/compile.ts
+  function parseColor(input) {
+    const s = input.trim().toLowerCase();
+    let m = /^#([0-9a-f]{3,8})$/.exec(s);
+    if (m) {
+      let h = m[1];
+      if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
+      if (h.length !== 6 && h.length !== 8) return null;
+      const n = (i) => Number.parseInt(h.slice(i, i + 2), 16);
+      return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
+    }
+    m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s);
+    if (m) {
+      const a = m[4] === void 0 ? 1 : m[4].endsWith("%") ? Number.parseFloat(m[4]) / 100 : Number.parseFloat(m[4]);
+      return [Number(m[1]), Number(m[2]), Number(m[3]), a];
+    }
+    return null;
+  }
+  var clamp = (n, lo = 0, hi = 255) => Math.min(hi, Math.max(lo, n));
+  var hex2 = (n) => Math.round(clamp(n)).toString(16).padStart(2, "0");
+  function toHex([r, g, b, a]) {
+    return `#${hex2(r)}${hex2(g)}${hex2(b)}${a < 1 ? hex2(a * 255) : ""}`;
+  }
+  function mix(a, b, t) {
+    const x = parseColor(a);
+    const y = parseColor(b);
+    if (!x || !y) return a;
+    return toHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t, 1]);
+  }
+  function withAlpha(color, alpha) {
+    const c = parseColor(color);
+    return c ? toHex([c[0], c[1], c[2], alpha]) : color;
+  }
+  function luminance(color) {
+    const c = parseColor(color);
+    if (!c) return 0;
+    const lin = (v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  }
+  function contrast(a, b) {
+    const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  }
+  var isDark = (color) => luminance(color) < 0.2;
+  function onColor(fill, dark = "#111111", light = "#ffffff") {
+    return contrast(fill, light) >= contrast(fill, dark) ? light : dark;
+  }
+  var GRAY = {
+    0: "#ffffff",
+    10: "#fcfcfc",
+    20: "#f9f9f9",
+    30: "#f6f6f6",
+    40: "#f3f3f3",
+    50: "#efefef",
+    60: "#ececec",
+    70: "#e9e9e9",
+    80: "#e6e6e6",
+    90: "#e3e3e3",
+    100: "#e0e0e0",
+    150: "#d1d1d1",
+    200: "#c2c2c2",
+    250: "#b3b3b3",
+    300: "#a4a4a4",
+    350: "#959595",
+    400: "#878787",
+    450: "#797979",
+    500: "#6b6b6b",
+    550: "#5e5e5e",
+    600: "#515151",
+    650: "#444444",
+    700: "#383838",
+    750: "#2c2c2c",
+    800: "#202020",
+    810: "#1e1e1e",
+    820: "#1c1c1c",
+    830: "#1a1a1a",
+    840: "#181818",
+    850: "#151515",
+    860: "#131313",
+    870: "#111111",
+    880: "#0f0f0f",
+    890: "#0d0d0d",
+    900: "#0b0b0b"
+  };
+  var STEPS = Object.keys(GRAY).map(Number);
+  var stepT = (n) => (255 - parseColor(GRAY[n])[0]) / (255 - 11);
+  var ACCENT_STEPS = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900];
+  function accentRamp(accent) {
+    const out = {};
+    for (const n of ACCENT_STEPS) {
+      out[n] = n < 450 ? mix(accent, "#ffffff", (450 - n) / 400 * 0.92) : n === 450 ? accent : mix(accent, "#000000", (n - 450) / 450 * 0.8);
+    }
+    return out;
+  }
+  function roleRamp(name, color) {
+    const ramp = accentRamp(color);
+    return ACCENT_STEPS.map((n) => `--cds-role-${name}-${n}: ${ramp[n]}`);
+  }
+  function paletteVars(p) {
+    const dark = isDark(p.background);
+    const bg = p.background;
+    const fg = p.text;
+    const sidebar = p.sidebar ?? (dark ? mix(bg, "#000000", 0.25) : mix(bg, fg, 0.035));
+    const surface = p.surface ?? (dark ? mix(bg, fg, 0.06) : mix(bg, "#ffffff", 0.6));
+    const popover = p.popover ?? (dark ? mix(bg, fg, 0.09) : "#ffffff");
+    const subtext = p.subtext ?? mix(fg, bg, 0.28);
+    const muted = p.muted ?? mix(fg, bg, 0.5);
+    const border = p.border ?? withAlpha(fg, 0.12);
+    let accentText = p.accent;
+    for (let i = 0; i < 6 && contrast(accentText, bg) < 3.2; i++) accentText = mix(accentText, fg, 0.25);
+    const brand = p.brand ?? p.accent;
+    const out = [];
+    const [light, darkest] = dark ? [fg, bg] : [bg, fg];
+    for (const n of STEPS) {
+      const t = stepT(n);
+      out.push(`--cds-neutral-${n}: ${mix(bg, fg, t)}`);
+      out.push(`--cds-gray-${n}: ${mix(light, darkest, t)}`);
+    }
+    const ramp = accentRamp(p.accent);
+    for (const n of ACCENT_STEPS) out.push(`--cds-role-accent-${n}: ${ramp[n]}`);
+    out.push(`--cds-role-accent-fill: ${p.accent}`, `--cds-role-accent-fill-hover: ${mix(p.accent, dark ? "#ffffff" : "#000000", 0.12)}`);
+    if (p.danger) out.push(...roleRamp("danger", p.danger));
+    if (p.success) out.push(...roleRamp("success", p.success));
+    if (p.warning) out.push(...roleRamp("warning", p.warning));
+    [0.05, 0.1, 0.2, 0.35, 0.5, 0.6, 0.7, 0.85, 0.95].forEach((a, i) => out.push(`--cds-alpha-${i + 1}: ${withAlpha(fg, a)}`));
+    out.push(
+      `--cds-surface-0: ${sidebar}`,
+      `--cds-surface-1: ${bg}`,
+      `--cds-surface-2: ${surface}`,
+      `--cds-surface-3: ${popover}`,
+      `--cds-surface-popover: ${popover}`,
+      `--cds-surface-panel: ${surface}`,
+      `--cds-surface-sidebar: ${sidebar}`,
+      `--cds-page-bg: ${bg}`,
+      `--cds-wash-ink: ${fg}`,
+      `--cds-text-primary: ${fg}`,
+      `--cds-text-secondary: ${subtext}`,
+      `--cds-text-muted: ${muted}`,
+      `--cds-solid-primary: ${fg}`,
+      `--cds-solid-secondary: ${subtext}`,
+      `--cds-solid-muted: ${muted}`,
+      `--cds-border: ${border}`,
+      `--cds-border-strong: ${p.border ? mix(p.border, fg, 0.2) : withAlpha(fg, 0.2)}`,
+      `--cds-border-stronger: ${withAlpha(fg, 0.4)}`,
+      `--cds-text-accent: ${accentText}`,
+      `--cds-fill-accent: ${p.accent}`,
+      `--cds-fill-accent-hover: ${mix(p.accent, dark ? "#ffffff" : "#000000", 0.12)}`,
+      `--cds-on-accent: ${p.onAccent ?? onColor(p.accent)}`,
+      `--cds-fill-brand: ${brand}`,
+      `--cds-fill-brand-hover: ${mix(brand, dark ? "#ffffff" : "#000000", 0.12)}`,
+      `--cds-fill-brand-icon-only: ${brand}`,
+      `--cds-on-brand: ${p.onBrand ?? onColor(brand)}`,
+      `--cds-clay: ${brand}`,
+      `--cds-clay-emphasized: ${brand}`,
+      `--cds-tooltip-bg: ${fg}`,
+      `--cds-tooltip-fg: ${bg}`,
+      `color-scheme: ${dark ? "dark" : "light"}`
+    );
+    if (p.userMessage) out.push(`--cds-bg-user-message: ${p.userMessage}`);
+    if (p.danger) out.push(`--cds-text-danger: ${p.danger}`, `--cds-fill-danger: ${p.danger}`, `--cds-on-danger: ${onColor(p.danger)}`);
+    if (p.success) out.push(`--cds-text-success: ${p.success}`, `--cds-fill-success: ${p.success}`, `--cds-on-success: ${onColor(p.success)}`);
+    if (p.warning) out.push(`--cds-text-warning: ${p.warning}`, `--cds-fill-warning: ${p.warning}`, `--cds-on-warning: ${onColor(p.warning)}`);
+    return out;
+  }
+  var CSS_VALUE = /^[^;{}<>]*$/;
+  var safeVar = (k, v) => /^--[\w-]+$/.test(k) && CSS_VALUE.test(v);
+  function pickPalette(theme, mode) {
+    const valid = (p) => !!p && typeof p === "object" && typeof p.background === "string" && typeof p.text === "string" && typeof p.accent === "string";
+    const byMode = theme[mode]?.palette;
+    if (valid(byMode)) return byMode;
+    if (valid(theme.palette)) return theme.palette;
+    const other = theme[mode === "light" ? "dark" : "light"]?.palette;
+    return valid(other) ? other : null;
+  }
+  function tokenSelector(dark) {
+    const list = [":root", ":root[data-mode]", ".cds-root", ".cds-root[data-mode]", "[data-cds-theme]", "[data-code-theme-ground]"];
+    if (dark) list.push(".cds-dark-scope", ".cds-dark-scope[data-mode]");
+    return list.join(",\n");
+  }
+  function compileTheme(theme, mode) {
+    const palette = pickPalette(theme, mode);
+    const decls = palette ? paletteVars(palette) : [];
+    const fonts = theme.fonts ?? {};
+    const font = (v) => v && CSS_VALUE.test(v) ? v : null;
+    if (font(fonts.sans)) decls.push(`--cds-font-sans: ${fonts.sans}`, `--font-anthropic-sans: ${fonts.sans}`, `--font-ui: ${fonts.sans}`);
+    if (font(fonts.serif)) decls.push(`--cds-font-voice: ${fonts.serif}`, `--font-anthropic-serif: ${fonts.serif}`, `--font-claude-response: ${fonts.serif}`);
+    if (font(fonts.mono)) decls.push(`--cds-font-mono: ${fonts.mono}`, `--font-anthropic-mono: ${fonts.mono}`, `--font-mono: ${fonts.mono}`);
+    for (const [k, v] of Object.entries(theme.vars ?? {})) if (typeof v === "string" && safeVar(k, v)) decls.push(`${k}: ${v}`);
+    const dark = palette ? isDark(palette.background) : mode === "dark";
+    let css = "";
+    if (decls.length) css += `${tokenSelector(dark)} {
+${decls.map((d) => `  ${d} !important;`).join("\n")}
+}
+`;
+    if (palette) {
+      const sel = palette.selection ?? withAlpha(palette.accent, 0.3);
+      css += `::selection { background: ${sel} !important; }
+`;
+      css += `html, body { background-color: ${palette.background} !important; }
+`;
+    }
+    const extra = Array.isArray(theme.css) ? theme.css.join("\n") : typeof theme.css === "string" ? theme.css : "";
+    if (extra) css += extra + "\n";
+    return css;
+  }
+
+  // src/plugins/Themes/index.ts
+  var Themes = class extends ClaudiaPlugin {
+    media = matchMedia("(prefers-color-scheme: dark)");
+    requested = void 0;
+    start() {
+      this.apply();
+      const onMedia = () => this.apply();
+      this.media.addEventListener("change", onMedia, { signal: this.api.signal });
+      const mo = new MutationObserver(() => this.apply());
+      mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+      this.api.signal.addEventListener("abort", () => mo.disconnect());
+    }
+    onSettingsChange() {
+      this.apply();
+    }
+    mode() {
+      const m = document.documentElement.dataset.mode;
+      if (m === "light" || m === "dark") return m;
+      return this.media.matches ? "dark" : "light";
+    }
+    apply() {
+      const id = String(this.config.theme);
+      const entry = this.api.env.themes.find((t) => t.id === id);
+      const mode = this.mode();
+      let css = "";
+      if (entry) {
+        try {
+          css = compileTheme(entry.theme, mode);
+        } catch (e) {
+          this.log("theme failed to compile", id, e);
+        }
+      }
+      this.api.setStyle(css || null, "theme");
+      this.syncMode(entry?.theme);
+      const custom = String(this.config.customCss ?? "").trim();
+      this.api.setStyle(custom || null, "custom");
+      document.documentElement.toggleAttribute("data-claudia-theme", !!css);
+    }
+    /** Single-palette theme: ask main to put Claude in that palette's mode. */
+    syncMode(theme) {
+      const single = theme && !theme.light && !theme.dark && theme.palette?.background;
+      const want = this.config.matchMode && single ? isDark(theme.palette.background) ? "dark" : "light" : null;
+      if (want === this.requested) return;
+      this.requested = want;
+      void this.api.main.call("setMode", want).catch((e) => this.log("could not set mode", e));
+    }
+    async stop() {
+      document.documentElement.removeAttribute("data-claudia-theme");
+      if (this.requested) await this.api.main.call("setMode", null).catch(() => {
+      });
+    }
+  };
+
+  // src/plugins/CustomFonts/index.ts
+  var FILE_FAMILY = "ClaudiaCustomFont";
+  var quote = (name) => /^[\w -]+$/.test(name) ? `"${name}"` : JSON.stringify(name);
+  var clean = (v) => String(v ?? "").replace(/[;{}<>"\\]/g, "").trim();
+  var CustomFonts = class extends ClaudiaPlugin {
+    generation = 0;
+    start() {
+      void this.apply();
+    }
+    onSettingsChange() {
+      void this.apply();
+    }
+    async apply() {
+      const gen = ++this.generation;
+      const fileUrl = clean(this.config.sansFile) ? await this.api.userFileUrl("sansFile") : null;
+      if (gen !== this.generation || this.api.signal.aborted) return;
+      const sansName = fileUrl ? FILE_FAMILY : clean(this.config.sans);
+      const serif = clean(this.config.serif);
+      const mono = clean(this.config.mono);
+      const scale = Number(this.config.scale) || 100;
+      const decls = [];
+      if (sansName) {
+        const stack = `${quote(sansName)}, system-ui, sans-serif`;
+        decls.push(`--cds-font-sans: ${stack}`, `--font-anthropic-sans: ${stack}`, `--font-ui: ${stack}`, `--font-sans: ${stack}`);
+      }
+      if (serif) {
+        const stack = `${quote(serif)}, Georgia, serif`;
+        decls.push(`--cds-font-voice: ${stack}`, `--font-anthropic-serif: ${stack}`, `--font-claude-response: ${stack}`, `--font-serif: ${stack}`);
+      }
+      if (mono) {
+        const stack = `${quote(mono)}, ui-monospace, monospace`;
+        decls.push(`--cds-font-mono: ${stack}`, `--font-anthropic-mono: ${stack}`, `--font-mono: ${stack}`);
+      }
+      let css = "";
+      if (fileUrl) css += `@font-face { font-family: "${FILE_FAMILY}"; src: url("${fileUrl}"); font-display: swap; }
+`;
+      if (decls.length) css += `:root, .cds-root, [data-cds-theme] {
+${decls.map((d) => `  ${d} !important;`).join("\n")}
+}
+`;
+      if (sansName) css += `body { font-family: var(--cds-font-sans) !important; }
+`;
+      if (scale !== 100) css += `html { zoom: ${scale / 100}; }
+`;
+      this.api.setStyle(css || null);
+    }
+  };
+
   // claudia:claudia:plugins/renderer
-  var plugins = {};
+  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts };
 
   // src/shared/settings.ts
   var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -158,6 +482,8 @@
       };
       return {
         id,
+        env: { platform: data.platform, claudeVersion: data.claudeVersion, claudiaVersion: data.claudiaVersion, themes: data.themes },
+        userFileUrl: (key) => bridge.userFile(id, key).catch(() => null),
         get signal() {
           return r.abort.signal;
         },
@@ -346,8 +672,19 @@
       data,
       plugins: () => [...running.keys()]
     });
-    for (const id of order) void startPlugin(id);
-    bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
+    const go = () => {
+      for (const id of order) void startPlugin(id);
+      bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
+    };
+    if (document.documentElement) go();
+    else {
+      const mo = new MutationObserver(() => {
+        if (!document.documentElement) return;
+        mo.disconnect();
+        go();
+      });
+      mo.observe(document, { childList: true });
+    }
   }
   try {
     boot();

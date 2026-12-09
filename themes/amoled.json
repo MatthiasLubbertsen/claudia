@@ -1,0 +1,21 @@
+{
+  "name": "AMOLED",
+  "description": "True black, for OLED screens",
+  "author": "Claudia",
+  "palette": {
+    "background": "#000000",
+    "sidebar": "#000000",
+    "surface": "#0a0a0a",
+    "popover": "#121212",
+    "text": "#ececec",
+    "subtext": "#b4b4b4",
+    "muted": "#7d7d7d",
+    "border": "#222222",
+    "accent": "#d97757",
+    "brand": "#d97757",
+    "userMessage": "#161616",
+    "danger": "#ff6b6b",
+    "success": "#5fd38d",
+    "warning": "#f5c451"
+  }
+}

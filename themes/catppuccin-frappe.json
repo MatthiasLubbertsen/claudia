@@ -1,0 +1,21 @@
+{
+  "name": "Catppuccin Frapp\u00e9",
+  "description": "Soothing pastel, muted dark",
+  "author": "Palette by Catppuccin (MIT), github.com/catppuccin",
+  "palette": {
+    "background": "#303446",
+    "sidebar": "#292c3c",
+    "surface": "#292c3c",
+    "popover": "#414559",
+    "text": "#c6d0f5",
+    "subtext": "#b5bfe2",
+    "muted": "#737994",
+    "border": "#414559",
+    "accent": "#ca9ee6",
+    "brand": "#ef9f76",
+    "userMessage": "#414559",
+    "danger": "#e78284",
+    "success": "#a6d189",
+    "warning": "#e5c890"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "Catppuccin Mocha",
+  "description": "Soothing pastel, darkest",
+  "author": "Palette by Catppuccin (MIT), github.com/catppuccin",
+  "palette": {
+    "background": "#1e1e2e",
+    "sidebar": "#181825",
+    "surface": "#181825",
+    "popover": "#313244",
+    "text": "#cdd6f4",
+    "subtext": "#bac2de",
+    "muted": "#6c7086",
+    "border": "#313244",
+    "accent": "#cba6f7",
+    "brand": "#fab387",
+    "userMessage": "#313244",
+    "danger": "#f38ba8",
+    "success": "#a6e3a1",
+    "warning": "#f9e2af"
+  }
+}

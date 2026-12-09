@@ -106,6 +106,8 @@ function boot() {
     };
     return {
       id,
+      env: { platform: data.platform, claudeVersion: data.claudeVersion, claudiaVersion: data.claudiaVersion, themes: data.themes },
+      userFileUrl: (key) => bridge.userFile(id, key).catch(() => null),
       get signal() {
         return r.abort.signal;
       },
@@ -301,8 +303,20 @@ function boot() {
     plugins: () => [...running.keys()],
   });
 
-  for (const id of order) void startPlugin(id);
-  bridge.log('info', `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(', ') || 'no plugins'}`);
+  // The runtime starts before the page has an <html> element; plugins expect one.
+  const go = () => {
+    for (const id of order) void startPlugin(id);
+    bridge.log('info', `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(', ') || 'no plugins'}`);
+  };
+  if (document.documentElement) go();
+  else {
+    const mo = new MutationObserver(() => {
+      if (!document.documentElement) return;
+      mo.disconnect();
+      go();
+    });
+    mo.observe(document, { childList: true });
+  }
 }
 
 try {

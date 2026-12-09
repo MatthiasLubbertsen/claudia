@@ -1,0 +1,21 @@
+{
+  "name": "Nord Light",
+  "description": "Snow Storm with Frost accents",
+  "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com",
+  "palette": {
+    "background": "#eceff4",
+    "sidebar": "#e5e9f0",
+    "surface": "#f2f4f8",
+    "popover": "#ffffff",
+    "text": "#2e3440",
+    "subtext": "#3b4252",
+    "muted": "#6c7a92",
+    "border": "#d8dee9",
+    "accent": "#5e81ac",
+    "brand": "#d08770",
+    "userMessage": "#e5e9f0",
+    "danger": "#bf616a",
+    "success": "#6b8f4e",
+    "warning": "#c08a2e"
+  }
+}
