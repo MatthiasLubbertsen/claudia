@@ -14,12 +14,12 @@ import { loadThemes } from './themesStore.ts';
 
 let win: BrowserWindow | null = null;
 
-/** A few colors for the theme picker, light-mode first. */
+/** A few colors for the theme picker (the dark palette for themes that have both). */
 function swatches(theme: Record<string, unknown>): string[] {
   const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined);
   const pal = obj(theme.palette) ?? obj(obj(theme.dark)?.palette) ?? obj(obj(theme.light)?.palette);
   if (!pal) return [];
-  return ['base', 'mantle', 'surface', 'text', 'accent'].map((k) => pal[k]).filter((c): c is string => typeof c === 'string');
+  return ['background', 'sidebar', 'surface', 'text', 'accent'].map((k) => pal[k]).filter((c): c is string => typeof c === 'string');
 }
 
 export type SettingsWindowOptions = {

@@ -1283,7 +1283,7 @@ function swatches(theme) {
   const obj = (v) => v && typeof v === "object" ? v : void 0;
   const pal = obj(theme.palette) ?? obj(obj(theme.dark)?.palette) ?? obj(obj(theme.light)?.palette);
   if (!pal) return [];
-  return ["base", "mantle", "surface", "text", "accent"].map((k) => pal[k]).filter((c) => typeof c === "string");
+  return ["background", "sidebar", "surface", "text", "accent"].map((k) => pal[k]).filter((c) => typeof c === "string");
 }
 function setupSettingsWindow(opts) {
   const fromUi = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents;
@@ -1446,26 +1446,59 @@ var meta_default = {
 
 // src/plugins/Themes/main.ts
 var import_electron6 = require("electron");
-var original = null;
-function restore() {
-  if (original !== null) {
-    import_electron6.nativeTheme.themeSource = original;
-    original = null;
+var held = null;
+var saved = null;
+var native;
+function rawSet(v) {
+  if (native?.set) native.set.call(import_electron6.nativeTheme, v);
+  else import_electron6.nativeTheme.themeSource = v;
+}
+function rawGet() {
+  return native?.get ? native.get.call(import_electron6.nativeTheme) : import_electron6.nativeTheme.themeSource;
+}
+function intercept() {
+  if (native) return;
+  const d = Object.getOwnPropertyDescriptor(import_electron6.nativeTheme, "themeSource");
+  if (!d?.get || !d.set || !d.configurable) return;
+  native = d;
+  Object.defineProperty(import_electron6.nativeTheme, "themeSource", {
+    configurable: true,
+    enumerable: d.enumerable,
+    get: () => rawGet(),
+    set: (v) => {
+      if (held) saved = v;
+      else rawSet(v);
+    }
+  });
+}
+function release() {
+  if (held === null) return;
+  held = null;
+  if (saved !== null) rawSet(saved);
+  saved = null;
+}
+function unintercept() {
+  release();
+  if (native) {
+    Object.defineProperty(import_electron6.nativeTheme, "themeSource", native);
+    native = void 0;
   }
 }
 var main_default = {
   id: "Themes",
   ready() {
-    return restore;
+    intercept();
+    return unintercept;
   },
   rpc: {
     setMode(_ctx, [mode]) {
       if (mode !== "light" && mode !== "dark") {
-        restore();
+        release();
         return import_electron6.nativeTheme.shouldUseDarkColors;
       }
-      if (original === null) original = import_electron6.nativeTheme.themeSource;
-      if (import_electron6.nativeTheme.themeSource !== mode) import_electron6.nativeTheme.themeSource = mode;
+      if (held === null) saved = rawGet();
+      held = mode;
+      if (rawGet() !== mode) rawSet(mode);
       return import_electron6.nativeTheme.shouldUseDarkColors;
     }
   }
