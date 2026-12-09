@@ -203,6 +203,9 @@ function main() {
         },
       });
       pluginHost.ready();
+      // Test harness only (test/harness): drives the app for screenshots.
+      const hook = process.env.CLAUDIA_TEST_HOOK;
+      if (hook) require(hook)({ app, BrowserWindow, webContents, pluginHost, settingsStore, paths, log, openSettings });
     } catch (e) {
       // Plugins are optional: Claude keeps running without them.
       log.error('Claudia setup after ready failed; continuing without plugins:', e);

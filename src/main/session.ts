@@ -106,9 +106,12 @@ export function setupSession(opts: {
     return !!frame && frame === e.sender.mainFrame && allowedOrigin(frame.url);
   };
 
+  // Note: the first assignment to returnValue is the reply; assign exactly once.
   ipcMain.on('claudia:boot', (e) => {
-    e.returnValue = null;
-    if (!fromClaudePage(e)) return;
+    if (!fromClaudePage(e)) {
+      e.returnValue = null;
+      return;
+    }
     try {
       const payload: BootPayload = {
         code: rendererCode(),
@@ -128,6 +131,7 @@ export function setupSession(opts: {
       e.returnValue = payload;
     } catch (err) {
       log.error('boot payload failed:', err);
+      e.returnValue = null;
     }
   });
 

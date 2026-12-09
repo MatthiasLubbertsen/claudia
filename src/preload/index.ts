@@ -13,10 +13,14 @@ function start() {
   let boot: Boot = null;
   try {
     boot = ipcRenderer.sendSync('claudia:boot') as Boot;
-  } catch {
+  } catch (e) {
+    ipcRenderer.send('claudia:log', 'warn', `boot failed: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
-  if (!boot?.code) return;
+  if (!boot?.code) {
+    if (boot !== null) ipcRenderer.send('claudia:log', 'warn', 'boot payload without code');
+    return;
+  }
 
   const listeners = new Set<(message: unknown) => void>();
   ipcRenderer.on('claudia:event', (_e, message) => {
@@ -55,4 +59,10 @@ function start() {
   });
 }
 
-start();
+try {
+  start();
+} catch (e) {
+  try {
+    ipcRenderer.send('claudia:log', 'error', `preload failed: ${e instanceof Error ? e.stack : String(e)}`);
+  } catch {}
+}

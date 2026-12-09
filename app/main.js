@@ -13,12 +13,12 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
-var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
   // If the importer is in node compatibility mode or this is not an ESM
   // file that has been converted to a CommonJS file using a Babel-
   // compatible transform (i.e. "__esModule" has not been set), then set
   // "default" to the CommonJS "module.exports" for node compatibility.
-  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target2, "default", { value: mod, enumerable: true }) : target2,
   mod
 ));
 
@@ -92,7 +92,7 @@ function isInside(p, dir) {
 var MSIX_FAMILY = "Claude_pzs8sxrjxfjjc";
 var hasAsar = (dir) => {
   try {
-    return import_node_fs.default.statSync(import_node_path2.default.join(dir, "app.asar")).isFile();
+    return import_node_fs.default.existsSync(import_node_path2.default.join(dir, "app.asar"));
   } catch {
     return false;
   }
@@ -213,9 +213,9 @@ function findLinux() {
   }
   return null;
 }
-function readFileTrim(file) {
+function readFileTrim(file2) {
   try {
-    return import_node_fs.default.readFileSync(file, "utf8").trim();
+    return import_node_fs.default.readFileSync(file2, "utf8").trim();
   } catch {
     return "";
   }
@@ -291,28 +291,33 @@ var import_electron = require("electron");
 // src/main/log.ts
 var import_node_fs2 = __toESM(require("node:fs"));
 var import_node_path3 = __toESM(require("node:path"));
-var stream = null;
-function open() {
-  if (stream) return stream;
+var file = null;
+function target() {
+  if (file) return file;
   try {
     import_node_fs2.default.mkdirSync(paths.logs, { recursive: true });
-    const file = import_node_path3.default.join(paths.logs, "claudia.log");
+    const f = import_node_path3.default.join(paths.logs, "claudia.log");
     try {
-      if (import_node_fs2.default.statSync(file).size > 2e6) import_node_fs2.default.renameSync(file, file + ".old");
+      if (import_node_fs2.default.statSync(f).size > 2e6) import_node_fs2.default.renameSync(f, f + ".old");
     } catch {
     }
-    stream = import_node_fs2.default.createWriteStream(file, { flags: "a" });
+    file = f;
   } catch {
-    stream = null;
+    file = null;
   }
-  return stream;
+  return file;
 }
 function write(level, args) {
   const text = args.map((a) => a instanceof Error ? `${a.message}
 ${a.stack ?? ""}` : typeof a === "string" ? a : safeJson(a)).join(" ");
-  const line = `${(/* @__PURE__ */ new Date()).toISOString()} [${level}] ${text}`;
   (level === "error" ? console.error : console.log)(`[claudia] ${text}`);
-  open()?.write(line + "\n");
+  const f = target();
+  if (!f) return;
+  try {
+    import_node_fs2.default.appendFileSync(f, `${(/* @__PURE__ */ new Date()).toISOString()} [${level}] ${text}
+`);
+  } catch {
+  }
 }
 function safeJson(v) {
   try {
@@ -398,7 +403,6 @@ function failSafe(reason, detail, claude, argv = process.argv) {
 }
 
 // src/main/mcpSync.ts
-var import_node_crypto = __toESM(require("node:crypto"));
 var import_node_fs4 = __toESM(require("node:fs"));
 var import_node_os4 = __toESM(require("node:os"));
 var import_node_path5 = __toESM(require("node:path"));
@@ -429,62 +433,75 @@ function officialConfigCandidates() {
   const existing = list.filter((f) => mtime(f) >= 0).sort((a, b) => mtime(b) - mtime(a));
   return existing.length ? existing : [list[0]];
 }
-var hash = (buf) => import_node_crypto.default.createHash("sha256").update(buf).digest("hex");
-var read = (f) => {
+function readJson(file2) {
+  let text;
   try {
-    return import_node_fs4.default.readFileSync(f);
+    text = import_node_fs4.default.readFileSync(file2, "utf8");
   } catch {
     return null;
   }
-};
-function writeAtomic(file, data) {
-  import_node_fs4.default.mkdirSync(import_node_path5.default.dirname(file), { recursive: true });
-  const tmp = `${file}.claudia-${process.pid}.tmp`;
-  import_node_fs4.default.writeFileSync(tmp, data);
-  import_node_fs4.default.renameSync(tmp, file);
-}
-var isJson = (b) => {
   try {
-    JSON.parse(b.toString("utf8").replace(/^﻿/, ""));
-    return true;
+    const v = JSON.parse(text.replace(/^\uFEFF/, ""));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : "broken";
   } catch {
-    return false;
+    return "broken";
   }
-};
+}
+function canon(v) {
+  if (v === void 0) return "";
+  const sort = (x) => Array.isArray(x) ? x.map(sort) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sort(x[k])])) : x;
+  return JSON.stringify(sort(v));
+}
+function writeServers(file2, current2, servers) {
+  const next = { ...current2 ?? {} };
+  if (servers === void 0) delete next.mcpServers;
+  else next.mcpServers = servers;
+  import_node_fs4.default.mkdirSync(import_node_path5.default.dirname(file2), { recursive: true });
+  const tmp = `${file2}.claudia-${process.pid}.tmp`;
+  import_node_fs4.default.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
+  import_node_fs4.default.renameSync(tmp, file2);
+}
 function startMcpSync(officialOverride) {
   const official = officialOverride || officialConfigCandidates()[0];
   const local = import_node_path5.default.join(paths.profile, CONFIG_NAME);
-  let last = "";
-  const syncOnce = (why) => {
-    const o = read(official);
-    const l = read(local);
-    const ho = o ? hash(o) : "";
-    const hl = l ? hash(l) : "";
-    if (ho === hl) {
-      last = ho;
+  let last = null;
+  const sync = (why) => {
+    const o = readJson(official);
+    const l = readJson(local);
+    if (o === "broken" || l === "broken") return;
+    const os5 = o?.mcpServers;
+    const ls = l?.mcpServers;
+    const co = canon(os5);
+    const cl = canon(ls);
+    if (co === cl) {
+      last = co;
       return;
     }
-    let from;
-    if (!last) from = o ? "official" : "local";
-    else if (ho !== last) from = "official";
-    else from = "local";
-    const src = from === "official" ? o : l;
-    if (!src || !isJson(src)) return;
+    if (o === null) {
+      last = cl;
+      return;
+    }
     try {
-      writeAtomic(from === "official" ? local : official, src);
-      last = hash(src);
-      log.info(`MCP config synced ${from === "official" ? "official → Claudia" : "Claudia → official"} (${why})`);
+      if (last === null || co !== last) {
+        writeServers(local, l, os5);
+        last = co;
+        log.info(`MCP servers synced official → Claudia (${why})`);
+      } else {
+        writeServers(official, o, ls);
+        last = cl;
+        log.info(`MCP servers synced Claudia → official (${why})`);
+      }
     } catch (e) {
       log.warn("MCP config sync failed:", e);
     }
   };
   try {
     import_node_fs4.default.mkdirSync(paths.profile, { recursive: true });
-    syncOnce("launch");
+    sync("launch");
   } catch (e) {
     log.warn("MCP config sync failed at launch:", e);
   }
-  const listener = () => syncOnce("changed");
+  const listener = () => sync("changed");
   import_node_fs4.default.watchFile(official, { interval: 2e3 }, listener);
   import_node_fs4.default.watchFile(local, { interval: 2e3 }, listener);
   return {
@@ -499,13 +516,13 @@ function startMcpSync(officialOverride) {
 
 // src/main/natives.ts
 var import_node_child_process3 = __toESM(require("node:child_process"));
-var import_node_crypto2 = __toESM(require("node:crypto"));
+var import_node_crypto = __toESM(require("node:crypto"));
 var import_node_fs5 = __toESM(require("node:fs"));
 var import_node_path6 = __toESM(require("node:path"));
 var norm = (p) => import_node_path6.default.resolve(p).toLowerCase();
 function mirrorId(claude) {
-  const hash2 = import_node_crypto2.default.createHash("sha256").update(norm(claude.resources)).digest("hex").slice(0, 10);
-  return `${claude.version || "unknown"}-${hash2}`;
+  const hash = import_node_crypto.default.createHash("sha256").update(norm(claude.resources)).digest("hex").slice(0, 10);
+  return `${claude.version || "unknown"}-${hash}`;
 }
 function prune(root, keep) {
   for (const name of safeReaddir(root)) {
@@ -544,12 +561,12 @@ function prepareNatives(claude) {
     log.info("mirrored Claude native modules to", mirror);
   }
   const source = norm(claude.resources) + import_node_path6.default.sep;
-  const map = (file) => {
-    if (typeof file !== "string") return file;
-    const resolved = norm(import_node_path6.default.toNamespacedPath(file).replace(/^\\\\\?\\/, ""));
-    if (!resolved.startsWith(source)) return file;
-    const candidate = import_node_path6.default.join(mirror, import_node_path6.default.resolve(file).slice(source.length));
-    return import_node_fs5.default.existsSync(candidate) ? candidate : file;
+  const map = (file2) => {
+    if (typeof file2 !== "string") return file2;
+    const resolved = norm(import_node_path6.default.toNamespacedPath(file2).replace(/^\\\\\?\\/, ""));
+    if (!resolved.startsWith(source)) return file2;
+    const candidate = import_node_path6.default.join(mirror, import_node_path6.default.resolve(file2).slice(source.length));
+    return import_node_fs5.default.existsSync(candidate) ? candidate : file2;
   };
   const dlopen = process.dlopen;
   process.dlopen = function claudiaDlopen(module2, filename, flags2) {
@@ -559,8 +576,8 @@ function prepareNatives(claude) {
   const cp = import_node_child_process3.default;
   for (const fn of ["spawn", "spawnSync", "execFile", "execFileSync"]) {
     const orig = cp[fn];
-    cp[fn] = function(file, ...rest) {
-      return orig.call(this, typeof file === "string" ? map(file) : file, ...rest);
+    cp[fn] = function(file2, ...rest) {
+      return orig.call(this, typeof file2 === "string" ? map(file2) : file2, ...rest);
     };
   }
 }
@@ -710,18 +727,18 @@ function applyPatches(claude, opts) {
     }
   };
   overrides.app = new Proxy(import_electron2.app, {
-    get(target, prop) {
+    get(target2, prop) {
       if (typeof prop === "string" && prop in appOverrides) return appOverrides[prop];
-      const value = Reflect.get(target, prop, target);
-      return typeof value === "function" ? value.bind(target) : value;
+      const value = Reflect.get(target2, prop, target2);
+      return typeof value === "function" ? value.bind(target2) : value;
     },
-    set(target, prop, value) {
-      return Reflect.set(target, prop, value, target);
+    set(target2, prop, value) {
+      return Reflect.set(target2, prop, value, target2);
     }
   });
   const proxy = new Proxy(electronCjs, {
-    get(target, prop) {
-      return prop in overrides ? overrides[prop] : target[prop];
+    get(target2, prop) {
+      return prop in overrides ? overrides[prop] : target2[prop];
     }
   });
   const M = import_node_module.default;
@@ -829,7 +846,7 @@ function parseSettings(text) {
 var current = structuredClone(DEFAULT_SETTINGS);
 var lastWritten = "";
 var listeners = /* @__PURE__ */ new Set();
-function read2() {
+function read() {
   let text;
   try {
     text = import_node_fs6.default.readFileSync(paths.settings, "utf8");
@@ -859,7 +876,7 @@ function emit(next, prev) {
 }
 var settingsStore = {
   load() {
-    current = read2() ?? current;
+    current = read() ?? current;
     import_node_fs6.default.watchFile(paths.settings, { interval: 1500 }, () => {
       let text = "";
       try {
@@ -867,7 +884,7 @@ var settingsStore = {
       } catch {
       }
       if (text === lastWritten) return;
-      const next = read2();
+      const next = read();
       if (!next) return;
       const prev = current;
       current = next;
@@ -1047,9 +1064,9 @@ var pluginStorage = {
     else s[key] = JSON.parse(text);
     try {
       import_node_fs7.default.mkdirSync(paths.pluginData, { recursive: true });
-      const file = storeFile(id);
-      import_node_fs7.default.writeFileSync(`${file}.tmp`, JSON.stringify(s));
-      import_node_fs7.default.renameSync(`${file}.tmp`, file);
+      const file2 = storeFile(id);
+      import_node_fs7.default.writeFileSync(`${file2}.tmp`, JSON.stringify(s));
+      import_node_fs7.default.renameSync(`${file2}.tmp`, file2);
       return true;
     } catch (e) {
       log.warn(`storage write for ${id} failed:`, e);
@@ -1116,24 +1133,24 @@ function registerScheme() {
   ]);
 }
 var userFiles = /* @__PURE__ */ new Map();
-function shareUserFile(file) {
-  const key = Buffer.from(import_node_path11.default.resolve(file)).toString("base64url").slice(-40) + import_node_path11.default.extname(file).toLowerCase();
-  userFiles.set(key, import_node_path11.default.resolve(file));
+function shareUserFile(file2) {
+  const key = Buffer.from(import_node_path11.default.resolve(file2)).toString("base64url").slice(-40) + import_node_path11.default.extname(file2).toLowerCase();
+  userFiles.set(key, import_node_path11.default.resolve(file2));
   return `${SCHEME}://user/${encodeURIComponent(key)}`;
 }
 function serve(appDir2) {
   const assets = import_node_path11.default.join(appDir2, "assets");
   import_electron3.protocol.handle(SCHEME, (req) => {
     const u = new URL(req.url);
-    let file;
+    let file2;
     if (u.hostname === "app") {
-      file = import_node_path11.default.join(assets, decodeURIComponent(u.pathname));
-      if (!file.startsWith(assets + import_node_path11.default.sep)) file = void 0;
+      file2 = import_node_path11.default.join(assets, decodeURIComponent(u.pathname));
+      if (!file2.startsWith(assets + import_node_path11.default.sep)) file2 = void 0;
     } else if (u.hostname === "user") {
-      file = userFiles.get(decodeURIComponent(u.pathname.slice(1)));
+      file2 = userFiles.get(decodeURIComponent(u.pathname.slice(1)));
     }
-    if (!file || !import_node_fs9.default.existsSync(file)) return new Response("not found", { status: 404 });
-    return import_electron3.net.fetch((0, import_node_url.pathToFileURL)(file).toString());
+    if (!file2 || !import_node_fs9.default.existsSync(file2)) return new Response("not found", { status: 404 });
+    return import_electron3.net.fetch((0, import_node_url.pathToFileURL)(file2).toString());
   });
 }
 function setupSession(opts) {
@@ -1153,8 +1170,10 @@ function setupSession(opts) {
     return !!frame && frame === e.sender.mainFrame && allowedOrigin(frame.url);
   };
   import_electron3.ipcMain.on("claudia:boot", (e) => {
-    e.returnValue = null;
-    if (!fromClaudePage(e)) return;
+    if (!fromClaudePage(e)) {
+      e.returnValue = null;
+      return;
+    }
     try {
       const payload = {
         code: rendererCode(),
@@ -1174,6 +1193,7 @@ function setupSession(opts) {
       e.returnValue = payload;
     } catch (err) {
       log.error("boot payload failed:", err);
+      e.returnValue = null;
     }
   });
   import_electron3.ipcMain.handle("claudia:rpc", async (e, id, method, args) => {
@@ -1208,8 +1228,8 @@ function setupSession(opts) {
     if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return null;
     const meta = pluginHost.metas().find((m) => m.id === id);
     if (meta?.settings[key]?.type !== "file") return null;
-    const file = configFor(id)[key];
-    return typeof file === "string" && file && import_node_fs9.default.existsSync(file) ? shareUserFile(file) : null;
+    const file2 = configFor(id)[key];
+    return typeof file2 === "string" && file2 && import_node_fs9.default.existsSync(file2) ? shareUserFile(file2) : null;
   });
 }
 
@@ -1548,6 +1568,8 @@ function main() {
         }
       });
       pluginHost.ready();
+      const hook = process.env.CLAUDIA_TEST_HOOK;
+      if (hook) require(hook)({ app: import_electron6.app, BrowserWindow: import_electron6.BrowserWindow, webContents: import_electron6.webContents, pluginHost, settingsStore, paths, log, openSettings });
     } catch (e) {
       log.error("Claudia setup after ready failed; continuing without plugins:", e);
     }

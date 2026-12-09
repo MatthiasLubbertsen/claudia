@@ -26,7 +26,8 @@ export const MSIX_FAMILY = 'Claude_pzs8sxrjxfjjc';
 
 const hasAsar = (dir: string) => {
   try {
-    return fs.statSync(path.join(dir, 'app.asar')).isFile();
+    // Inside Electron, fs sees an .asar file as a folder, so just check it's there.
+    return fs.existsSync(path.join(dir, 'app.asar'));
   } catch {
     return false;
   }

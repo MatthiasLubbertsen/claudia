@@ -3,7 +3,6 @@
 // claude_desktop_config.json, so that one file is kept in sync both ways between
 // the official profile and Claudia's: edit it in either app and the other sees it.
 
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,60 +40,86 @@ export function officialConfigCandidates(): string[] {
   return existing.length ? existing : [list[0]!];
 }
 
-const hash = (buf: Buffer) => crypto.createHash('sha256').update(buf).digest('hex');
-const read = (f: string): Buffer | null => {
+type Json = Record<string, unknown>;
+
+function readJson(file: string): Json | null | 'broken' {
+  let text: string;
   try {
-    return fs.readFileSync(f);
+    text = fs.readFileSync(file, 'utf8');
   } catch {
     return null;
   }
-};
+  try {
+    const v = JSON.parse(text.replace(/^\uFEFF/, ''));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : 'broken';
+  } catch {
+    return 'broken'; // half-written or hand-edited with a typo: leave it alone
+  }
+}
 
-function writeAtomic(file: string, data: Buffer) {
+/** Stable text for comparing two mcpServers sections. */
+function canon(v: unknown): string {
+  if (v === undefined) return '';
+  const sort = (x: unknown): unknown =>
+    Array.isArray(x)
+      ? x.map(sort)
+      : x && typeof x === 'object'
+        ? Object.fromEntries(Object.keys(x as Json).sort().map((k) => [k, sort((x as Json)[k])]))
+        : x;
+  return JSON.stringify(sort(v));
+}
+
+function writeServers(file: string, current: Json | null, servers: unknown) {
+  const next: Json = { ...(current ?? {}) };
+  if (servers === undefined) delete next.mcpServers;
+  else next.mcpServers = servers;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.claudia-${process.pid}.tmp`;
-  fs.writeFileSync(tmp, data);
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n');
   fs.renameSync(tmp, file);
 }
 
-const isJson = (b: Buffer) => {
-  try {
-    JSON.parse(b.toString('utf8').replace(/^﻿/, ''));
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 export type McpSync = { official: string; local: string; stop(): void };
 
-/** Copies the newer side over the older one now, then keeps watching both. */
+/**
+ * Keeps the "mcpServers" section of claude_desktop_config.json the same in the
+ * official profile and Claudia's. Only that section: the rest of the file holds
+ * each app's own preferences and must stay separate. The official side wins at
+ * launch; after that, whichever side changes is copied to the other. The
+ * official file is never created by Claudia, only updated.
+ */
 export function startMcpSync(officialOverride?: string): McpSync {
   const official = officialOverride || officialConfigCandidates()[0]!;
   const local = path.join(paths.profile, CONFIG_NAME);
-  let last = '';
+  let last: string | null = null;
 
-  const syncOnce = (why: string) => {
-    const o = read(official);
-    const l = read(local);
-    const ho = o ? hash(o) : '';
-    const hl = l ? hash(l) : '';
-    if (ho === hl) {
-      last = ho;
+  const sync = (why: string) => {
+    const o = readJson(official);
+    const l = readJson(local);
+    if (o === 'broken' || l === 'broken') return;
+    const os = o?.mcpServers;
+    const ls = l?.mcpServers;
+    const co = canon(os);
+    const cl = canon(ls);
+    if (co === cl) {
+      last = co;
       return;
     }
-    // Whichever side differs from what we last synced is the one that was edited.
-    // On first run (nothing synced yet) the official side wins.
-    let from: 'official' | 'local';
-    if (!last) from = o ? 'official' : 'local';
-    else if (ho !== last) from = 'official';
-    else from = 'local';
-    const src = from === 'official' ? o : l;
-    if (!src || !isJson(src)) return; // never copy a half-written or broken file over a good one
+    if (o === null) {
+      last = cl; // no official config file: nothing to sync with
+      return;
+    }
     try {
-      writeAtomic(from === 'official' ? local : official, src);
-      last = hash(src);
-      log.info(`MCP config synced ${from === 'official' ? 'official → Claudia' : 'Claudia → official'} (${why})`);
+      if (last === null || co !== last) {
+        // Launch, or the official side changed: official → Claudia.
+        writeServers(local, l, os);
+        last = co;
+        log.info(`MCP servers synced official → Claudia (${why})`);
+      } else {
+        writeServers(official, o, ls);
+        last = cl;
+        log.info(`MCP servers synced Claudia → official (${why})`);
+      }
     } catch (e) {
       log.warn('MCP config sync failed:', e);
     }
@@ -102,11 +127,11 @@ export function startMcpSync(officialOverride?: string): McpSync {
 
   try {
     fs.mkdirSync(paths.profile, { recursive: true });
-    syncOnce('launch');
+    sync('launch');
   } catch (e) {
     log.warn('MCP config sync failed at launch:', e);
   }
-  const listener = () => syncOnce('changed');
+  const listener = () => sync('changed');
   fs.watchFile(official, { interval: 2000 }, listener);
   fs.watchFile(local, { interval: 2000 }, listener);
   return {

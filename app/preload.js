@@ -7,10 +7,14 @@ function start() {
   let boot = null;
   try {
     boot = import_electron.ipcRenderer.sendSync("claudia:boot");
-  } catch {
+  } catch (e) {
+    import_electron.ipcRenderer.send("claudia:log", "warn", `boot failed: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
-  if (!boot?.code) return;
+  if (!boot?.code) {
+    if (boot !== null) import_electron.ipcRenderer.send("claudia:log", "warn", "boot payload without code");
+    return;
+  }
   const listeners = /* @__PURE__ */ new Set();
   import_electron.ipcRenderer.on("claudia:event", (_e, message) => {
     for (const l of listeners) {
@@ -46,4 +50,11 @@ function start() {
     import_electron.ipcRenderer.send("claudia:log", "error", `runtime failed: ${e instanceof Error ? e.stack : String(e)}`);
   });
 }
-start();
+try {
+  start();
+} catch (e) {
+  try {
+    import_electron.ipcRenderer.send("claudia:log", "error", `preload failed: ${e instanceof Error ? e.stack : String(e)}`);
+  } catch {
+  }
+}
