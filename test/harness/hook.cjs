@@ -66,6 +66,30 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
           log.info('[harness] eval →', JSON.stringify(r)?.slice(0, 2000));
         } else if (step.plugin) settingsStore.setPlugin(step.plugin, step.key, step.value);
         else if (step.mode) nativeTheme.themeSource = step.mode;
+        else if (step.maximize) BrowserWindow.getAllWindows().filter((w) => w.isVisible() && w.getTitle() !== 'Claudia Settings').forEach((w) => w.maximize());
+        else if (step.click) {
+          // Click the first button/link whose text matches (a real input event, like a person would).
+          const r = await page().executeJavaScript(`(() => {
+            const want = ${JSON.stringify(step.click)}.toLowerCase();
+            const el = [...document.querySelectorAll(${JSON.stringify(step.selector || 'button, a, [role=button], [role=menuitem], [role=option]')})]
+              .find((e) => (e.innerText || e.getAttribute('aria-label') || '').trim().toLowerCase().includes(want) && e.getBoundingClientRect().width > 0);
+            if (!el) return null;
+            el.scrollIntoView({ block: 'center' });
+            const b = el.getBoundingClientRect();
+            return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) };
+          })()`);
+          if (!r) log.warn('[harness] nothing to click for', step.click);
+          else {
+            const c = page();
+            c.sendInputEvent({ type: 'mouseDown', x: r.x, y: r.y, button: step.button || 'left', clickCount: 1 });
+            c.sendInputEvent({ type: 'mouseUp', x: r.x, y: r.y, button: step.button || 'left', clickCount: 1 });
+          }
+        } else if (step.type) {
+          for (const ch of step.type) page().sendInputEvent({ type: 'char', keyCode: ch });
+        } else if (step.key) {
+          page().sendInputEvent({ type: 'keyDown', keyCode: step.key, modifiers: step.modifiers || [] });
+          page().sendInputEvent({ type: 'keyUp', keyCode: step.key, modifiers: step.modifiers || [] });
+        }
         else if (step.settings) openSettings();
         else if (step.shot) {
           const file = path.join(outDir, `${step.shot}.png`);
