@@ -8,7 +8,13 @@ export type Setting =
   | (Base & { type: 'text'; default: string; maxLength?: number; placeholder?: string })
   | (Base & { type: 'textarea'; default: string; placeholder?: string })
   | (Base & { type: 'color'; default: string })
-  | (Base & { type: 'select'; default: string; options: { value: string; label: string }[] })
+  | (Base & {
+      type: 'select';
+      default: string;
+      options: { value: string; label: string }[];
+      /** Options filled in at runtime (e.g. every installed theme). Any string is accepted. */
+      dynamicOptions?: 'themes';
+    })
   | (Base & { type: 'file'; default: string; accept?: string[] });
 
 export type SettingsSchema = Record<string, Setting>;
@@ -43,7 +49,9 @@ export function normalizeValue(setting: Setting, value: unknown): SettingValue {
       return n;
     }
     case 'select':
-      return typeof value === 'string' && setting.options.some((o) => o.value === value) ? value : setting.default;
+      if (typeof value !== 'string') return setting.default;
+      if (setting.dynamicOptions) return value.slice(0, 200);
+      return setting.options.some((o) => o.value === value) ? value : setting.default;
     case 'color':
       return typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value) ? value : setting.default;
     case 'text':

@@ -1,0 +1,8 @@
+{
+  "name": "claudia",
+  "productName": "Claudia",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.js",
+  "license": "GPL-3.0-only"
+}

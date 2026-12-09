@@ -69,6 +69,10 @@ export type MainCtx = {
   settings(): PluginSettings;
   /** Sends an event to this plugin's renderer halves in every claude.ai window. */
   emit(event: string, payload?: unknown): void;
+  /** Like emit, but only to one page. */
+  emitTo(contents: Electron.WebContents, event: string, payload?: unknown): void;
+  /** True for webContents showing claude.ai with Claudia's runtime in it. */
+  isClaudePage(contents: Electron.WebContents): boolean;
   log(...args: unknown[]): void;
 };
 
@@ -80,6 +84,8 @@ export type MainPlugin = {
   ready?(ctx: MainCtx): void | (() => void);
   /** Every claude.ai webContents (main window, popped-out chats). */
   contents?(ctx: MainCtx, contents: Electron.WebContents): void;
+  /** Extra items for Claude's right-click menu (links, selections, ...). */
+  contextMenu?(ctx: MainCtx, params: Electron.ContextMenuParams, contents: Electron.WebContents): Electron.MenuItemConstructorOptions[];
   /** Renderer → main calls. Validate arguments; return JSON-able values. */
   rpc?: Record<string, (ctx: MainCtx, args: unknown[], sender: Electron.WebContents) => unknown>;
 };
