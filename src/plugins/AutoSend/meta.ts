@@ -19,5 +19,5 @@ export default {
     },
   },
   liveSettings: ['delay'],
-  note: 'Links have to open in Claudia (Claudia Settings → Claudia → "Open claude:// links in Claudia"). A link from a web page can carry any prompt, so keep a delay you can react to.',
+  note: 'Links have to open in Claudia (Claudia Settings → Updates → "Open claude:// links in Claudia"). A link from a web page can carry any prompt, so keep a delay you can react to.',
 } satisfies PluginMeta;

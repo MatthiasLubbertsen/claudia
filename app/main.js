@@ -3027,7 +3027,7 @@ var main_default = {
 var meta_default2 = {
   id: "AppIcon",
   pluginName: "App Icon",
-  description: "Claudia's icon on the taskbar, in Alt+Tab and in the tray: one of Claudia's designs, Claude's own, or a picture of yours. Pick one on the App Icon page.",
+  description: "Claudia's icon on the taskbar, in Alt+Tab and in the tray: one of Claudia's designs, Claude's own, or a picture of yours. Pick one under Claudia Settings → Themes.",
   defaultEnabled: true,
   settings: {
     icon: {
@@ -3114,7 +3114,7 @@ var meta_default4 = {
     }
   },
   liveSettings: ["delay"],
-  note: 'Links have to open in Claudia (Claudia Settings → Claudia → "Open claude:// links in Claudia"). A link from a web page can carry any prompt, so keep a delay you can react to.'
+  note: 'Links have to open in Claudia (Claudia Settings → Updates → "Open claude:// links in Claudia"). A link from a web page can carry any prompt, so keep a delay you can react to.'
 };
 
 // src/plugins/AutoSend/main.ts

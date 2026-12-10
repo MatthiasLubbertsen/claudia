@@ -5,7 +5,7 @@ import type { PluginMeta } from '../../shared/Plugin.ts';
 export default {
   id: 'AppIcon',
   pluginName: 'App Icon',
-  description: "Claudia's icon on the taskbar, in Alt+Tab and in the tray: one of Claudia's designs, Claude's own, or a picture of yours. Pick one on the App Icon page.",
+  description: "Claudia's icon on the taskbar, in Alt+Tab and in the tray: one of Claudia's designs, Claude's own, or a picture of yours. Pick one under Claudia Settings → Themes.",
   defaultEnabled: true,
   settings: {
     icon: {
