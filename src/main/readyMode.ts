@@ -52,7 +52,8 @@ export function readyMode(claude: ClaudeInstall | null) {
   const result = readRepairResult() ?? { ok: false, message: "The repair didn't say how it went.", at: 0 };
   const exes = officialExes(claude);
   const testing = process.env.CLAUDIA_NO_FAILSAFE_LAUNCH === '1';
-  const iconFile = path.join(path.dirname(process.execPath), 'claudia.ico');
+  // Claudia's own icon, from the app folder this runs from (app/assets/brand/icons).
+  const iconFile = path.join(__dirname, 'assets', 'brand', 'icons', process.platform === 'win32' ? 'claudia.ico' : 'claudia.png');
   const icon = fs.existsSync(iconFile) ? nativeImage.createFromPath(iconFile) : undefined;
   let tray: Tray | null = null;
   let note: Notification | null = null;

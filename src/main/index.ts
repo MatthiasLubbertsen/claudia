@@ -55,12 +55,12 @@ function writeState(patch: Record<string, unknown>) {
 }
 
 /**
- * Claudia.exe is Electron's exe, with Electron's icon. install.ps1 saves Claude's icon
- * next to it; Claude's windows get that one (Claude itself leaves their icon unset).
+ * Claude leaves its windows' icon unset, so they'd show Claudia.exe's (Electron's, when the
+ * installer couldn't rename it). Give them Claudia's icon from the app folder.
  */
 function useClaudeIcon() {
   if (process.platform !== 'win32') return;
-  const file = path.join(path.dirname(process.execPath), 'claudia.ico');
+  const file = path.join(appDir, 'assets', 'brand', 'icons', 'claudia.ico');
   if (!fs.existsSync(file)) return;
   let icon: Electron.NativeImage | null = null;
   app.on('browser-window-created', (_e, win) => {

@@ -225,14 +225,53 @@ function Get-ElectronZip([string]$version, [string]$arch) {
   return $zip
 }
 
-function Save-ClaudeIcon([string]$exe, [string]$dest) {
-  if (-not $exe -or -not (Test-Path $exe)) { return }
-  try {
-    Add-Type -AssemblyName System.Drawing
-    $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
-    $fs = [IO.File]::Create($dest)
-    try { $icon.Save($fs) } finally { $fs.Close(); $icon.Dispose() }
-  } catch { Warn "could not copy Claude's icon ($($_.Exception.Message))" }
+# Quotes one argument for a Windows command line (CommandLineToArgvW rules).
+function ConvertTo-ProcessArgument([string]$s) {
+  if ($s -and $s -notmatch '[\s"]') { return $s }
+  '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+}
+
+# Runs an Electron exe as plain Node (ELECTRON_RUN_AS_NODE), without a window.
+function Invoke-AsNode([string]$exe, [string[]]$arguments) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $exe
+  $psi.Arguments = (@($arguments) | ForEach-Object { ConvertTo-ProcessArgument $_ }) -join ' '
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $psi.EnvironmentVariables['ELECTRON_RUN_AS_NODE'] = '1'
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $err = $p.StandardError.ReadToEndAsync()
+  $out = $p.StandardOutput.ReadToEnd()
+  $p.WaitForExit()
+  [pscustomobject]@{ Code = $p.ExitCode; Out = $out.Trim(); Err = $err.Result.Trim() }
+}
+
+# Windows names an app after its exe's version info (Task Manager, the "open with"
+# picker, the taskbar) and shows the exe's own icon. electron.exe says "Electron", so
+# app\brand.js, run by that same exe as Node, writes Claudia.exe with Claudia's name
+# and icon. It's cosmetic: if anything goes wrong, Claudia.exe is plain Electron.
+function New-ClaudiaExe([string]$electronExe, [string]$appDir) {
+  $claudiaExe = Join-Path (Split-Path $electronExe) 'Claudia.exe'
+  $brandJs = Join-Path $appDir 'brand.js'
+  $ico = Join-Path $appDir 'assets\brand\icons\claudia.ico'
+  $branded = $false
+  if ((Test-Path $brandJs) -and (Test-Path $ico)) {
+    try {
+      $r = Invoke-AsNode $electronExe @($brandJs, $electronExe, $claudiaExe, $ico)
+      if ($r.Code -ne 0 -or -not (Test-Path $claudiaExe)) { throw "$($r.Err) $($r.Out)".Trim() }
+      # The edited exe has to start (as Node, so no window) and still be the same Electron.
+      $check = Invoke-AsNode $claudiaExe @('-e', 'process.stdout.write(process.versions.electron)')
+      if ($check.Code -ne 0 -or -not $check.Out) { throw "the renamed exe didn't start: $($check.Err)".Trim() }
+      $branded = $true
+      Info 'gave Claudia.exe its own name and icon'
+    } catch {
+      Warn "couldn't give Claudia.exe its own name and icon, so Windows will call it Electron ($($_.Exception.Message))"
+      Remove-Item $claudiaExe -Force -EA SilentlyContinue
+    }
+  }
+  if ($branded) { Remove-Item $electronExe -Force } else { Rename-Item $electronExe 'Claudia.exe' }
 }
 
 # ---------------------------------------------------------------- Windows integration
@@ -293,11 +332,23 @@ function New-Shortcut([string]$lnk, [string]$exe, [string]$arguments, [string]$i
   } catch { Warn "could not create $lnk ($($_.Exception.Message))" }
 }
 
+$MuiCache = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache'
+
+function Clear-NameCache([string]$exe) {
+  Remove-ItemProperty $MuiCache -Name "$exe.FriendlyAppName", "$exe.ApplicationCompany" -EA SilentlyContinue
+}
+
 function Register-Links([string]$exe, [string]$icon) {
   $cmd = "`"$exe`" `"--`" `"%1`""
   $iconRes = if ($icon -and (Test-Path $icon)) { $icon } else { "$exe,0" }
   Reg "HKCU:\Software\Classes\$ProgId" @{ '(default)' = 'Claude link (Claudia)'; 'URL Protocol' = '' }
   Reg "HKCU:\Software\Classes\$ProgId\DefaultIcon" @{ '(default)' = $iconRes }
+  # The name and icon Windows shows for Claudia when it asks which app opens a link.
+  Reg "HKCU:\Software\Classes\$ProgId\Application" @{
+    ApplicationName = 'Claudia'; ApplicationDescription = 'Claude Desktop with themes and plugins'
+    ApplicationIcon = $iconRes; AppUserModelID = $AppUserModelId
+  }
+  Reg 'HKCU:\Software\Classes\Applications\Claudia.exe' @{ FriendlyAppName = 'Claudia' }
   Reg "HKCU:\Software\Classes\$ProgId\shell\open\command" @{ '(default)' = $cmd }
   Reg 'HKCU:\Software\Claudia\Capabilities' @{ ApplicationName = 'Claudia'; ApplicationDescription = 'Claude Desktop with themes and plugins' }
   Reg 'HKCU:\Software\Claudia\Capabilities\URLAssociations' @{ claude = $ProgId }
@@ -311,7 +362,7 @@ function Register-Links([string]$exe, [string]$icon) {
 }
 
 function Unregister-Links {
-  Remove-Item "HKCU:\Software\Classes\$ProgId", 'HKCU:\Software\Claudia' -Recurse -Force -EA SilentlyContinue
+  Remove-Item "HKCU:\Software\Classes\$ProgId", 'HKCU:\Software\Claudia', 'HKCU:\Software\Classes\Applications\Claudia.exe' -Recurse -Force -EA SilentlyContinue
   Remove-ItemProperty 'HKCU:\Software\RegisteredApplications' -Name Claudia -EA SilentlyContinue
   Remove-ItemProperty 'HKCU:\Software\Classes\claude\OpenWithProgids' -Name $ProgId -EA SilentlyContinue
 }
@@ -441,14 +492,17 @@ function Install-Claudia {
     Expand-Archive $zip -DestinationPath $stage -Force
     $electronExe = Join-Path $stage 'electron.exe'
     if (-not (Test-Path $electronExe)) { Die 'the Electron zip has no electron.exe' }
-    Rename-Item $electronExe 'Claudia.exe'
+    New-ClaudiaExe $electronExe $appSource
     Remove-Item (Join-Path $stage 'resources\default_app.asar') -Force -EA SilentlyContinue
     Copy-Item $appSource (Join-Path $stage 'resources\app') -Recurse -Force
     if ($ScriptPath -and (Test-Path $ScriptPath)) { Copy-Item $ScriptPath (Join-Path $stage 'install.ps1') -Force }
     $license = if ($ScriptDir) { Join-Path $ScriptDir 'LICENSE' } else { '' }
     if ($license -and (Test-Path $license)) { Copy-Item $license (Join-Path $stage 'LICENSE.claudia.txt') -Force }
     elseif (Test-Path (Join-Path $Target 'LICENSE.claudia.txt')) { Copy-Item (Join-Path $Target 'LICENSE.claudia.txt') $stage -Force }
-    Save-ClaudeIcon $claude.Exe (Join-Path $stage 'claudia.ico')
+    # Shortcuts and the claude:// handler show this. (A new name: Windows caches icons by
+    # path, and older Claudias kept a 16-color copy of Claude's icon as claudia.ico.)
+    $iconSource = Join-Path $appSource 'assets\brand\icons\claudia.ico'
+    if (Test-Path $iconSource) { Copy-Item $iconSource (Join-Path $stage 'icon.ico') -Force }
     @{ claudia = $appVersion; electron = $electron; arch = $arch; claude = $claude.Version; claudeKind = $claude.Kind; installedAt = (Get-Date).ToString('o') } |
       ConvertTo-Json | Set-Content (Join-Path $stage 'claudia-install.json') -Encoding UTF8
   } catch {
@@ -482,11 +536,11 @@ function Install-Claudia {
   Info "installed to $Target"
 
   $exe = Join-Path $Target 'Claudia.exe'
-  $icon = Join-Path $Target 'claudia.ico'
+  $icon = Join-Path $Target 'icon.ico'
+  if (-not (Test-Path $icon)) { $icon = '' }
 
-  # Explorer caches an exe's display name; make it pick up "Claudia".
-  $muiCache = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache'
-  Remove-ItemProperty $muiCache -Name "$exe.FriendlyAppName" -EA SilentlyContinue
+  # Explorer caches an exe's display name ("Electron" from older installs); make it read "Claudia".
+  Clear-NameCache $exe
 
   if ($Repair) {
     Info 'kept your claude:// link choice'
@@ -546,6 +600,7 @@ function Invoke-Uninstall {
   Restore-OfficialLinks | Out-Null
   $MainShortcuts + @($RepairShortcut) | ForEach-Object { Remove-Item $_ -Force -EA SilentlyContinue }
   Remove-Item $UninstallKey -Recurse -Force -EA SilentlyContinue
+  Clear-NameCache (Join-Path $Target 'Claudia.exe')
   Remove-Item $Target -Recurse -Force -EA SilentlyContinue
   Info "removed $Target, the shortcuts and the claude:// link"
   if ($Purge) {
