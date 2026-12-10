@@ -16,5 +16,8 @@ npm run build
 SEED=seed-3p test/harness/harness.sh test/harness/steps/steps-code-session.json
 ```
 
+Claudia is built on [Slick](https://github.com/3kh0/slick) (the same thing for Slack). Before designing a feature,
+read how Slick does it: **[docs/SLICK.md](docs/SLICK.md)** says what to read and which parts map to Claudia.
+
 Screenshots land in `test/harness/shots/` (gitignored). Don't commit them.
 Don't guess Claude's DOM: probe it with an `eval` step (see the doc), because it changes between releases.
