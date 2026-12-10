@@ -28,6 +28,8 @@ export type BootData = {
   claudiaVersion: string;
   safeMode: boolean;
   assetBase: string;
+  /** A window Claudia opened (Open in New Window), not Claude's main window. */
+  popout: boolean;
 };
 
 declare global {
@@ -206,6 +208,7 @@ function boot() {
     if (!meta || !Plugin || running.has(id)) return;
     const config = pluginConfig(meta.settings, meta.defaultEnabled, settings.plugins[id]);
     if (!config.enabled || data.safeMode) return;
+    if (meta.mainWindowOnly && data.popout) return;
     const r: Running = {
       meta,
       instance: null,

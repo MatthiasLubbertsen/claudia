@@ -1,0 +1,11 @@
+[
+  {"waitText": "Continue"},
+  {"click": "Continue"},
+  {"wait": 3000},
+  {"rpc": ["OpenInNewWindow", "open", ["/chat/0f0e5a1c-1111-4222-8333-944455556666"]]},
+  {"wait": 8000},
+  {"eval": "({url: location.href, plugins: window.__claudiaRuntime && Object.keys(window.__claudiaRuntime.running ? Object.fromEntries(window.__claudiaRuntime.running) : {}), tabs: !!document.querySelector('[data-claudia-tabs]'), title: document.title})", "target": "last"},
+  {"rpc": ["OpenInNewWindow", "open", ["/../settings"]]},
+  {"shot": "nw1"},
+  {"quit": true}
+]

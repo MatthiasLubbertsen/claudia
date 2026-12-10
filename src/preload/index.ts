@@ -10,6 +10,8 @@ type Boot = { code: string; data: unknown } | null;
 
 function start() {
   if (window.top !== window) return;
+  // Only real pages; skips error pages and about:blank without a round trip.
+  if (location.protocol !== 'https:' && location.protocol !== 'app:' && location.protocol !== 'http:') return;
   let boot: Boot = null;
   try {
     boot = ipcRenderer.sendSync('claudia:boot') as Boot;

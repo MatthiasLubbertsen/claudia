@@ -6,6 +6,7 @@ export default {
   description:
     'When you open a claude:// link that starts a new chat with a prompt (claude://claude.ai/new?q=…), send that prompt for you after a short countdown you can cancel. Only prompts from links you opened, never anything else.',
   defaultEnabled: false,
+  mainWindowOnly: true,
   settings: {
     delay: {
       type: 'number',

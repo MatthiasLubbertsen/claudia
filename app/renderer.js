@@ -1220,6 +1220,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       if (!meta || !Plugin || running.has(id)) return;
       const config = pluginConfig(meta.settings, meta.defaultEnabled, settings.plugins[id]);
       if (!config.enabled || data.safeMode) return;
+      if (meta.mainWindowOnly && data.popout) return;
       const r = {
         meta,
         instance: null,

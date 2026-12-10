@@ -45,11 +45,13 @@ const virtual = {
           .filter(Boolean)
           .join(', ')}];\n`;
       } else if (args.path === 'claudia:plugins/renderer') {
-        dirs.forEach((p, i) => {
+        // Plugins without index.ts only have a main-process half.
+        const withPage = dirs.filter((p) => fs.existsSync(path.join(p.dir, 'index.ts')));
+        withPage.forEach((p, i) => {
           contents += `import P${i} from ${imp(path.join(p.dir, 'index.ts'))};\n`;
           watchFiles.push(path.join(p.dir, 'index.ts'));
         });
-        contents += `export const plugins = {${dirs.map((p, i) => `${JSON.stringify(p.id)}: P${i}`).join(', ')}};\n`;
+        contents += `export const plugins = {${withPage.map((p, i) => `${JSON.stringify(p.id)}: P${i}`).join(', ')}};\n`;
       } else if (args.path === 'claudia:themes') {
         const tdir = path.join(root, 'themes');
         const themes = {};

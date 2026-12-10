@@ -65,8 +65,14 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
           const end = Date.now() + (step.timeout ?? 30000);
           const js = `[...document.querySelectorAll(${JSON.stringify(step.selector || 'button, a, [role=button]')})].some((e) => (e.innerText || '').toLowerCase().includes(${JSON.stringify(step.waitText.toLowerCase())}))`;
           while (Date.now() < end && !(await page().executeJavaScript(js).catch(() => false))) await sleep(250);
+        } else if (step.rpc) {
+          // {"rpc": ["PluginId", "method", [args]]} as if the first page called it.
+          const [id, method, args] = step.rpc;
+          const r = await pluginHost.rpc(id, method, args || [], page());
+          log.info('[harness] rpc →', JSON.stringify(r));
         } else if (step.eval) {
-          const r = await page().executeJavaScript(step.eval, true);
+          const target = step.target === 'last' ? pluginHost.pages().at(-1) : page();
+          const r = await target.executeJavaScript(step.eval, true);
           log.info('[harness] eval →', JSON.stringify(r)?.slice(0, 2000));
           if (step.out) fs.writeFileSync(path.join(outDir, step.out), typeof r === 'string' ? r : JSON.stringify(r, null, 2));
         } else if (step.plugin) settingsStore.setPlugin(step.plugin, step.key, step.value);

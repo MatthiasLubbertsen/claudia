@@ -1,6 +1,7 @@
 // Puts Claudia's preload into claude.ai pages (next to Claude's own, never
 // instead of it), serves claudia:// assets and answers the page's IPC.
 
+import { popouts } from './popouts.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ipcMain, net, protocol, session } from 'electron';
@@ -76,6 +77,7 @@ type BootPayload = {
     claudiaVersion: string;
     safeMode: boolean;
     assetBase: string;
+    popout: boolean;
   };
 };
 
@@ -103,7 +105,10 @@ export function setupSession(opts: {
 
   const fromClaudePage = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => {
     const frame = e.senderFrame;
-    return !!frame && frame === e.sender.mainFrame && allowedOrigin(frame.url);
+    if (!frame || frame !== e.sender.mainFrame || !allowedOrigin(frame.url)) return false;
+    // An error page keeps the URL it failed to load but has an opaque origin.
+    const origin = (frame as { origin?: unknown }).origin;
+    return typeof origin !== 'string' || (origin !== 'null' && allowedOrigin(origin));
   };
 
   // Note: the first assignment to returnValue is the reply; assign exactly once.
@@ -123,7 +128,7 @@ export function setupSession(opts: {
           claudeVersion: opts.claudeVersion,
           claudiaVersion: opts.claudiaVersion,
           safeMode: opts.safeMode,
-          assetBase: `${SCHEME}://app/`,
+          assetBase: `${SCHEME}://app/`, popout: popouts.has(e.sender),
         },
       };
       pluginHost.addPage(e.sender);

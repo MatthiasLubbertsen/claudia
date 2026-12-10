@@ -4,6 +4,7 @@
 var import_electron = require("electron");
 function start() {
   if (window.top !== window) return;
+  if (location.protocol !== "https:" && location.protocol !== "app:" && location.protocol !== "http:") return;
   let boot = null;
   try {
     boot = import_electron.ipcRenderer.sendSync("claudia:boot");

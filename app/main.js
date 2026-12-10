@@ -25,7 +25,7 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
 // src/main/index.ts
 var import_node_fs13 = __toESM(require("node:fs"));
 var import_node_path14 = __toESM(require("node:path"));
-var import_electron8 = require("electron");
+var import_electron9 = require("electron");
 
 // src/main/claudeFinder.ts
 var import_node_child_process = require("node:child_process");
@@ -1087,6 +1087,17 @@ var pluginStorage = {
   }
 };
 
+// src/main/popouts.ts
+var set = /* @__PURE__ */ new WeakSet();
+var popouts = {
+  add(contents) {
+    set.add(contents);
+  },
+  has(contents) {
+    return set.has(contents);
+  }
+};
+
 // src/main/session.ts
 var import_node_fs9 = __toESM(require("node:fs"));
 var import_node_path11 = __toESM(require("node:path"));
@@ -1179,7 +1190,9 @@ function setupSession(opts) {
   };
   const fromClaudePage = (e) => {
     const frame = e.senderFrame;
-    return !!frame && frame === e.sender.mainFrame && allowedOrigin(frame.url);
+    if (!frame || frame !== e.sender.mainFrame || !allowedOrigin(frame.url)) return false;
+    const origin = frame.origin;
+    return typeof origin !== "string" || origin !== "null" && allowedOrigin(origin);
   };
   import_electron3.ipcMain.on("claudia:boot", (e) => {
     if (!fromClaudePage(e)) {
@@ -1197,7 +1210,8 @@ function setupSession(opts) {
           claudeVersion: opts.claudeVersion,
           claudiaVersion: opts.claudiaVersion,
           safeMode: opts.safeMode,
-          assetBase: `${SCHEME}://app/`
+          assetBase: `${SCHEME}://app/`,
+          popout: popouts.has(e.sender)
         }
       };
       pluginHost.addPage(e.sender);
@@ -1544,6 +1558,7 @@ var meta_default3 = {
   pluginName: "Auto Send",
   description: "When you open a claude:// link that starts a new chat with a prompt (claude://claude.ai/new?q=…), send that prompt for you after a short countdown you can cancel. Only prompts from links you opened, never anything else.",
   defaultEnabled: false,
+  mainWindowOnly: true,
   settings: {
     delay: {
       type: "number",
@@ -1656,6 +1671,7 @@ var meta_default4 = {
   pluginName: "Tabs",
   description: "A tab bar for chats. Middle-click or Ctrl/Cmd-click a chat in the sidebar (or right-click → Open in Claudia Tab) to open it in a new tab. Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.",
   defaultEnabled: true,
+  mainWindowOnly: true,
   settings: {
     chatNavigation: {
       type: "select",
@@ -1774,9 +1790,105 @@ var main_default3 = {
   }
 };
 
+// src/plugins/OpenInNewWindow/meta.ts
+var meta_default5 = {
+  id: "OpenInNewWindow",
+  pluginName: "Open in New Window",
+  description: "Right-click a chat in the sidebar (or any claude.ai chat link) → Open in New Window, to keep two chats side by side.",
+  defaultEnabled: true,
+  settings: {},
+  note: "Extra windows show claude.ai with your login, themes and plugins, but local MCP servers and other desktop-only tools only work in the main window. Not available for Claude’s local (Cowork/gateway) chats."
+};
+
+// src/plugins/OpenInNewWindow/main.ts
+var import_electron8 = require("electron");
+var CLAUDE = "https://claude.ai";
+var windows = /* @__PURE__ */ new Set();
+function chatPath(link) {
+  try {
+    const u = new URL(link);
+    if (u.origin !== CLAUDE) return null;
+    return /^\/(?:chat|project)\/[A-Za-z0-9-]{8,}\/?$/.test(u.pathname) ? u.pathname.replace(/\/$/, "") : null;
+  } catch {
+    return null;
+  }
+}
+function openExternal(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "https:" || u.protocol === "http:" || u.protocol === "mailto:") void import_electron8.shell.openExternal(u.toString());
+  } catch {
+  }
+}
+function openChatWindow(ctx, path15, from) {
+  const parent = from ? import_electron8.BrowserWindow.fromWebContents(from) : null;
+  const [x, y] = parent ? parent.getPosition() : [void 0, void 0];
+  const win2 = new import_electron8.BrowserWindow({
+    width: 960,
+    height: 820,
+    ...x !== void 0 && y !== void 0 ? { x: x + 40, y: y + 40 } : {},
+    title: "Claude",
+    autoHideMenuBar: true,
+    backgroundColor: import_electron8.nativeTheme.shouldUseDarkColors ? "#262624" : "#faf9f5",
+    webPreferences: {
+      // Claude's default session: same login, and Claudia's page runtime loads here too.
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: true
+    }
+  });
+  win2.setMenu(null);
+  windows.add(win2);
+  win2.on("closed", () => windows.delete(win2));
+  const wc = win2.webContents;
+  popouts.add(wc);
+  wc.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: "deny" };
+  });
+  wc.on("will-navigate", (e, url) => {
+    try {
+      if (new URL(url).origin === CLAUDE) return;
+    } catch {
+    }
+    e.preventDefault();
+    openExternal(url);
+  });
+  wc.on("page-title-updated", (e, title) => {
+    e.preventDefault();
+    win2.setTitle(title || "Claude");
+  });
+  void win2.loadURL(CLAUDE + path15).catch((err) => ctx.log("could not load", err));
+  return win2;
+}
+var main_default4 = {
+  id: "OpenInNewWindow",
+  ready() {
+    return () => {
+      windows.clear();
+    };
+  },
+  contextMenu(ctx, params, contents) {
+    if (!ctx.isClaudePage(contents)) return [];
+    const path15 = chatPath(params.linkURL || "");
+    if (!path15) return [];
+    return [{ label: "Open in New Window", click: () => openChatWindow(ctx, path15, contents) }];
+  },
+  rpc: {
+    open(ctx, [path15], sender) {
+      if (typeof path15 !== "string") return false;
+      const p = chatPath(CLAUDE + path15);
+      if (!p) return false;
+      openChatWindow(ctx, p, sender);
+      return true;
+    }
+  }
+};
+
 // claudia:claudia:plugins/main
-var metas2 = [meta_default, meta_default2, meta_default3, meta_default4];
-var mains2 = [main_default, main_default2, main_default3];
+var metas2 = [meta_default, meta_default2, meta_default3, meta_default4, meta_default5];
+var mains2 = [main_default, main_default2, main_default3, main_default4];
 
 // claudia:claudia:themes
 var claudia_themes_default = { "amoled": { "name": "AMOLED", "description": "True black, for OLED screens", "author": "Claudia", "palette": { "background": "#000000", "sidebar": "#000000", "surface": "#0a0a0a", "popover": "#121212", "text": "#ececec", "subtext": "#b4b4b4", "muted": "#7d7d7d", "border": "#222222", "accent": "#d97757", "brand": "#d97757", "userMessage": "#161616", "danger": "#ff6b6b", "success": "#5fd38d", "warning": "#f5c451" } }, "catppuccin-frappe": { "name": "Catppuccin Frappé", "description": "Soothing pastel, muted dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#303446", "sidebar": "#292c3c", "surface": "#292c3c", "popover": "#414559", "text": "#c6d0f5", "subtext": "#b5bfe2", "muted": "#737994", "border": "#414559", "accent": "#ca9ee6", "brand": "#ef9f76", "userMessage": "#414559", "danger": "#e78284", "success": "#a6d189", "warning": "#e5c890" } }, "catppuccin-latte": { "name": "Catppuccin Latte", "description": "Soothing pastel, light", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "catppuccin-macchiato": { "name": "Catppuccin Macchiato", "description": "Soothing pastel, medium dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#24273a", "sidebar": "#1e2030", "surface": "#1e2030", "popover": "#363a4f", "text": "#cad3f5", "subtext": "#b8c0e0", "muted": "#6e738d", "border": "#363a4f", "accent": "#c6a0f6", "brand": "#f5a97f", "userMessage": "#363a4f", "danger": "#ed8796", "success": "#a6da95", "warning": "#eed49f" } }, "catppuccin-mocha": { "name": "Catppuccin Mocha", "description": "Soothing pastel, darkest", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } }, "catppuccin": { "name": "Catppuccin (follows light/dark)", "description": "Latte in light mode, Mocha in dark mode", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "light": { "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "dark": { "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } } }, "gruvbox-dark": { "name": "Gruvbox Dark", "description": "Warm retro colors", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#282828", "sidebar": "#1d2021", "surface": "#32302f", "popover": "#3c3836", "text": "#ebdbb2", "subtext": "#d5c4a1", "muted": "#928374", "border": "#504945", "accent": "#fabd2f", "brand": "#fe8019", "userMessage": "#3c3836", "danger": "#fb4934", "success": "#b8bb26", "warning": "#fabd2f" } }, "gruvbox-light": { "name": "Gruvbox Light", "description": "Warm retro colors, light", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#fbf1c7", "sidebar": "#f2e5bc", "surface": "#f9f5d7", "popover": "#fbf1c7", "text": "#3c3836", "subtext": "#504945", "muted": "#7c6f64", "border": "#d5c4a1", "accent": "#076678", "brand": "#af3a03", "userMessage": "#ebdbb2", "danger": "#9d0006", "success": "#79740e", "warning": "#b57614" } }, "nord-light": { "name": "Nord Light", "description": "Snow Storm with Frost accents", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#eceff4", "sidebar": "#e5e9f0", "surface": "#f2f4f8", "popover": "#ffffff", "text": "#2e3440", "subtext": "#3b4252", "muted": "#6c7a92", "border": "#d8dee9", "accent": "#5e81ac", "brand": "#d08770", "userMessage": "#e5e9f0", "danger": "#bf616a", "success": "#6b8f4e", "warning": "#c08a2e" } }, "nord": { "name": "Nord", "description": "Arctic, north-bluish (dark)", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#2e3440", "sidebar": "#272c36", "surface": "#3b4252", "popover": "#3b4252", "text": "#eceff4", "subtext": "#d8dee9", "muted": "#8a93a6", "border": "#434c5e", "accent": "#88c0d0", "brand": "#d08770", "userMessage": "#3b4252", "danger": "#bf616a", "success": "#a3be8c", "warning": "#ebcb8b" } } };
@@ -1826,7 +1938,7 @@ function main() {
   const claude = findClaude();
   if (flags.has("--claudia-official")) {
     launchOfficialClaude(claude, claudeLinksIn(process.argv));
-    import_electron8.app.exit(0);
+    import_electron9.app.exit(0);
     return;
   }
   if (!claude) return failSafe("not-found", "Claude Desktop is not installed (or not where Claudia looks).", null);
@@ -1837,9 +1949,9 @@ function main() {
     return failSafe("crash-loop", `Claude ${claude.version} failed to start in Claudia 3 times in a row.`, claude);
   }
   import_node_fs13.default.mkdirSync(paths.profile, { recursive: true });
-  import_electron8.app.setPath("userData", paths.profile);
-  import_electron8.app.setAppLogsPath(import_node_path14.default.join(paths.logs, "claude"));
-  if (process.platform === "win32") import_electron8.app.setAppUserModelId(CLAUDIA_AUMID);
+  import_electron9.app.setPath("userData", paths.profile);
+  import_electron9.app.setAppLogsPath(import_node_path14.default.join(paths.logs, "claude"));
+  if (process.platform === "win32") import_electron9.app.setAppUserModelId(CLAUDIA_AUMID);
   const settings = settingsStore.load();
   try {
     prepareNatives(claude);
@@ -1874,29 +1986,29 @@ function main() {
   const openSettings = () => openSettingsWindow(appDir);
   const focusedClaudePage = () => {
     const pages2 = pluginHost.pages();
-    const focused = import_electron8.webContents.getFocusedWebContents();
+    const focused = import_electron9.webContents.getFocusedWebContents();
     return focused && pages2.includes(focused) ? focused : pages2[0];
   };
   const restart = (safe = false) => {
     const args = process.argv.slice(1).filter((a) => !/^claude:\/\//i.test(a));
-    import_electron8.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
-    import_electron8.app.exit(0);
+    import_electron9.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
+    import_electron9.app.exit(0);
   };
   const openOfficial = () => launchOfficialClaude(claude);
   setMenuHandlers({
     openSettings,
     reload: () => focusedClaudePage()?.reload(),
     toggleDevTools: () => {
-      const c = import_electron8.webContents.getFocusedWebContents() ?? focusedClaudePage();
+      const c = import_electron9.webContents.getFocusedWebContents() ?? focusedClaudePage();
       c?.toggleDevTools();
     },
     openOfficial,
-    openLogs: () => void import_electron8.shell.openPath(paths.logs),
+    openLogs: () => void import_electron9.shell.openPath(paths.logs),
     safeMode: () => restart(true)
   });
   pluginHost.boot();
-  import_electron8.app.once("ready", () => {
-    if (import_electron8.app.hasSingleInstanceLock()) {
+  import_electron9.app.once("ready", () => {
+    if (import_electron9.app.hasSingleInstanceLock()) {
       const prev = readState().boot;
       const same = prev && prev.claudeVersion === claude.version && prev.claudiaVersion === CLAUDIA_VERSION;
       writeState({
@@ -1904,7 +2016,7 @@ function main() {
       });
       setTimeout(() => succeed("still running after a minute"), 6e4).unref();
       setTimeout(() => {
-        if (!succeeded && earlyError && import_electron8.BrowserWindow.getAllWindows().length === 0) {
+        if (!succeeded && earlyError && import_electron9.BrowserWindow.getAllWindows().length === 0) {
           failSafe("no-window", `Claude did not open a window and threw: ${String(earlyError)}`, claude);
         }
       }, 45e3).unref();
@@ -1931,7 +2043,7 @@ function main() {
       });
       pluginHost.ready();
       const hook = process.env.CLAUDIA_TEST_HOOK;
-      if (hook) require(hook)({ app: import_electron8.app, BrowserWindow: import_electron8.BrowserWindow, webContents: import_electron8.webContents, pluginHost, settingsStore, paths, log, openSettings });
+      if (hook) require(hook)({ app: import_electron9.app, BrowserWindow: import_electron9.BrowserWindow, webContents: import_electron9.webContents, pluginHost, settingsStore, paths, log, openSettings });
     } catch (e) {
       log.error("Claudia setup after ready failed; continuing without plugins:", e);
     }

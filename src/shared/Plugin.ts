@@ -16,6 +16,8 @@ export type PluginMeta = {
   liveSettings?: readonly string[];
   /** Shown in the settings window, e.g. "Needs a restart". */
   note?: string;
+  /** Skip extra windows Claudia opens (Open in New Window); run in Claude's main window only. */
+  mainWindowOnly?: boolean;
 };
 
 /** What a renderer plugin gets from Claudia. Everything registered here is undone on stop. */
