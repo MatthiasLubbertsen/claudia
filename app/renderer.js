@@ -963,8 +963,383 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     return globalThis.CSS?.escape ? globalThis.CSS.escape(s) : s.replace(/["\\]/g, "\\$&");
   }
 
+  // src/plugins/SlimComposer/index.ts
+  var DISCLAIMER = 'a[href*="/articles/8525154"]';
+  var WIDTHS = {
+    wide: "64rem",
+    wider: "80rem",
+    full: "calc(100vw - 4rem)"
+  };
+  function slimCss(cfg) {
+    let css = "";
+    if (cfg.hideDisclaimer) {
+      css += `${DISCLAIMER} { display: none !important; }
+`;
+      css += `:is(div, p):has(> ${DISCLAIMER}):not(:has(> :not(${DISCLAIMER}))) { display: none !important; }
+`;
+    }
+    const width = WIDTHS[String(cfg.chatWidth)];
+    if (width) css += `:root, .dframe-root, .dframe-pane-host { --transcript-width: ${width} !important; }
+`;
+    const pct = Number(cfg.composerMaxHeight) || 0;
+    if (pct > 0) {
+      css += `[data-cds="ChatComposer"] [contenteditable="true"], [data-testid="chat-input"] { max-height: ${pct}vh !important; overflow-y: auto !important; }
+`;
+    }
+    return css;
+  }
+  var SlimComposer = class extends ClaudiaPlugin {
+    start() {
+      this.apply();
+    }
+    onSettingsChange() {
+      this.apply();
+    }
+    apply() {
+      this.api.setStyle(slimCss(this.config) || null);
+    }
+  };
+
+  // src/plugins/StreamerMode/css.ts
+  var ROOT_CLASS = "claudia-streamer";
+  var TITLE_SELECTORS = [
+    // Sidebar chat and project rows (the nav rows at the top are left alone).
+    '[data-testid="sidebar"] div.hit-row:not([data-testid="nav-pin-rows"] *) [data-cds="OverflowTooltip"]',
+    // Title above the conversation.
+    '[data-testid="session-title-split"] h2',
+    "#cowork-title-slot h2",
+    // Search (Ctrl+K) results and the "View all" chats table.
+    '#command-palette-results [role="option"]',
+    'table[data-cds="Table"] tbody td',
+    // Claudia's own tab bar.
+    "[data-claudia-tabs] .ct-label",
+    // claude.ai's web layout: chat and project links.
+    'a[href*="/chat/"]',
+    'a[href*="/project/"]'
+  ];
+  var ACCOUNT_SELECTORS = ['[data-testid="user-menu-button"]'];
+  var MESSAGE_SELECTORS = ['[role="feed"] [data-testid="transcript-row"]', '[data-testid="user-message"]'];
+  function streamerCss(o) {
+    const sel = [
+      ...o.titles ? TITLE_SELECTORS : [],
+      ...o.account ? ACCOUNT_SELECTORS : [],
+      ...o.messages ? MESSAGE_SELECTORS : []
+    ];
+    if (!sel.length) return "";
+    const px = Math.min(20, Math.max(2, Number(o.blur) || 6));
+    const root = `html.${ROOT_CLASS}`;
+    return `${sel.map((s) => `${root} ${s}`).join(",\n")} {
+  filter: blur(${px}px) !important;
+}
+`;
+  }
+
+  // src/plugins/StreamerMode/index.ts
+  var StreamerMode = class extends ClaudiaPlugin {
+    async start() {
+      this.restyle();
+      this.api.main.on("state", (on) => this.show(!!on, true));
+      const s = await this.api.main.call("sync");
+      if (this.api.signal.aborted) return;
+      this.show(s.on, false);
+      this.reportShortcut(s.shortcut);
+    }
+    stop() {
+      document.documentElement.classList.remove(ROOT_CLASS);
+    }
+    async onSettingsChange(changed) {
+      this.restyle();
+      if (changed.includes("activation")) await this.api.main.call("set", this.config.activation === "always");
+      if (changed.includes("shortcut") || changed.includes("notifications")) {
+        const s = await this.api.main.call("sync");
+        if (changed.includes("shortcut")) this.reportShortcut(s.shortcut, true);
+      }
+    }
+    restyle() {
+      const c = this.config;
+      this.api.setStyle(streamerCss({ titles: !!c.titles, account: !!c.account, messages: !!c.messages, blur: Number(c.blur) }) || null);
+    }
+    show(on, announce) {
+      document.documentElement.classList.toggle(ROOT_CLASS, on);
+      if (announce && document.hasFocus()) this.api.toast(on ? "Streamer Mode on" : "Streamer Mode off", { timeoutMs: 2e3 });
+    }
+    reportShortcut(s, always = false) {
+      if (!s.ok) this.api.toast(`Streamer Mode can’t use the shortcut “${s.accelerator}”. Another app has it, or it isn’t a valid shortcut.`, { timeoutMs: 8e3 });
+      else if (always && s.accelerator) this.api.toast(`Streamer Mode shortcut: ${s.accelerator}`, { timeoutMs: 3e3 });
+    }
+  };
+
+  // src/plugins/NoUpsell/index.ts
+  var SETTINGS_CLASS = "claudia-noupsell-in-settings";
+  var tid = (ids) => ids.map((id) => `[data-testid="${id}"]`);
+  var PAID_SELECTORS = [
+    'a[href^="/upgrade"]',
+    'a[href^="https://claude.ai/upgrade"]',
+    ...tid(["pace-upgrade-plan", "model-guide-upgrade", "thread-link-upgrade-card", "share-team-upsell-row", "share-dialog-skeleton-team-upsell"])
+  ];
+  var PROMO_SELECTORS = tid([
+    "claude-code-nudge-line",
+    "claude-science-upsell-banner",
+    "code-review-promo-banner",
+    "agentic-promo-card",
+    "discover-promo"
+  ]);
+  function noUpsellCss(cfg) {
+    const sel = [...cfg.paidPlans ? PAID_SELECTORS : [], ...cfg.productPromos ? PROMO_SELECTORS : []];
+    if (!sel.length) return "";
+    return `${sel.map((s) => `html:not(.${SETTINGS_CLASS}) ${s}`).join(",\n")} {
+  display: none !important;
+}
+`;
+  }
+  var NoUpsell = class extends ClaudiaPlugin {
+    start() {
+      this.api.setStyle(noUpsellCss(this.config) || null);
+      this.api.onNavigate((url) => {
+        document.documentElement.classList.toggle(SETTINGS_CLASS, url.pathname.startsWith("/settings"));
+      });
+    }
+    stop() {
+      document.documentElement.classList.remove(SETTINGS_CLASS);
+    }
+    onSettingsChange() {
+      this.api.setStyle(noUpsellCss(this.config) || null);
+    }
+  };
+
+  // src/plugins/Oneko/index.ts
+  var SPRITE_SETS = {
+    idle: [[-3, -3]],
+    alert: [[-7, -3]],
+    scratchSelf: [
+      [-5, 0],
+      [-6, 0],
+      [-7, 0]
+    ],
+    scratchWallN: [
+      [0, 0],
+      [0, -1]
+    ],
+    scratchWallS: [
+      [-7, -1],
+      [-6, -2]
+    ],
+    scratchWallE: [
+      [-2, -2],
+      [-2, -3]
+    ],
+    scratchWallW: [
+      [-4, 0],
+      [-4, -1]
+    ],
+    tired: [[-3, -2]],
+    sleeping: [
+      [-2, 0],
+      [-2, -1]
+    ],
+    N: [
+      [-1, -2],
+      [-1, -3]
+    ],
+    NE: [
+      [0, -2],
+      [0, -3]
+    ],
+    E: [
+      [-3, 0],
+      [-3, -1]
+    ],
+    SE: [
+      [-5, -1],
+      [-5, -2]
+    ],
+    S: [
+      [-6, -3],
+      [-7, -2]
+    ],
+    SW: [
+      [-5, -3],
+      [-6, -1]
+    ],
+    W: [
+      [-4, -2],
+      [-4, -3]
+    ],
+    NW: [
+      [-1, 0],
+      [-1, -1]
+    ]
+  };
+  var FRAME_MS = 100;
+  var RESYNC_MS = 500;
+  var Oneko = class extends ClaudiaPlugin {
+    nekoEl = null;
+    animationFrameId = null;
+    lastFrameTimestamp = null;
+    saveTimer = null;
+    dirty = false;
+    nekoPosX = 32;
+    nekoPosY = 32;
+    mousePosX = 0;
+    mousePosY = 0;
+    frameCount = 0;
+    idleTime = 0;
+    idleAnimation = null;
+    idleAnimationFrame = 0;
+    get speed() {
+      const value = Number(this.config.speed);
+      return Number.isFinite(value) && value > 0 ? value : 10;
+    }
+    async start() {
+      const saved = await this.api.storage.get("state", null);
+      if (this.api.signal.aborted) return;
+      this.createElement();
+      if (saved && Number.isFinite(saved.nekoPosX) && Number.isFinite(saved.nekoPosY)) {
+        this.nekoPosX = Math.min(Math.max(16, saved.nekoPosX), window.innerWidth - 16);
+        this.nekoPosY = Math.min(Math.max(16, saved.nekoPosY), window.innerHeight - 16);
+        if (typeof saved.bgPos === "string") this.nekoEl.style.backgroundPosition = saved.bgPos;
+      }
+      this.place();
+      this.mousePosX = this.nekoPosX;
+      this.mousePosY = this.nekoPosY;
+      const signal = this.api.signal;
+      document.addEventListener(
+        "mousemove",
+        (event) => {
+          this.mousePosX = event.clientX;
+          this.mousePosY = event.clientY;
+        },
+        { signal, passive: true }
+      );
+      window.addEventListener("beforeunload", () => this.save(), { signal });
+      this.saveTimer = setInterval(() => this.save(), 5e3);
+      this.animationFrameId = window.requestAnimationFrame((t) => this.tick(t));
+    }
+    stop() {
+      if (this.animationFrameId !== null) window.cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+      if (this.saveTimer) clearInterval(this.saveTimer);
+      this.saveTimer = null;
+      this.save();
+      this.nekoEl?.remove();
+      this.nekoEl = null;
+    }
+    createElement() {
+      const el = document.createElement("div");
+      el.setAttribute("data-claudia-oneko", "");
+      el.ariaHidden = "true";
+      Object.assign(el.style, {
+        width: "32px",
+        height: "32px",
+        position: "fixed",
+        pointerEvents: "none",
+        imageRendering: "pixelated",
+        zIndex: "2147483647",
+        backgroundImage: `url("${this.api.assetUrl("oneko/oneko.gif")}")`
+      });
+      document.body.appendChild(el);
+      this.nekoEl = el;
+    }
+    place() {
+      if (!this.nekoEl) return;
+      this.nekoEl.style.left = `${this.nekoPosX - 16}px`;
+      this.nekoEl.style.top = `${this.nekoPosY - 16}px`;
+    }
+    save() {
+      if (!this.nekoEl || !this.dirty) return;
+      this.dirty = false;
+      const state = { nekoPosX: this.nekoPosX, nekoPosY: this.nekoPosY, bgPos: this.nekoEl.style.backgroundPosition };
+      void this.api.storage.set("state", state);
+    }
+    tick(timestamp) {
+      if (!this.nekoEl) return;
+      if (!this.nekoEl.isConnected) document.body.appendChild(this.nekoEl);
+      this.lastFrameTimestamp ??= timestamp;
+      if (timestamp - this.lastFrameTimestamp > FRAME_MS) {
+        if (timestamp - this.lastFrameTimestamp > RESYNC_MS) this.lastFrameTimestamp = timestamp;
+        else this.lastFrameTimestamp += FRAME_MS;
+        this.frame();
+      }
+      this.animationFrameId = window.requestAnimationFrame((t) => this.tick(t));
+    }
+    setSprite(name, frame) {
+      if (!this.nekoEl) return;
+      const spriteSet = SPRITE_SETS[name];
+      if (!spriteSet) return;
+      const sprite = spriteSet[frame % spriteSet.length];
+      if (!sprite) return;
+      this.nekoEl.style.backgroundPosition = `${sprite[0] * 32}px ${sprite[1] * 32}px`;
+    }
+    resetIdleAnimation() {
+      this.idleAnimation = null;
+      this.idleAnimationFrame = 0;
+    }
+    idle() {
+      this.idleTime += 1;
+      if (this.idleTime > 10 && Math.floor(Math.random() * 200) === 0 && this.idleAnimation === null) {
+        const available = ["sleeping", "scratchSelf"];
+        if (this.nekoPosX < 32) available.push("scratchWallW");
+        if (this.nekoPosY < 32) available.push("scratchWallN");
+        if (this.nekoPosX > window.innerWidth - 32) available.push("scratchWallE");
+        if (this.nekoPosY > window.innerHeight - 32) available.push("scratchWallS");
+        this.idleAnimation = available[Math.floor(Math.random() * available.length)] ?? null;
+      }
+      switch (this.idleAnimation) {
+        case "sleeping":
+          if (this.idleAnimationFrame < 8) {
+            this.setSprite("tired", 0);
+            break;
+          }
+          this.setSprite("sleeping", Math.floor(this.idleAnimationFrame / 4));
+          if (this.idleAnimationFrame > 192) this.resetIdleAnimation();
+          break;
+        case "scratchWallN":
+        case "scratchWallS":
+        case "scratchWallE":
+        case "scratchWallW":
+        case "scratchSelf":
+          this.setSprite(this.idleAnimation, this.idleAnimationFrame);
+          if (this.idleAnimationFrame > 9) this.resetIdleAnimation();
+          break;
+        default:
+          this.setSprite("idle", 0);
+          return;
+      }
+      this.idleAnimationFrame += 1;
+    }
+    frame() {
+      if (!this.nekoEl) return;
+      this.frameCount += 1;
+      const diffX = this.nekoPosX - this.mousePosX;
+      const diffY = this.nekoPosY - this.mousePosY;
+      const distance = Math.sqrt(diffX ** 2 + diffY ** 2);
+      if (distance < this.speed || distance < 48) {
+        this.idle();
+        return;
+      }
+      this.resetIdleAnimation();
+      if (this.idleTime > 1) {
+        this.setSprite("alert", 0);
+        this.idleTime = Math.min(this.idleTime, 7);
+        this.idleTime -= 1;
+        return;
+      }
+      let direction = diffY / distance > 0.5 ? "N" : "";
+      direction += diffY / distance < -0.5 ? "S" : "";
+      direction += diffX / distance > 0.5 ? "W" : "";
+      direction += diffX / distance < -0.5 ? "E" : "";
+      this.setSprite(direction, this.frameCount);
+      this.nekoPosX -= diffX / distance * this.speed;
+      this.nekoPosY -= diffY / distance * this.speed;
+      this.nekoPosX = Math.min(Math.max(16, this.nekoPosX), window.innerWidth - 16);
+      this.nekoPosY = Math.min(Math.max(16, this.nekoPosY), window.innerHeight - 16);
+      this.dirty = true;
+      this.place();
+    }
+  };
+
   // claudia:claudia:plugins/renderer
-  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs };
+  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
 
   // src/shared/settings.ts
   var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);

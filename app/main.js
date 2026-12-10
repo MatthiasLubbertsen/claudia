@@ -25,7 +25,7 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
 // src/main/index.ts
 var import_node_fs13 = __toESM(require("node:fs"));
 var import_node_path14 = __toESM(require("node:path"));
-var import_electron9 = require("electron");
+var import_electron10 = require("electron");
 
 // src/main/claudeFinder.ts
 var import_node_child_process = require("node:child_process");
@@ -1017,12 +1017,12 @@ function guard(id, what, fn) {
   }
 }
 function startMain(id) {
-  const plugin = mains.get(id);
-  if (!plugin || disposers.has(id)) return;
-  const dispose = guard(id, "ready", () => plugin.ready?.(ctxFor(id)));
+  const plugin2 = mains.get(id);
+  if (!plugin2 || disposers.has(id)) return;
+  const dispose = guard(id, "ready", () => plugin2.ready?.(ctxFor(id)));
   disposers.set(id, typeof dispose === "function" ? dispose : () => {
   });
-  for (const c of pages) guard(id, "contents", () => plugin.contents?.(ctxFor(id), c));
+  for (const c of pages) guard(id, "contents", () => plugin2.contents?.(ctxFor(id), c));
 }
 function stopMain(id) {
   const dispose = disposers.get(id);
@@ -1039,16 +1039,16 @@ var pluginHost = {
     addContextMenuHook((params, contents) => {
       const items = [];
       if (!pages.has(contents)) return items;
-      for (const [id, plugin] of mains) {
-        if (!plugin.contextMenu || !disposers.has(id)) continue;
-        items.push(...guard(id, "contextMenu", () => plugin.contextMenu(ctxFor(id), params, contents)) ?? []);
+      for (const [id, plugin2] of mains) {
+        if (!plugin2.contextMenu || !disposers.has(id)) continue;
+        items.push(...guard(id, "contextMenu", () => plugin2.contextMenu(ctxFor(id), params, contents)) ?? []);
       }
       return items;
     });
   },
   /** Before app-ready. */
   boot() {
-    for (const [id, plugin] of mains) if (isEnabled(id)) guard(id, "boot", () => plugin.boot?.(ctxFor(id)));
+    for (const [id, plugin2] of mains) if (isEnabled(id)) guard(id, "boot", () => plugin2.boot?.(ctxFor(id)));
   },
   /** After app-ready. */
   ready() {
@@ -1074,16 +1074,16 @@ var pluginHost = {
     contents.on("did-navigate", (_e, url) => {
       if (!isAllowed(url)) pages.delete(contents);
     });
-    for (const [id, plugin] of mains) if (disposers.has(id)) guard(id, "contents", () => plugin.contents?.(ctxFor(id), contents));
+    for (const [id, plugin2] of mains) if (disposers.has(id)) guard(id, "contents", () => plugin2.contents?.(ctxFor(id), contents));
   },
   isPage: (contents) => pages.has(contents),
   pages: () => [...pages],
   metas: () => metas,
   hasMain: (id) => mains.has(id),
   async rpc(id, method, args, sender) {
-    const plugin = mains.get(id);
-    const fn = plugin?.rpc?.[method];
-    if (!fn || !Object.hasOwn(plugin.rpc, method)) throw new Error(`no such call: ${id}.${method}`);
+    const plugin2 = mains.get(id);
+    const fn = plugin2?.rpc?.[method];
+    if (!fn || !Object.hasOwn(plugin2.rpc, method)) throw new Error(`no such call: ${id}.${method}`);
     if (!isEnabled(id)) throw new Error(`${id} is turned off`);
     return await fn(ctxFor(id), Array.isArray(args) ? args : [], sender);
   }
@@ -1810,8 +1810,8 @@ var main_default3 = {
       return true;
     },
     /** Ctrl/Cmd+W closes the selected tab instead of the window while `on`. */
-    closeShortcut(ctx, [on], sender) {
-      if (on !== true) return stopCloseKey(sender);
+    closeShortcut(ctx, [on2], sender) {
+      if (on2 !== true) return stopCloseKey(sender);
       if (closeKeys.has(sender)) return;
       const onInput = (event, input) => {
         if (input.type !== "keyDown" || input.key.toLowerCase() !== "w") return;
@@ -1927,9 +1927,230 @@ var main_default4 = {
   }
 };
 
+// src/plugins/SlimComposer/meta.ts
+var meta_default6 = {
+  id: "SlimComposer",
+  pluginName: "Slim Composer",
+  description: "Hides the “Claude is AI and can make mistakes” line under the message box and can make the chat column wider.",
+  defaultEnabled: false,
+  settings: {
+    hideDisclaimer: {
+      type: "boolean",
+      label: "Hide the “Claude can make mistakes” line",
+      description: "It still applies. You just don’t have to read it every time.",
+      default: true
+    },
+    chatWidth: {
+      type: "select",
+      label: "Chat width",
+      description: "How wide the conversation and the message box can get.",
+      default: "default",
+      options: [
+        { value: "default", label: "Claude’s default" },
+        { value: "wide", label: "Wide" },
+        { value: "wider", label: "Wider" },
+        { value: "full", label: "Full window" }
+      ]
+    },
+    composerMaxHeight: {
+      type: "number",
+      label: "Message box max height (% of window)",
+      description: "How tall the message box grows while you type before it scrolls. 0 = Claude’s default.",
+      default: 0,
+      min: 0,
+      max: 80,
+      step: 5
+    }
+  },
+  liveSettings: ["hideDisclaimer", "chatWidth", "composerMaxHeight"]
+};
+
+// src/plugins/StreamerMode/meta.ts
+var meta_default7 = {
+  id: "StreamerMode",
+  pluginName: "Streamer Mode",
+  description: "Blurs chat titles, your name and (optionally) the conversation while people can see your screen.",
+  defaultEnabled: false,
+  note: "Windows can’t tell an app that it’s being shared, so turn it on yourself: always on, or with the shortcut (it works even while Zoom or Teams is in front).",
+  settings: {
+    activation: {
+      type: "select",
+      label: "When",
+      description: "The shortcut flips it either way.",
+      default: "always",
+      options: [
+        { value: "always", label: "On whenever this plugin is enabled" },
+        { value: "shortcut", label: "Off until I press the shortcut" }
+      ]
+    },
+    shortcut: {
+      type: "text",
+      label: "Shortcut",
+      description: "Works system-wide. Electron format, e.g. CommandOrControl+Shift+Alt+H. Empty = no shortcut.",
+      default: "CommandOrControl+Shift+Alt+H",
+      maxLength: 60
+    },
+    titles: { type: "boolean", label: "Hide chat titles", description: "Sidebar, tabs, header, search, the chats list and the window title.", default: true },
+    account: { type: "boolean", label: "Hide your name", description: "The account button in the sidebar.", default: true },
+    messages: { type: "boolean", label: "Hide the conversation", description: "Blurs every message. You can still type.", default: false },
+    notifications: {
+      type: "boolean",
+      label: "Hide notification text",
+      description: "Desktop notifications just say “Claude” while it’s on.",
+      default: true
+    },
+    blur: { type: "number", label: "Blur strength (px)", description: "6 shows the shape without being readable.", default: 6, min: 2, max: 20 }
+  },
+  liveSettings: ["activation", "shortcut", "titles", "account", "messages", "notifications", "blur"]
+};
+
+// src/plugins/StreamerMode/main.ts
+var import_electron9 = require("electron");
+var HIDDEN_TITLE = "Claude";
+var on = false;
+var accel = "";
+var accelOk = true;
+var pages2 = /* @__PURE__ */ new Map();
+var unpatch = null;
+function windowOf(wc) {
+  if (wc.isDestroyed()) return null;
+  const w = import_electron9.BrowserWindow.fromWebContents(wc);
+  return w && !w.isDestroyed() ? w : null;
+}
+function applyTitle(wc) {
+  const w = windowOf(wc);
+  if (w) w.setTitle(on ? HIDDEN_TITLE : wc.getTitle() || HIDDEN_TITLE);
+}
+function setOn(ctx, next) {
+  if (next === on) return;
+  on = next;
+  for (const wc of pages2.keys()) applyTitle(wc);
+  ctx.emit("state", on);
+  ctx.log(`streamer mode ${on ? "on" : "off"}`);
+}
+function registerShortcut(ctx) {
+  const want = String(ctx.settings().shortcut ?? "").trim();
+  if (want === accel && accelOk) return { ok: true, accelerator: want };
+  if (accel && accelOk) import_electron9.globalShortcut.unregister(accel);
+  accel = want;
+  accelOk = true;
+  if (!want) return { ok: true, accelerator: "" };
+  try {
+    accelOk = import_electron9.globalShortcut.register(want, () => setOn(ctx, !on));
+  } catch {
+    accelOk = false;
+  }
+  if (!accelOk) ctx.log(`could not register shortcut ${want}`);
+  return { ok: accelOk, accelerator: want };
+}
+function patchNotifications(ctx) {
+  const proto = import_electron9.Notification.prototype;
+  const original = proto.show;
+  if (typeof original !== "function") return null;
+  const patched = function() {
+    if (on && ctx.settings().notifications) {
+      try {
+        this.title = HIDDEN_TITLE;
+        this.subtitle = "";
+        this.body = "New notification (hidden by Streamer Mode)";
+        if (this.toastXml) this.toastXml = "";
+      } catch {
+        return;
+      }
+    }
+    return original.call(this);
+  };
+  proto.show = patched;
+  return () => {
+    if (proto.show === patched) proto.show = original;
+  };
+}
+var plugin = {
+  id: "StreamerMode",
+  ready(ctx) {
+    on = ctx.settings().activation === "always";
+    registerShortcut(ctx);
+    unpatch = patchNotifications(ctx);
+    return () => {
+      if (accel && accelOk) import_electron9.globalShortcut.unregister(accel);
+      accel = "";
+      accelOk = true;
+      unpatch?.();
+      unpatch = null;
+      on = false;
+      for (const [wc, off] of pages2) {
+        off();
+        applyTitle(wc);
+      }
+      pages2.clear();
+    };
+  },
+  contents(_ctx, wc) {
+    if (pages2.has(wc)) return;
+    const onTitle = () => {
+      if (on) setImmediate(() => applyTitle(wc));
+    };
+    wc.on("page-title-updated", onTitle);
+    const forget = () => pages2.delete(wc);
+    wc.once("destroyed", forget);
+    pages2.set(wc, () => {
+      wc.removeListener("page-title-updated", onTitle);
+      wc.removeListener("destroyed", forget);
+    });
+    if (on) applyTitle(wc);
+  },
+  rpc: {
+    sync(ctx) {
+      return { on, shortcut: registerShortcut(ctx) };
+    },
+    set(ctx, [value]) {
+      if (typeof value !== "boolean") throw new Error("bad argument");
+      setOn(ctx, value);
+      return on;
+    }
+  }
+};
+var main_default5 = plugin;
+
+// src/plugins/NoUpsell/meta.ts
+var meta_default8 = {
+  id: "NoUpsell",
+  pluginName: "No Upsell",
+  description: "Hides upgrade buttons and promos for other Anthropic products. Usage-limit warnings stay.",
+  defaultEnabled: false,
+  note: "Settings › Billing keeps its Upgrade button, so you can still upgrade on purpose.",
+  settings: {
+    paidPlans: {
+      type: "boolean",
+      label: "Hide upgrade prompts",
+      description: "“Upgrade” buttons, links and plan cards outside Settings.",
+      default: true
+    },
+    productPromos: {
+      type: "boolean",
+      label: "Hide product promos",
+      description: "Nudges for Claude Code, Claude for Science, Code Review and similar.",
+      default: true
+    }
+  },
+  liveSettings: ["paidPlans", "productPromos"]
+};
+
+// src/plugins/Oneko/meta.ts
+var meta_default9 = {
+  id: "Oneko",
+  pluginName: "oneko",
+  description: "A little cat that chases your mouse around the window. From oneko.js by adryd (MIT), via Slick.",
+  defaultEnabled: false,
+  settings: {
+    speed: { type: "number", label: "Speed", description: "Pixels the cat moves per frame.", default: 10, min: 1, max: 40 }
+  },
+  liveSettings: ["speed"]
+};
+
 // claudia:claudia:plugins/main
-var metas2 = [meta_default, meta_default2, meta_default3, meta_default4, meta_default5];
-var mains2 = [main_default, main_default2, main_default3, main_default4];
+var metas2 = [meta_default, meta_default2, meta_default3, meta_default4, meta_default5, meta_default6, meta_default7, meta_default8, meta_default9];
+var mains2 = [main_default, main_default2, main_default3, main_default4, main_default5];
 
 // claudia:claudia:themes
 var claudia_themes_default = { "amoled": { "name": "AMOLED", "description": "True black, for OLED screens", "author": "Claudia", "palette": { "background": "#000000", "sidebar": "#000000", "surface": "#0a0a0a", "popover": "#121212", "text": "#ececec", "subtext": "#b4b4b4", "muted": "#7d7d7d", "border": "#222222", "accent": "#d97757", "brand": "#d97757", "userMessage": "#161616", "danger": "#ff6b6b", "success": "#5fd38d", "warning": "#f5c451" } }, "catppuccin-frappe": { "name": "Catppuccin Frappé", "description": "Soothing pastel, muted dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#303446", "sidebar": "#292c3c", "surface": "#292c3c", "popover": "#414559", "text": "#c6d0f5", "subtext": "#b5bfe2", "muted": "#737994", "border": "#414559", "accent": "#ca9ee6", "brand": "#ef9f76", "userMessage": "#414559", "danger": "#e78284", "success": "#a6d189", "warning": "#e5c890" } }, "catppuccin-latte": { "name": "Catppuccin Latte", "description": "Soothing pastel, light", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "catppuccin-macchiato": { "name": "Catppuccin Macchiato", "description": "Soothing pastel, medium dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#24273a", "sidebar": "#1e2030", "surface": "#1e2030", "popover": "#363a4f", "text": "#cad3f5", "subtext": "#b8c0e0", "muted": "#6e738d", "border": "#363a4f", "accent": "#c6a0f6", "brand": "#f5a97f", "userMessage": "#363a4f", "danger": "#ed8796", "success": "#a6da95", "warning": "#eed49f" } }, "catppuccin-mocha": { "name": "Catppuccin Mocha", "description": "Soothing pastel, darkest", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } }, "catppuccin": { "name": "Catppuccin (follows light/dark)", "description": "Latte in light mode, Mocha in dark mode", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "light": { "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "dark": { "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } } }, "gruvbox-dark": { "name": "Gruvbox Dark", "description": "Warm retro colors", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#282828", "sidebar": "#1d2021", "surface": "#32302f", "popover": "#3c3836", "text": "#ebdbb2", "subtext": "#d5c4a1", "muted": "#928374", "border": "#504945", "accent": "#fabd2f", "brand": "#fe8019", "userMessage": "#3c3836", "danger": "#fb4934", "success": "#b8bb26", "warning": "#fabd2f" } }, "gruvbox-light": { "name": "Gruvbox Light", "description": "Warm retro colors, light", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#fbf1c7", "sidebar": "#f2e5bc", "surface": "#f9f5d7", "popover": "#fbf1c7", "text": "#3c3836", "subtext": "#504945", "muted": "#7c6f64", "border": "#d5c4a1", "accent": "#076678", "brand": "#af3a03", "userMessage": "#ebdbb2", "danger": "#9d0006", "success": "#79740e", "warning": "#b57614" } }, "nord-light": { "name": "Nord Light", "description": "Snow Storm with Frost accents", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#eceff4", "sidebar": "#e5e9f0", "surface": "#f2f4f8", "popover": "#ffffff", "text": "#2e3440", "subtext": "#3b4252", "muted": "#6c7a92", "border": "#d8dee9", "accent": "#5e81ac", "brand": "#d08770", "userMessage": "#e5e9f0", "danger": "#bf616a", "success": "#6b8f4e", "warning": "#c08a2e" } }, "nord": { "name": "Nord", "description": "Arctic, north-bluish (dark)", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#2e3440", "sidebar": "#272c36", "surface": "#3b4252", "popover": "#3b4252", "text": "#eceff4", "subtext": "#d8dee9", "muted": "#8a93a6", "border": "#434c5e", "accent": "#88c0d0", "brand": "#d08770", "userMessage": "#3b4252", "danger": "#bf616a", "success": "#a3be8c", "warning": "#ebcb8b" } } };
@@ -1961,9 +2182,9 @@ function useClaudeIcon() {
   const file2 = import_node_path14.default.join(import_node_path14.default.dirname(process.execPath), "claudia.ico");
   if (!import_node_fs13.default.existsSync(file2)) return;
   let icon = null;
-  import_electron9.app.on("browser-window-created", (_e, win2) => {
+  import_electron10.app.on("browser-window-created", (_e, win2) => {
     try {
-      icon ??= import_electron9.nativeImage.createFromPath(file2);
+      icon ??= import_electron10.nativeImage.createFromPath(file2);
       if (!icon.isEmpty()) win2.setIcon(icon);
     } catch (e) {
       log.warn("could not set the window icon:", e);
@@ -1993,7 +2214,7 @@ function main() {
   const claude = findClaude();
   if (flags.has("--claudia-official")) {
     launchOfficialClaude(claude, claudeLinksIn(process.argv));
-    import_electron9.app.exit(0);
+    import_electron10.app.exit(0);
     return;
   }
   if (!claude) return failSafe("not-found", "Claude Desktop is not installed (or not where Claudia looks).", null);
@@ -2004,9 +2225,9 @@ function main() {
     return failSafe("crash-loop", `Claude ${claude.version} failed to start in Claudia 3 times in a row.`, claude);
   }
   import_node_fs13.default.mkdirSync(paths.profile, { recursive: true });
-  import_electron9.app.setPath("userData", paths.profile);
-  import_electron9.app.setAppLogsPath(import_node_path14.default.join(paths.logs, "claude"));
-  if (process.platform === "win32") import_electron9.app.setAppUserModelId(CLAUDIA_AUMID);
+  import_electron10.app.setPath("userData", paths.profile);
+  import_electron10.app.setAppLogsPath(import_node_path14.default.join(paths.logs, "claude"));
+  if (process.platform === "win32") import_electron10.app.setAppUserModelId(CLAUDIA_AUMID);
   const settings = settingsStore.load();
   try {
     prepareNatives(claude);
@@ -2020,8 +2241,8 @@ function main() {
   }
   setBuiltinThemes(claudia_themes_default);
   pluginHost.init({ metas: metas2, mains: mains2, safeMode: safeMode2, isAllowed: allowedOrigin });
-  registerScheme();
   applyPatches(claude, { ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
+  registerScheme();
   let succeeded = false;
   const succeed = (why) => {
     if (succeeded) return;
@@ -2040,30 +2261,30 @@ function main() {
   });
   const openSettings = () => openSettingsWindow(appDir);
   const focusedClaudePage = () => {
-    const pages2 = pluginHost.pages();
-    const focused = import_electron9.webContents.getFocusedWebContents();
-    return focused && pages2.includes(focused) ? focused : pages2[0];
+    const pages3 = pluginHost.pages();
+    const focused = import_electron10.webContents.getFocusedWebContents();
+    return focused && pages3.includes(focused) ? focused : pages3[0];
   };
   const restart = (safe = false) => {
     const args = process.argv.slice(1).filter((a) => !/^claude:\/\//i.test(a));
-    import_electron9.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
-    import_electron9.app.exit(0);
+    import_electron10.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
+    import_electron10.app.exit(0);
   };
   const openOfficial = () => launchOfficialClaude(claude);
   setMenuHandlers({
     openSettings,
     reload: () => focusedClaudePage()?.reload(),
     toggleDevTools: () => {
-      const c = import_electron9.webContents.getFocusedWebContents() ?? focusedClaudePage();
+      const c = import_electron10.webContents.getFocusedWebContents() ?? focusedClaudePage();
       c?.toggleDevTools();
     },
     openOfficial,
-    openLogs: () => void import_electron9.shell.openPath(paths.logs),
+    openLogs: () => void import_electron10.shell.openPath(paths.logs),
     safeMode: () => restart(true)
   });
   pluginHost.boot();
-  import_electron9.app.once("ready", () => {
-    if (import_electron9.app.hasSingleInstanceLock()) {
+  import_electron10.app.once("ready", () => {
+    if (import_electron10.app.hasSingleInstanceLock()) {
       const prev = readState().boot;
       const same = prev && prev.claudeVersion === claude.version && prev.claudiaVersion === CLAUDIA_VERSION;
       writeState({
@@ -2071,7 +2292,7 @@ function main() {
       });
       setTimeout(() => succeed("still running after a minute"), 6e4).unref();
       setTimeout(() => {
-        if (!succeeded && earlyError && import_electron9.BrowserWindow.getAllWindows().length === 0) {
+        if (!succeeded && earlyError && import_electron10.BrowserWindow.getAllWindows().length === 0) {
           failSafe("no-window", `Claude did not open a window and threw: ${String(earlyError)}`, claude);
         }
       }, 45e3).unref();
@@ -2098,7 +2319,7 @@ function main() {
       });
       pluginHost.ready();
       const hook = process.env.CLAUDIA_TEST_HOOK;
-      if (hook) require(hook)({ app: import_electron9.app, BrowserWindow: import_electron9.BrowserWindow, webContents: import_electron9.webContents, pluginHost, settingsStore, paths, log, openSettings });
+      if (hook) require(hook)({ app: import_electron10.app, BrowserWindow: import_electron10.BrowserWindow, webContents: import_electron10.webContents, pluginHost, settingsStore, paths, log, openSettings });
     } catch (e) {
       log.error("Claudia setup after ready failed; continuing without plugins:", e);
     }
