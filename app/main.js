@@ -400,7 +400,7 @@ function applyPatches(claude, opts) {
 // src/main/powershell.ts
 var import_node_child_process = require("node:child_process");
 var import_node_path4 = __toESM(require("node:path"));
-var psString = (s) => `'${s.replace(/'/g, "''")}'`;
+var psString = (s) => `'${s.replace(/['\u2018\u2019\u201a\u201b]/g, "$&$&")}'`;
 function powershell(script, timeoutMs) {
   return new Promise((resolve2) => {
     const ps = import_node_path4.default.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -753,6 +753,13 @@ function applyToWindow(win2) {
     log.warn("could not set a window icon:", e);
   }
 }
+function safeApply() {
+  try {
+    apply();
+  } catch (e) {
+    log.warn("could not apply the app icon:", e);
+  }
+}
 function apply() {
   const { icon, tray } = resolve(choice);
   if (icon !== current) {
@@ -780,23 +787,35 @@ function adopt(win2) {
     if (renameTitle(title) !== title) setTitle(renameTitle(title));
   };
   win2.on("page-title-updated", (e, next) => {
-    if (e.defaultPrevented || renameTitle(next) === next) return;
-    e.preventDefault();
-    setTitle(renameTitle(next));
+    if (renameTitle(next) === next) return;
+    setImmediate(() => {
+      try {
+        if (win2.isDestroyed() || e.defaultPrevented || win2.getTitle() !== next) return;
+        setTitle(renameTitle(next));
+      } catch (err) {
+        log.warn("could not rename a window:", err);
+      }
+    });
   });
-  const setIcon = win2.setIcon.bind(win2);
-  managed.set(win2, setIcon);
-  win2.setIcon = (icon) => {
-    managed.delete(win2);
-    setIcon(icon);
-  };
+  if (typeof win2.setIcon === "function") {
+    const setIcon = win2.setIcon.bind(win2);
+    managed.set(win2, setIcon);
+    win2.setIcon = (icon) => {
+      managed.delete(win2);
+      setIcon(icon);
+    };
+  }
   if (!current) current = resolve(choice).icon;
   rename();
   applyToWindow(win2);
   process.nextTick(() => {
-    if (win2.isDestroyed()) return;
-    rename();
-    applyToWindow(win2);
+    try {
+      if (win2.isDestroyed()) return;
+      rename();
+      applyToWindow(win2);
+    } catch (e) {
+      log.warn("could not adopt a window:", e);
+    }
   });
 }
 function initAppIcon(opts) {
@@ -808,11 +827,17 @@ function initAppIcon(opts) {
   } catch (e) {
     log.warn("could not read the icon list:", e);
   }
-  import_electron2.app.on("browser-window-created", (_e, win2) => adopt(win2));
+  import_electron2.app.on("browser-window-created", (_e, win2) => {
+    try {
+      adopt(win2);
+    } catch (e) {
+      log.warn("could not adopt a window:", e);
+    }
+  });
   void import_electron2.app.whenReady().then(() => {
-    apply();
+    safeApply();
     import_electron2.nativeTheme.on("updated", () => {
-      if (choice.appearance === "system") apply();
+      if (choice.appearance === "system") safeApply();
     });
   });
 }
@@ -872,20 +897,44 @@ function trayOverrides() {
   const WrappedTray = new Proxy(import_electron2.default.Tray, {
     construct(Target, args) {
       const [image, ...rest] = args;
-      const file2 = claudeTrayFile(image);
-      const swap = file2 ? trayImageFor(file2) : null;
-      const tray = new Target(swap || image, ...rest);
-      const set2 = tray.setImage.bind(tray);
-      if (file2) {
-        claudeTrays.set(tray, { file: file2, set: set2 });
-        log.info(`Claude's tray icon (${import_node_path6.default.basename(file2)}): ${swap ? "showing the App Icon" : "Claude's own"}`);
+      let file2 = null;
+      let swap = null;
+      try {
+        file2 = claudeTrayFile(image);
+        swap = file2 ? trayImageFor(file2) : null;
+      } catch (e) {
+        log.warn("could not pick a tray icon:", e);
       }
-      tray.setImage = (next) => {
-        const nextFile = claudeTrayFile(next);
-        if (nextFile) claudeTrays.set(tray, { file: nextFile, set: set2 });
-        else claudeTrays.delete(tray);
-        return set2(nextFile && trayImageFor(nextFile) || next);
-      };
+      let tray;
+      try {
+        tray = new Target(swap || image, ...rest);
+      } catch (e) {
+        if (!swap) throw e;
+        log.warn("could not show the App Icon in the tray:", e);
+        swap = null;
+        tray = new Target(image, ...rest);
+      }
+      try {
+        const set2 = tray.setImage.bind(tray);
+        if (file2) {
+          claudeTrays.set(tray, { file: file2, set: set2 });
+          log.info(`Claude's tray icon (${import_node_path6.default.basename(file2)}): ${swap ? "showing the App Icon" : "Claude's own"}`);
+        }
+        tray.setImage = (next) => {
+          let swapNext = null;
+          try {
+            const nextFile = claudeTrayFile(next);
+            if (nextFile) claudeTrays.set(tray, { file: nextFile, set: set2 });
+            else claudeTrays.delete(tray);
+            swapNext = nextFile ? trayImageFor(nextFile) : null;
+          } catch (e) {
+            log.warn("could not pick a tray icon:", e);
+          }
+          return set2(swapNext || next);
+        };
+      } catch (e) {
+        log.warn("could not watch the tray icon:", e);
+      }
       return tray;
     }
   });
@@ -1452,13 +1501,12 @@ var import_electron4 = require("electron");
 
 // src/main/officialClaude.ts
 var import_node_path11 = __toESM(require("node:path"));
-var psQuote = (s) => `'${s.replace(/'/g, "''")}'`;
 function officialExes(claude) {
   if (!claude?.exe || process.platform !== "win32") return [];
   return [import_node_path11.default.resolve(claude.exe)];
 }
 var FIND_MAIN = (exes) => `
-$exes = @(${exes.map(psQuote).join(", ")})
+$exes = @(${exes.map(psString).join(", ")})
 $main = @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" -ErrorAction SilentlyContinue | Where-Object {
   $_.ExecutablePath -and ($exes -contains $_.ExecutablePath) -and ($_.CommandLine -notmatch '--type=')
 })

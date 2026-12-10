@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isClaudeTrayFile, readDesigns, renameTitle, themeFor, trayFileFor } from '../../src/main/appIcon.ts';
 import { shortcutScript } from '../../src/main/shortcuts.ts';
+import { psString } from '../../src/main/powershell.ts';
 
 test('themeFor: an explicit choice wins, System follows the taskbar', () => {
   assert.equal(themeFor('light', true), 'light');
@@ -49,4 +50,10 @@ test('shortcutScript quotes paths and keeps the taskbar ID', () => {
   assert.match(script, /User Pinned/);
   // The C# here-string's end marker has to start its line.
   assert.match(script, /\n'@\n/);
+});
+
+test('appIcon: PowerShell strings double curly quotes too (PowerShell ends strings at them)', () => {
+  assert.equal(psString("O'Neil"), "'O''Neil'");
+  assert.equal(psString('D’Angelo ‘a‚b‛c'), "'D’’Angelo ‘‘a‚‚b‛‛c'");
+  assert.equal(psString('plain $x `y'), "'plain $x `y'");
 });

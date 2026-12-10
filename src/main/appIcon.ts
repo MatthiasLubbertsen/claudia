@@ -278,6 +278,15 @@ function applyToWindow(win: Electron.BrowserWindow) {
   }
 }
 
+/** apply(), but a failure only gets logged: it runs from timers and event handlers. */
+function safeApply() {
+  try {
+    apply();
+  } catch (e) {
+    log.warn('could not apply the app icon:', e);
+  }
+}
+
 function apply() {
   const { icon, tray } = resolve(choice);
   if (icon !== current) {
@@ -310,28 +319,44 @@ function adopt(win: Electron.BrowserWindow) {
     const title = win.getTitle();
     if (renameTitle(title) !== title) setTitle(renameTitle(title));
   };
-  // Added while the window is being made, so it runs before Claude's own listener.
+  // A page titled "Claude" only renames the window if the title actually reached it.
+  // This listener is added while the window is being made, so it runs before Claude's
+  // own: Claude keeps some windows' titles fixed (preventDefault), and those stay as
+  // they are. So look once every listener ran and Electron applied the title, or not.
   win.on('page-title-updated', (e, next) => {
-    if (e.defaultPrevented || renameTitle(next) === next) return;
-    e.preventDefault();
-    setTitle(renameTitle(next));
+    if (renameTitle(next) === next) return;
+    setImmediate(() => {
+      try {
+        if (win.isDestroyed() || e.defaultPrevented || win.getTitle() !== next) return;
+        setTitle(renameTitle(next));
+      } catch (err) {
+        log.warn('could not rename a window:', err);
+      }
+    });
   });
   // Windows of artifacts installed as apps get their own icon from Claude: leave those be.
-  const setIcon = win.setIcon.bind(win);
-  managed.set(win, setIcon);
-  win.setIcon = (icon: Electron.NativeImage | string) => {
-    managed.delete(win);
-    setIcon(icon);
-  };
+  // (macOS windows have no setIcon; the dock icon is set instead.)
+  if (typeof win.setIcon === 'function') {
+    const setIcon = win.setIcon.bind(win);
+    managed.set(win, setIcon);
+    win.setIcon = (icon: Electron.NativeImage | string) => {
+      managed.delete(win);
+      setIcon(icon);
+    };
+  }
   if (!current) current = resolve(choice).icon;
   rename();
   applyToWindow(win);
   // Electron applies the window's options (its title among them) after this event, so
   // once more when the window is made.
   process.nextTick(() => {
-    if (win.isDestroyed()) return;
-    rename();
-    applyToWindow(win);
+    try {
+      if (win.isDestroyed()) return;
+      rename();
+      applyToWindow(win);
+    } catch (e) {
+      log.warn('could not adopt a window:', e);
+    }
   });
 }
 
@@ -345,11 +370,18 @@ export function initAppIcon(opts: { appDir: string; claudeAsar: string; claudeEx
   } catch (e) {
     log.warn('could not read the icon list:', e);
   }
-  app.on('browser-window-created', (_e, win) => adopt(win));
+  // This event fires inside Claude's `new BrowserWindow()`: nothing here may throw.
+  app.on('browser-window-created', (_e, win) => {
+    try {
+      adopt(win);
+    } catch (e) {
+      log.warn('could not adopt a window:', e);
+    }
+  });
   void app.whenReady().then(() => {
-    apply();
+    safeApply();
     nativeTheme.on('updated', () => {
-      if (choice.appearance === 'system') apply();
+      if (choice.appearance === 'system') safeApply();
     });
   });
 }
@@ -429,21 +461,46 @@ export function trayOverrides(): Record<string, unknown> {
   });
   const WrappedTray = new Proxy(electron.Tray, {
     construct(Target, args: unknown[]) {
+      // Any failure on Claudia's side falls back to exactly what Claude asked for.
       const [image, ...rest] = args;
-      const file = claudeTrayFile(image);
-      const swap = file ? trayImageFor(file) : null;
-      const tray = new (Target as any)(swap || image, ...rest) as Electron.Tray;
-      const set = tray.setImage.bind(tray);
-      if (file) {
-        claudeTrays.set(tray, { file, set });
-        log.info(`Claude's tray icon (${path.basename(file)}): ${swap ? 'showing the App Icon' : "Claude's own"}`);
+      let file: string | null = null;
+      let swap: Electron.NativeImage | null = null;
+      try {
+        file = claudeTrayFile(image);
+        swap = file ? trayImageFor(file) : null;
+      } catch (e) {
+        log.warn('could not pick a tray icon:', e);
       }
-      tray.setImage = (next: Electron.NativeImage | string) => {
-        const nextFile = claudeTrayFile(next);
-        if (nextFile) claudeTrays.set(tray, { file: nextFile, set });
-        else claudeTrays.delete(tray);
-        return set((nextFile && trayImageFor(nextFile)) || next);
-      };
+      let tray: Electron.Tray;
+      try {
+        tray = new (Target as any)(swap || image, ...rest);
+      } catch (e) {
+        if (!swap) throw e;
+        log.warn('could not show the App Icon in the tray:', e);
+        swap = null;
+        tray = new (Target as any)(image, ...rest);
+      }
+      try {
+        const set = tray.setImage.bind(tray);
+        if (file) {
+          claudeTrays.set(tray, { file, set });
+          log.info(`Claude's tray icon (${path.basename(file)}): ${swap ? 'showing the App Icon' : "Claude's own"}`);
+        }
+        tray.setImage = (next: Electron.NativeImage | string) => {
+          let swapNext: Electron.NativeImage | null = null;
+          try {
+            const nextFile = claudeTrayFile(next);
+            if (nextFile) claudeTrays.set(tray, { file: nextFile, set });
+            else claudeTrays.delete(tray);
+            swapNext = nextFile ? trayImageFor(nextFile) : null;
+          } catch (e) {
+            log.warn('could not pick a tray icon:', e);
+          }
+          return set(swapNext || next);
+        };
+      } catch (e) {
+        log.warn('could not watch the tray icon:', e);
+      }
       return tray;
     },
   });

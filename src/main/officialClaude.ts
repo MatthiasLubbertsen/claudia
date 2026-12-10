@@ -6,9 +6,7 @@
 import path from 'node:path';
 import type { ClaudeInstall } from './claudeFinder.ts';
 import { log } from './log.ts';
-import { powershell } from './powershell.ts';
-
-const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+import { powershell, psString as psQuote } from './powershell.ts';
 
 /** The exe(s) official Claude runs as. Only processes started from these count. */
 export function officialExes(claude: ClaudeInstall | null): string[] {

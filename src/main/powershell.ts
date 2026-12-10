@@ -3,8 +3,12 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { log } from './log.ts';
 
-/** A PowerShell single-quoted string literal. */
-export const psString = (s: string) => `'${s.replace(/'/g, "''")}'`;
+/**
+ * A PowerShell single-quoted string literal. PowerShell also treats the curly quotes
+ * ‘ ’ ‚ ‛ as single quotes (so a user name like D’Angelo would end the string
+ * early): each of them is doubled too.
+ */
+export const psString = (s: string) => `'${s.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
 
 /** Runs a PowerShell snippet hidden and returns what it printed. */
 export function powershell(script: string, timeoutMs: number): Promise<string> {
