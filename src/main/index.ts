@@ -138,8 +138,10 @@ function main() {
 
   setBuiltinThemes(builtinThemes);
   pluginHost.init({ metas, mains, safeMode, isAllowed: allowedOrigin });
-  registerScheme();
   applyPatches(claude, { ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
+  // After applyPatches: its scheme merger has to see this call, or Claude's own
+  // registerSchemesAsPrivileged replaces it and claudia:// loses bypassCSP.
+  registerScheme();
 
   // Count this launch as an attempt once we know we are the main instance;
   // reaching claude.ai (or a minute without dying) counts as success.
