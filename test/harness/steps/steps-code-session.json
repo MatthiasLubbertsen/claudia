@@ -1,0 +1,60 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "mainEval": "const {dialog}=require('electron'); dialog.showOpenDialog=async()=>({canceled:false,filePaths:['/home/user/claudia']}); return 'stubbed'"
+ },
+ {
+  "eval": "[...document.querySelectorAll('[role=radio]')].find(r=>r.getAttribute('aria-label')==='Code').click()"
+ },
+ {
+  "wait": 3500
+ },
+ {
+  "click": "Choose a folder"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "c4-folder"
+ },
+ {
+  "click": "Trust workspace"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "click": "",
+  "selector": "textarea, [contenteditable=true]"
+ },
+ {
+  "type": "say hello and edit nothing"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "c5-session"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "quit": true
+ }
+]
