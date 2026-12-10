@@ -61,7 +61,7 @@ of its `main`: check dates before trusting a detail.
 - **Theming:** recolor the *semantic* tokens, never the base ramps. Some tokens are shared between surfaces, some exist only
   as `var(--x, #fallback)`. Windows Slick owns inside the vendor's process need an opaque body background from the same
   `prefers-color-scheme` block as their text. Same lessons apply to Claudia's themes.
-- **Updates:** Slick updates itself *and* leaves the vendor's updates alone, with rollback. Claudia's updater is modelled on it.
+- **Updates:** Slick updates itself *and* leaves the vendor's own updates alone (it replaces the vendor's in-process updater with a no-op, as Claudia does). Look at `src/desktop/` before changing Claudia's updater.
 - **Testing:** "Green tests don't prove the vendor's components still have the props you patch", so test against the real app.
   Slick drives it over CDP; Claudia runs the real Claude under Xvfb with a mock gateway ([RUNNING_CLAUDE.md](RUNNING_CLAUDE.md)).
 - **Housekeeping rules worth stealing:** never work on `main`, conventional commit subjects, one user-facing line under
