@@ -23,8 +23,8 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
 ));
 
 // src/main/index.ts
-var import_node_fs12 = __toESM(require("node:fs"));
-var import_node_path13 = __toESM(require("node:path"));
+var import_node_fs13 = __toESM(require("node:fs"));
+var import_node_path14 = __toESM(require("node:path"));
 var import_electron8 = require("electron");
 
 // src/main/claudeFinder.ts
@@ -682,6 +682,7 @@ function withClaudiaMenu(menu) {
 }
 var lastContext = /* @__PURE__ */ new WeakMap();
 var lastContextContents = null;
+var lastPopupAt = 0;
 function contextItemsFor() {
   const contents = lastContextContents;
   if (!contents || contents.isDestroyed()) return [];
@@ -756,12 +757,23 @@ function applyPatches(claude, opts) {
   };
   import_electron2.app.on("web-contents-created", (_e, contents) => {
     contents.on("context-menu", (_ev, params) => {
-      lastContext.set(contents, { params, at: Date.now() });
+      const at = Date.now();
+      lastContext.set(contents, { params, at });
       lastContextContents = contents;
+      setTimeout(() => {
+        if (lastPopupAt >= at || contents.isDestroyed()) return;
+        const extra = contextItemsFor();
+        if (!extra.length) return;
+        const menu = import_electron2.Menu.buildFromTemplate(extra);
+        menu.__claudiaExtended = true;
+        const win2 = electronCjs.BrowserWindow.fromWebContents(contents) ?? void 0;
+        menu.popup(win2 ? { window: win2 } : {});
+      }, 350);
     });
   });
   const origPopup = import_electron2.Menu.prototype.popup;
   import_electron2.Menu.prototype.popup = function(options) {
+    lastPopupAt = Date.now();
     try {
       if (isAppMenu(this.items)) withClaudiaMenu(this);
       else if (!this.__claudiaExtended) {
@@ -1638,9 +1650,133 @@ var main_default2 = {
   }
 };
 
+// src/plugins/Tabs/meta.ts
+var meta_default4 = {
+  id: "Tabs",
+  pluginName: "Tabs",
+  description: "A tab bar for chats. Middle-click or Ctrl/Cmd-click a chat in the sidebar (or right-click → Open in Claudia Tab) to open it in a new tab. Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.",
+  defaultEnabled: true,
+  settings: {
+    chatNavigation: {
+      type: "select",
+      label: "Clicking a chat in the sidebar",
+      default: "current-tab",
+      options: [
+        { value: "current-tab", label: "Opens it in the current tab (like a browser)" },
+        { value: "new-tab", label: "Opens it in a new tab" }
+      ]
+    },
+    showSingleTab: {
+      type: "boolean",
+      label: "Show the tab bar with only one tab",
+      default: true
+    },
+    middleClickCloses: {
+      type: "boolean",
+      label: "Middle-click closes a tab",
+      default: true
+    }
+  },
+  liveSettings: ["chatNavigation", "showSingleTab", "middleClickCloses"]
+};
+
+// src/plugins/Tabs/main.ts
+var import_node_fs12 = __toESM(require("node:fs"));
+var import_node_path13 = __toESM(require("node:path"));
+
+// src/plugins/Tabs/tabs.ts
+var ID = "[A-Za-z0-9_-]{6,}";
+var TABBABLE = new RegExp(`^/(?:(?:chat|project|cowork|code)/${ID}|new)$`);
+function tabPath(pathname) {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return TABBABLE.test(p) ? p : null;
+}
+
+// src/plugins/Tabs/main.ts
+var channel;
+function findNavigateChannel(src) {
+  const use = /([A-Za-z_$][\w$]*)\+"Navigation_\$_navigate"/.exec(src);
+  const prefixes = [...src.matchAll(/([A-Za-z_$][\w$]*)="(\$eipc_message\$_[0-9a-f-]{36}_\$_claude\.web_\$_)"/g)];
+  const named = use ? prefixes.find((m) => m[1] === use[1]) : void 0;
+  const prefix = (named ?? prefixes[0])?.[2];
+  return prefix && use ? `${prefix}Navigation_$_navigate` : null;
+}
+function navigateChannel(ctx) {
+  if (channel !== void 0) return channel;
+  try {
+    const file2 = import_node_path13.default.join(process.resourcesPath, "app.asar", ".vite", "build", "mainView.js");
+    channel = findNavigateChannel(import_node_fs12.default.readFileSync(file2, "utf8"));
+  } catch (e) {
+    ctx.log("could not read Claude’s preload:", e);
+    channel = null;
+  }
+  ctx.log(channel ? "in-page navigation found" : "in-page navigation not found; tabs will reload the page");
+  return channel;
+}
+function linkTab(link, contents) {
+  try {
+    const url = new URL(link);
+    if (url.origin !== new URL(contents.getURL()).origin) return null;
+    return tabPath(url.pathname);
+  } catch {
+    return null;
+  }
+}
+var closeKeys = /* @__PURE__ */ new Map();
+function stopCloseKey(contents) {
+  closeKeys.get(contents)?.();
+  closeKeys.delete(contents);
+}
+var main_default3 = {
+  id: "Tabs",
+  ready() {
+    return () => {
+      for (const c of [...closeKeys.keys()]) stopCloseKey(c);
+    };
+  },
+  contextMenu(ctx, params, contents) {
+    if (!ctx.isClaudePage(contents) || !params.linkURL) return [];
+    const p = linkTab(params.linkURL, contents);
+    if (!p) return [];
+    const title = (params.linkText || "").trim().slice(0, 200);
+    return [
+      { label: "Open in Claudia Tab", click: () => ctx.emitTo(contents, "open-tab", { path: p, title, focus: false }) }
+    ];
+  },
+  rpc: {
+    /** Go to `path` in the sending page without reloading. False if that isn't possible. */
+    navigate(ctx, [target2], sender) {
+      if (typeof target2 !== "string" || !target2.startsWith("/") || target2.startsWith("//") || target2.length > 600) return false;
+      const ch = navigateChannel(ctx);
+      if (!ch) return false;
+      sender.send(ch, target2);
+      return true;
+    },
+    /** Ctrl/Cmd+W closes the selected tab instead of the window while `on`. */
+    closeShortcut(ctx, [on], sender) {
+      if (on !== true) return stopCloseKey(sender);
+      if (closeKeys.has(sender)) return;
+      const onInput = (event, input) => {
+        if (input.type !== "keyDown" || input.key.toLowerCase() !== "w") return;
+        const mod = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
+        if (!mod || input.alt || input.shift) return;
+        event.preventDefault();
+        if (!input.isAutoRepeat) ctx.emitTo(sender, "close-tab");
+      };
+      const gone = () => stopCloseKey(sender);
+      sender.on("before-input-event", onInput);
+      sender.once("destroyed", gone);
+      closeKeys.set(sender, () => {
+        sender.removeListener("before-input-event", onInput);
+        sender.removeListener("destroyed", gone);
+      });
+    }
+  }
+};
+
 // claudia:claudia:plugins/main
-var metas2 = [meta_default, meta_default2, meta_default3];
-var mains2 = [main_default, main_default2];
+var metas2 = [meta_default, meta_default2, meta_default3, meta_default4];
+var mains2 = [main_default, main_default2, main_default3];
 
 // claudia:claudia:themes
 var claudia_themes_default = { "amoled": { "name": "AMOLED", "description": "True black, for OLED screens", "author": "Claudia", "palette": { "background": "#000000", "sidebar": "#000000", "surface": "#0a0a0a", "popover": "#121212", "text": "#ececec", "subtext": "#b4b4b4", "muted": "#7d7d7d", "border": "#222222", "accent": "#d97757", "brand": "#d97757", "userMessage": "#161616", "danger": "#ff6b6b", "success": "#5fd38d", "warning": "#f5c451" } }, "catppuccin-frappe": { "name": "Catppuccin Frappé", "description": "Soothing pastel, muted dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#303446", "sidebar": "#292c3c", "surface": "#292c3c", "popover": "#414559", "text": "#c6d0f5", "subtext": "#b5bfe2", "muted": "#737994", "border": "#414559", "accent": "#ca9ee6", "brand": "#ef9f76", "userMessage": "#414559", "danger": "#e78284", "success": "#a6d189", "warning": "#e5c890" } }, "catppuccin-latte": { "name": "Catppuccin Latte", "description": "Soothing pastel, light", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "catppuccin-macchiato": { "name": "Catppuccin Macchiato", "description": "Soothing pastel, medium dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#24273a", "sidebar": "#1e2030", "surface": "#1e2030", "popover": "#363a4f", "text": "#cad3f5", "subtext": "#b8c0e0", "muted": "#6e738d", "border": "#363a4f", "accent": "#c6a0f6", "brand": "#f5a97f", "userMessage": "#363a4f", "danger": "#ed8796", "success": "#a6da95", "warning": "#eed49f" } }, "catppuccin-mocha": { "name": "Catppuccin Mocha", "description": "Soothing pastel, darkest", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } }, "catppuccin": { "name": "Catppuccin (follows light/dark)", "description": "Latte in light mode, Mocha in dark mode", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "light": { "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "dark": { "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } } }, "gruvbox-dark": { "name": "Gruvbox Dark", "description": "Warm retro colors", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#282828", "sidebar": "#1d2021", "surface": "#32302f", "popover": "#3c3836", "text": "#ebdbb2", "subtext": "#d5c4a1", "muted": "#928374", "border": "#504945", "accent": "#fabd2f", "brand": "#fe8019", "userMessage": "#3c3836", "danger": "#fb4934", "success": "#b8bb26", "warning": "#fabd2f" } }, "gruvbox-light": { "name": "Gruvbox Light", "description": "Warm retro colors, light", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#fbf1c7", "sidebar": "#f2e5bc", "surface": "#f9f5d7", "popover": "#fbf1c7", "text": "#3c3836", "subtext": "#504945", "muted": "#7c6f64", "border": "#d5c4a1", "accent": "#076678", "brand": "#af3a03", "userMessage": "#ebdbb2", "danger": "#9d0006", "success": "#79740e", "warning": "#b57614" } }, "nord-light": { "name": "Nord Light", "description": "Snow Storm with Frost accents", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#eceff4", "sidebar": "#e5e9f0", "surface": "#f2f4f8", "popover": "#ffffff", "text": "#2e3440", "subtext": "#3b4252", "muted": "#6c7a92", "border": "#d8dee9", "accent": "#5e81ac", "brand": "#d08770", "userMessage": "#e5e9f0", "danger": "#bf616a", "success": "#6b8f4e", "warning": "#c08a2e" } }, "nord": { "name": "Nord", "description": "Arctic, north-bluish (dark)", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#2e3440", "sidebar": "#272c36", "surface": "#3b4252", "popover": "#3b4252", "text": "#eceff4", "subtext": "#d8dee9", "muted": "#8a93a6", "border": "#434c5e", "accent": "#88c0d0", "brand": "#d08770", "userMessage": "#3b4252", "danger": "#bf616a", "success": "#a3be8c", "warning": "#ebcb8b" } } };
@@ -1654,15 +1790,15 @@ process.argv = process.argv.filter((a) => !OWN_FLAGS.includes(a));
 var safeMode2 = flags.has("--claudia-safe") || process.env.CLAUDIA_SAFE_MODE === "1";
 function readState() {
   try {
-    return JSON.parse(import_node_fs12.default.readFileSync(paths.state, "utf8"));
+    return JSON.parse(import_node_fs13.default.readFileSync(paths.state, "utf8"));
   } catch {
     return {};
   }
 }
 function writeState(patch) {
   try {
-    import_node_fs12.default.mkdirSync(paths.home, { recursive: true });
-    import_node_fs12.default.writeFileSync(paths.state, JSON.stringify({ ...readState(), ...patch }, null, 2));
+    import_node_fs13.default.mkdirSync(paths.home, { recursive: true });
+    import_node_fs13.default.writeFileSync(paths.state, JSON.stringify({ ...readState(), ...patch }, null, 2));
   } catch (e) {
     log.warn("could not write state.json:", e);
   }
@@ -1700,9 +1836,9 @@ function main() {
   if (crashLoop(claude)) {
     return failSafe("crash-loop", `Claude ${claude.version} failed to start in Claudia 3 times in a row.`, claude);
   }
-  import_node_fs12.default.mkdirSync(paths.profile, { recursive: true });
+  import_node_fs13.default.mkdirSync(paths.profile, { recursive: true });
   import_electron8.app.setPath("userData", paths.profile);
-  import_electron8.app.setAppLogsPath(import_node_path13.default.join(paths.logs, "claude"));
+  import_electron8.app.setAppLogsPath(import_node_path14.default.join(paths.logs, "claude"));
   if (process.platform === "win32") import_electron8.app.setAppUserModelId(CLAUDIA_AUMID);
   const settings = settingsStore.load();
   try {

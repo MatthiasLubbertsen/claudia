@@ -61,9 +61,14 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
         else if (step.waitFor) {
           const end = Date.now() + (step.timeout ?? 20000);
           while (Date.now() < end && !(await page().executeJavaScript(`!!document.querySelector(${JSON.stringify(step.waitFor)})`))) await sleep(250);
+        } else if (step.waitText) {
+          const end = Date.now() + (step.timeout ?? 30000);
+          const js = `[...document.querySelectorAll(${JSON.stringify(step.selector || 'button, a, [role=button]')})].some((e) => (e.innerText || '').toLowerCase().includes(${JSON.stringify(step.waitText.toLowerCase())}))`;
+          while (Date.now() < end && !(await page().executeJavaScript(js).catch(() => false))) await sleep(250);
         } else if (step.eval) {
           const r = await page().executeJavaScript(step.eval, true);
           log.info('[harness] eval →', JSON.stringify(r)?.slice(0, 2000));
+          if (step.out) fs.writeFileSync(path.join(outDir, step.out), typeof r === 'string' ? r : JSON.stringify(r, null, 2));
         } else if (step.plugin) settingsStore.setPlugin(step.plugin, step.key, step.value);
         else if (step.mode) nativeTheme.themeSource = step.mode;
         else if (step.maximize) BrowserWindow.getAllWindows().filter((w) => w.isVisible() && w.getTitle() !== 'Claudia Settings').forEach((w) => w.maximize());

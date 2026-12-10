@@ -136,6 +136,7 @@ function withClaudiaMenu(menu: Electron.Menu): Electron.Menu {
 /** Last right-click, per webContents; Claude builds its own menu from the same event. */
 const lastContext = new WeakMap<Electron.WebContents, { params: Electron.ContextMenuParams; at: number }>();
 let lastContextContents: Electron.WebContents | null = null;
+let lastPopupAt = 0;
 
 function contextItemsFor(): Electron.MenuItemConstructorOptions[] {
   const contents = lastContextContents;
@@ -222,13 +223,26 @@ export function applyPatches(claude: ClaudeInstall, opts: { ownClaudeLinks: () =
 
   app.on('web-contents-created', (_e, contents) => {
     contents.on('context-menu', (_ev, params) => {
-      lastContext.set(contents, { params, at: Date.now() });
+      const at = Date.now();
+      lastContext.set(contents, { params, at });
       lastContextContents = contents;
+      // Claude shows no menu for some right-clicks (plain text, some links).
+      // If plugins have items for this one, show a menu of just those.
+      setTimeout(() => {
+        if (lastPopupAt >= at || contents.isDestroyed()) return;
+        const extra = contextItemsFor();
+        if (!extra.length) return;
+        const menu = Menu.buildFromTemplate(extra);
+        (menu as any).__claudiaExtended = true;
+        const win = electronCjs.BrowserWindow.fromWebContents(contents) ?? undefined;
+        menu.popup(win ? { window: win } : {});
+      }, 350);
     });
   });
 
   const origPopup = Menu.prototype.popup;
   Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
+    lastPopupAt = Date.now();
     try {
       if (isAppMenu(this.items)) withClaudiaMenu(this);
       else if (!(this as any).__claudiaExtended) {
