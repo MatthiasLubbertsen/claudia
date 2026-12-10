@@ -51,9 +51,7 @@ KEEP_HOME=1 ./harness.sh steps/steps-upd2.json       # runs the download; switch
 three-strikes rollback and Back to stable can be checked one start at a time. The test
 builds have to contain the updater (so `claudiaUpdater` in their `app/package.json`).
 
-`run.sh` expects an extracted Claude (`CLAUDIA_CLAUDE_RESOURCES`) and a Linux Electron
-45.6.1 with Claudia's `app/` as `resources/app`. Paths in it point at the scratch setup
-this was developed in. Adjust them for yours.
+`setup.sh` fetches Claude and builds the Linux Electron; see [docs/RUNNING_CLAUDE.md](../docs/RUNNING_CLAUDE.md) for the full guide.
 
 ## Installer
 
