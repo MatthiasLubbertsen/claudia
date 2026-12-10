@@ -24,7 +24,7 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
 
 // src/main/index.ts
 var import_node_fs18 = __toESM(require("node:fs"));
-var import_node_path21 = __toESM(require("node:path"));
+var import_node_path20 = __toESM(require("node:path"));
 var import_electron13 = require("electron");
 
 // src/main/appIcon.ts
@@ -370,8 +370,8 @@ function applyPatches(claude, opts) {
         if (!extra.length) return;
         const menu = import_electron.Menu.buildFromTemplate(extra);
         menu.__claudiaExtended = true;
-        const win2 = electronCjs.BrowserWindow.fromWebContents(contents) ?? void 0;
-        menu.popup(win2 ? { window: win2 } : {});
+        const win = electronCjs.BrowserWindow.fromWebContents(contents) ?? void 0;
+        menu.popup(win ? { window: win } : {});
       }, 350);
     });
   });
@@ -744,9 +744,9 @@ function resolve(c) {
   const theme = themeFor(c.appearance, systemDark());
   return { icon: builtin(design[theme]), tray: c.tray ? { style: design.tray } : null };
 }
-function applyToWindow(win2) {
-  const set2 = managed.get(win2);
-  if (!set2 || !current || process.platform === "darwin" || win2.isDestroyed()) return;
+function applyToWindow(win) {
+  const set2 = managed.get(win);
+  if (!set2 || !current || process.platform === "darwin" || win.isDestroyed()) return;
   try {
     set2(current.image);
   } catch (e) {
@@ -764,7 +764,7 @@ function apply() {
   const { icon, tray } = resolve(choice);
   if (icon !== current) {
     current = icon;
-    for (const win2 of import_electron2.BrowserWindow.getAllWindows()) applyToWindow(win2);
+    for (const win of import_electron2.BrowserWindow.getAllWindows()) applyToWindow(win);
     if (process.platform === "darwin" && icon) import_electron2.app.dock?.setIcon(icon.image);
   }
   traySwap = tray;
@@ -779,40 +779,40 @@ function refreshAppIcon() {
   loaded.delete("custom");
   if (import_electron2.app.isReady()) apply();
 }
-function adopt(win2) {
-  const setTitle = win2.setTitle.bind(win2);
-  win2.setTitle = (title) => setTitle(renameTitle(title));
+function adopt(win) {
+  const setTitle = win.setTitle.bind(win);
+  win.setTitle = (title) => setTitle(renameTitle(title));
   const rename = () => {
-    const title = win2.getTitle();
+    const title = win.getTitle();
     if (renameTitle(title) !== title) setTitle(renameTitle(title));
   };
-  win2.on("page-title-updated", (e, next) => {
+  win.on("page-title-updated", (e, next) => {
     if (renameTitle(next) === next) return;
     setImmediate(() => {
       try {
-        if (win2.isDestroyed() || e.defaultPrevented || win2.getTitle() !== next) return;
+        if (win.isDestroyed() || e.defaultPrevented || win.getTitle() !== next) return;
         setTitle(renameTitle(next));
       } catch (err) {
         log.warn("could not rename a window:", err);
       }
     });
   });
-  if (typeof win2.setIcon === "function") {
-    const setIcon = win2.setIcon.bind(win2);
-    managed.set(win2, setIcon);
-    win2.setIcon = (icon) => {
-      managed.delete(win2);
+  if (typeof win.setIcon === "function") {
+    const setIcon = win.setIcon.bind(win);
+    managed.set(win, setIcon);
+    win.setIcon = (icon) => {
+      managed.delete(win);
       setIcon(icon);
     };
   }
   if (!current) current = resolve(choice).icon;
   rename();
-  applyToWindow(win2);
+  applyToWindow(win);
   process.nextTick(() => {
     try {
-      if (win2.isDestroyed()) return;
+      if (win.isDestroyed()) return;
       rename();
-      applyToWindow(win2);
+      applyToWindow(win);
     } catch (e) {
       log.warn("could not adopt a window:", e);
     }
@@ -827,9 +827,9 @@ function initAppIcon(opts) {
   } catch (e) {
     log.warn("could not read the icon list:", e);
   }
-  import_electron2.app.on("browser-window-created", (_e, win2) => {
+  import_electron2.app.on("browser-window-created", (_e, win) => {
     try {
-      adopt(win2);
+      adopt(win);
     } catch (e) {
       log.warn("could not adopt a window:", e);
     }
@@ -2286,7 +2286,6 @@ function setupSession(opts) {
 
 // src/main/settingsWindow.ts
 var import_node_fs14 = __toESM(require("node:fs"));
-var import_node_path17 = __toESM(require("node:path"));
 var import_electron7 = require("electron");
 
 // src/main/protocolOwner.ts
@@ -2328,136 +2327,23 @@ function releaseClaudeLinks(claude) {
   }
 }
 
-// src/plugins/Themes/compile.ts
-function parseColor(input) {
-  const s = input.trim().toLowerCase();
-  let m = /^#([0-9a-f]{3,8})$/.exec(s);
-  if (m) {
-    let h = m[1];
-    if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
-    if (h.length !== 6 && h.length !== 8) return null;
-    const n = (i) => Number.parseInt(h.slice(i, i + 2), 16);
-    return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
-  }
-  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s);
-  if (m) {
-    const a = m[4] === void 0 ? 1 : m[4].endsWith("%") ? Number.parseFloat(m[4]) / 100 : Number.parseFloat(m[4]);
-    return [Number(m[1]), Number(m[2]), Number(m[3]), a];
-  }
-  return null;
-}
-var clamp = (n, lo = 0, hi = 255) => Math.min(hi, Math.max(lo, n));
-var hex2 = (n) => Math.round(clamp(n)).toString(16).padStart(2, "0");
-function toHex([r, g, b, a]) {
-  return `#${hex2(r)}${hex2(g)}${hex2(b)}${a < 1 ? hex2(a * 255) : ""}`;
-}
-function mix(a, b, t) {
-  const x = parseColor(a);
-  const y = parseColor(b);
-  if (!x || !y) return a;
-  return toHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t, 1]);
-}
-function withAlpha(color, alpha) {
-  const c = parseColor(color);
-  return c ? toHex([c[0], c[1], c[2], alpha]) : color;
-}
-function luminance(color) {
-  const c = parseColor(color);
-  if (!c) return 0;
-  const lin = (v) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-}
-function contrast(a, b) {
-  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-}
-var isDark = (color) => luminance(color) < 0.2;
-function onColor(fill, dark = "#111111", light = "#ffffff") {
-  return contrast(fill, light) >= contrast(fill, dark) ? light : dark;
-}
-var GRAY = {
-  0: "#ffffff",
-  10: "#fcfcfc",
-  20: "#f9f9f9",
-  30: "#f6f6f6",
-  40: "#f3f3f3",
-  50: "#efefef",
-  60: "#ececec",
-  70: "#e9e9e9",
-  80: "#e6e6e6",
-  90: "#e3e3e3",
-  100: "#e0e0e0",
-  150: "#d1d1d1",
-  200: "#c2c2c2",
-  250: "#b3b3b3",
-  300: "#a4a4a4",
-  350: "#959595",
-  400: "#878787",
-  450: "#797979",
-  500: "#6b6b6b",
-  550: "#5e5e5e",
-  600: "#515151",
-  650: "#444444",
-  700: "#383838",
-  750: "#2c2c2c",
-  800: "#202020",
-  810: "#1e1e1e",
-  820: "#1c1c1c",
-  830: "#1a1a1a",
-  840: "#181818",
-  850: "#151515",
-  860: "#131313",
-  870: "#111111",
-  880: "#0f0f0f",
-  890: "#0d0d0d",
-  900: "#0b0b0b"
-};
-var STEPS = Object.keys(GRAY).map(Number);
-function pickPalette(theme, mode) {
-  const valid = (p) => !!p && typeof p === "object" && typeof p.background === "string" && typeof p.text === "string" && typeof p.accent === "string";
-  const byMode = theme[mode]?.palette;
-  if (valid(byMode)) return byMode;
-  if (valid(theme.palette)) return theme.palette;
-  const other = theme[mode === "light" ? "dark" : "light"]?.palette;
-  return valid(other) ? other : null;
-}
-
 // src/main/settingsWindow.ts
-var win = null;
-function uiColors() {
-  const cfg = configFor("Themes");
-  if (!cfg.enabled) return null;
-  const entry = loadThemes().find((t) => t.id === String(cfg.theme));
-  if (!entry) return null;
-  const p = pickPalette(entry.theme, import_electron7.nativeTheme.shouldUseDarkColors ? "dark" : "light");
-  if (!p) return null;
-  const dark = isDark(p.background);
-  const panel = p.surface ?? (dark ? mix(p.background, p.text, 0.06) : mix(p.background, "#ffffff", 0.6));
-  return {
-    "--bg": p.popover ?? p.background,
-    "--panel": panel,
-    "--text": p.text,
-    "--muted": p.muted ?? mix(p.text, p.background, 0.45),
-    "--border": p.border ?? withAlpha(p.text, 0.14),
-    "--accent": p.accent,
-    "--accent-text": p.onAccent ?? onColor(p.accent),
-    "--warn-bg": withAlpha(p.warning ?? p.accent, 0.15),
-    "--warn-text": p.warning ?? p.text,
-    "--selection": p.selection ?? withAlpha(p.accent, 0.3),
-    "color-scheme": dark ? "dark" : "light"
-  };
-}
 function swatches(theme) {
   const obj = (v) => v && typeof v === "object" ? v : void 0;
   const pal = obj(theme.palette) ?? obj(obj(theme.dark)?.palette) ?? obj(obj(theme.light)?.palette);
   if (!pal) return [];
   return ["background", "sidebar", "surface", "text", "accent"].map((k) => pal[k]).filter((c) => typeof c === "string");
 }
+var ui = (event, payload) => broadcast({ kind: "ui", event, payload });
+function openSettings() {
+  const pages3 = pluginHost.pages();
+  const focused = import_electron7.webContents.getFocusedWebContents();
+  const target2 = focused && pages3.includes(focused) ? focused : pages3[0];
+  if (target2 && !target2.isDestroyed()) target2.send("claudia:event", { kind: "ui", event: "open" });
+}
 function setupSettingsWindow(opts) {
-  const fromUi = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents;
+  const fromUi = (e) => pluginHost.pages().includes(e.sender);
+  const ownerOf = (e) => import_electron7.BrowserWindow.fromWebContents(e.sender) ?? void 0;
   const readState2 = () => {
     let lastFailSafe = null;
     try {
@@ -2470,7 +2356,6 @@ function setupSettingsWindow(opts) {
     if (!fromUi(e)) return null;
     return {
       settings: settingsStore.get(),
-      colors: uiColors(),
       metas: pluginHost.metas().map((m) => ({ ...m, hasMain: pluginHost.hasMain(m.id) })),
       themes: loadThemes().map((t) => ({
         id: t.id,
@@ -2500,6 +2385,7 @@ function setupSettingsWindow(opts) {
     return true;
   });
   import_electron7.ipcMain.handle("claudia-ui:pick-file", async (e, accept) => {
+    const win = ownerOf(e);
     if (!fromUi(e) || !win) return null;
     const exts = Array.isArray(accept) ? accept.filter((x) => typeof x === "string").map((x) => x.replace(/^\./, "")) : [];
     const r = await import_electron7.dialog.showOpenDialog(win, {
@@ -2514,6 +2400,7 @@ function setupSettingsWindow(opts) {
       case "tiles":
         return iconTiles(arg === "light" || arg === "dark" ? arg : "system");
       case "import": {
+        const win = ownerOf(e);
         if (!win) return "failed";
         const r = await import_electron7.dialog.showOpenDialog(win, {
           title: "Choose a picture for Claudia’s icon",
@@ -2569,9 +2456,6 @@ function setupSettingsWindow(opts) {
       case "restart-safe":
         opts.actions.restart(true);
         return true;
-      case "close":
-        win?.close();
-        return true;
       case "open-official":
         opts.actions.openOfficial();
         return true;
@@ -2579,12 +2463,7 @@ function setupSettingsWindow(opts) {
         return false;
     }
   });
-  settingsStore.onChange((next) => {
-    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:changed", next, uiColors());
-  });
-  import_electron7.nativeTheme.on("updated", () => {
-    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:changed", settingsStore.get(), uiColors());
-  });
+  settingsStore.onChange((next) => ui("changed", next));
   const updater2 = opts.updater;
   import_electron7.ipcMain.handle("claudia-ui:updates", (e) => fromUi(e) ? updater2.status() : null);
   import_electron7.ipcMain.handle("claudia-ui:update", async (e, action, arg) => {
@@ -2625,71 +2504,12 @@ function setupSettingsWindow(opts) {
         return false;
     }
   });
-  updater2.onStatus((s) => {
-    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:updates-changed", s);
-  });
-}
-function openSettingsWindow(appDir3, parent) {
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    return;
-  }
-  const owner = parent && !parent.isDestroyed() ? parent : import_electron7.BrowserWindow.getFocusedWindow() ?? void 0;
-  const area = owner?.getBounds();
-  const width = Math.round(Math.min(920, Math.max(600, (area?.width ?? 1100) * 0.8)));
-  const height = Math.round(Math.min(720, Math.max(460, (area?.height ?? 820) * 0.82)));
-  win = new import_electron7.BrowserWindow({
-    width,
-    height,
-    minWidth: 560,
-    minHeight: 420,
-    ...area ? { x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2) } : {},
-    parent: owner,
-    title: "Claudia Settings",
-    frame: false,
-    transparent: true,
-    hasShadow: true,
-    roundedCorners: true,
-    skipTaskbar: !!owner,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    show: false,
-    autoHideMenuBar: true,
-    backgroundColor: "#00000000",
-    webPreferences: {
-      partition: "claudia-settings",
-      preload: import_node_path17.default.join(appDir3, "settingsPreload.js"),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      spellcheck: false
-    }
-  });
-  win.setMenu(null);
-  win.once("ready-to-show", () => win?.show());
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void import_electron7.shell.openExternal(url);
-    return { action: "deny" };
-  });
-  win.webContents.on("will-navigate", (ev) => ev.preventDefault());
-  win.webContents.on("before-input-event", (ev, input) => {
-    if (input.type === "keyDown" && input.key === "Escape") {
-      ev.preventDefault();
-      win?.close();
-    }
-  });
-  win.loadFile(import_node_path17.default.join(appDir3, "settings.html")).catch((e) => log.error("settings window failed to load:", e));
-  win.on("closed", () => {
-    win = null;
-    if (owner && !owner.isDestroyed()) owner.focus();
-  });
+  updater2.onStatus((s) => ui("updates", s));
 }
 
 // src/main/updaterApp.ts
 var import_node_fs16 = __toESM(require("node:fs"));
-var import_node_path19 = __toESM(require("node:path"));
+var import_node_path18 = __toESM(require("node:path"));
 var import_electron8 = require("electron");
 
 // src/main/github.ts
@@ -2835,7 +2655,7 @@ async function resolveChannel(gh, sel) {
 
 // src/main/updater.ts
 var import_node_fs15 = __toESM(require("node:fs"));
-var import_node_path18 = __toESM(require("node:path"));
+var import_node_path17 = __toESM(require("node:path"));
 async function pool(items, size, fn) {
   let i = 0;
   const workers = Array.from({ length: Math.min(size, items.length) }, async () => {
@@ -2845,7 +2665,7 @@ async function pool(items, size, fn) {
 }
 function createUpdater(deps) {
   const now = deps.now ?? Date.now;
-  const stateFile = import_node_path18.default.join(deps.versionsDir, "state.json");
+  const stateFile = import_node_path17.default.join(deps.versionsDir, "state.json");
   const listeners2 = /* @__PURE__ */ new Set();
   let busy = null;
   const readState2 = () => {
@@ -2862,7 +2682,7 @@ function createUpdater(deps) {
     import_node_fs15.default.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
     import_node_fs15.default.renameSync(tmp, stateFile);
   };
-  const complete = (id) => import_node_fs15.default.existsSync(import_node_path18.default.join(deps.versionsDir, id, "build.json")) && import_node_fs15.default.existsSync(import_node_path18.default.join(deps.versionsDir, id, "app", "main.js"));
+  const complete = (id) => import_node_fs15.default.existsSync(import_node_path17.default.join(deps.versionsDir, id, "build.json")) && import_node_fs15.default.existsSync(import_node_path17.default.join(deps.versionsDir, id, "app", "main.js"));
   const status = {
     supported: deps.supported,
     builtinVersion: deps.builtinVersion,
@@ -2903,7 +2723,7 @@ function createUpdater(deps) {
   };
   async function download(remote) {
     const build = buildFrom(remote, now());
-    const dir = import_node_path18.default.join(deps.versionsDir, build.id);
+    const dir = import_node_path17.default.join(deps.versionsDir, build.id);
     if (!complete(build.id)) {
       status.phase = "downloading";
       status.progress = 0;
@@ -2915,13 +2735,13 @@ function createUpdater(deps) {
       let done = 0;
       await pool(files, 6, async (f) => {
         const data = await deps.gh.file(remote.sha, f);
-        const out = import_node_path18.default.join(part, ...f.path.split("/"));
-        await import_node_fs15.default.promises.mkdir(import_node_path18.default.dirname(out), { recursive: true });
+        const out = import_node_path17.default.join(part, ...f.path.split("/"));
+        await import_node_fs15.default.promises.mkdir(import_node_path17.default.dirname(out), { recursive: true });
         await import_node_fs15.default.promises.writeFile(out, data);
         status.progress = ++done / files.length;
         if (done % 4 === 0) emit2();
       });
-      import_node_fs15.default.writeFileSync(import_node_path18.default.join(part, "build.json"), JSON.stringify({ ...build, files: files.length }, null, 2) + "\n");
+      import_node_fs15.default.writeFileSync(import_node_path17.default.join(part, "build.json"), JSON.stringify({ ...build, files: files.length }, null, 2) + "\n");
       import_node_fs15.default.rmSync(dir, { recursive: true, force: true });
       import_node_fs15.default.renameSync(part, dir);
     }
@@ -3033,7 +2853,7 @@ function createUpdater(deps) {
       }
       for (const n of removable(names, readState2(), deps.running?.id ?? null)) {
         try {
-          import_node_fs15.default.rmSync(import_node_path18.default.join(deps.versionsDir, n), { recursive: true, force: true });
+          import_node_fs15.default.rmSync(import_node_path17.default.join(deps.versionsDir, n), { recursive: true, force: true });
           deps.log.info("updates: removed old build", n);
         } catch (e) {
           deps.log.warn("updates: could not remove", n, e);
@@ -3057,7 +2877,7 @@ var fetcher = (url, init) => import_electron8.session.fromPartition("claudia-upd
 function readVersion(dir, fallback) {
   if (!dir) return fallback;
   try {
-    const v = JSON.parse(import_node_fs16.default.readFileSync(import_node_path19.default.join(dir, "package.json"), "utf8")).version;
+    const v = JSON.parse(import_node_fs16.default.readFileSync(import_node_path18.default.join(dir, "package.json"), "utf8")).version;
     return typeof v === "string" ? v : fallback;
   } catch {
     return fallback;
@@ -3422,7 +3242,7 @@ var meta_default5 = {
 
 // src/plugins/Tabs/main.ts
 var import_node_fs17 = __toESM(require("node:fs"));
-var import_node_path20 = __toESM(require("node:path"));
+var import_node_path19 = __toESM(require("node:path"));
 
 // src/plugins/Tabs/tabs.ts
 var ID = "[A-Za-z0-9_-]{6,}";
@@ -3444,7 +3264,7 @@ function findNavigateChannel(src) {
 function navigateChannel(ctx) {
   if (channel !== void 0) return channel;
   try {
-    const file2 = import_node_path20.default.join(process.resourcesPath, "app.asar", ".vite", "build", "mainView.js");
+    const file2 = import_node_path19.default.join(process.resourcesPath, "app.asar", ".vite", "build", "mainView.js");
     channel = findNavigateChannel(import_node_fs17.default.readFileSync(file2, "utf8"));
   } catch (e) {
     ctx.log("could not read Claude’s preload:", e);
@@ -3544,10 +3364,10 @@ function openExternal(url) {
   } catch {
   }
 }
-function openChatWindow(ctx, path22, from) {
+function openChatWindow(ctx, path21, from) {
   const parent = from ? import_electron11.BrowserWindow.fromWebContents(from) : null;
   const [x, y] = parent ? parent.getPosition() : [void 0, void 0];
-  const win2 = new import_electron11.BrowserWindow({
+  const win = new import_electron11.BrowserWindow({
     width: 960,
     height: 820,
     ...x !== void 0 && y !== void 0 ? { x: x + 40, y: y + 40 } : {},
@@ -3562,10 +3382,10 @@ function openChatWindow(ctx, path22, from) {
       spellcheck: true
     }
   });
-  win2.setMenu(null);
-  windows.add(win2);
-  win2.on("closed", () => windows.delete(win2));
-  const wc = win2.webContents;
+  win.setMenu(null);
+  windows.add(win);
+  win.on("closed", () => windows.delete(win));
+  const wc = win.webContents;
   popouts.add(wc);
   wc.setWindowOpenHandler(({ url }) => {
     openExternal(url);
@@ -3581,10 +3401,10 @@ function openChatWindow(ctx, path22, from) {
   });
   wc.on("page-title-updated", (e, title) => {
     e.preventDefault();
-    win2.setTitle(title || "Claude");
+    win.setTitle(title || "Claude");
   });
-  void win2.loadURL(CLAUDE + path22).catch((err) => ctx.log("could not load", err));
-  return win2;
+  void win.loadURL(CLAUDE + path21).catch((err) => ctx.log("could not load", err));
+  return win;
 }
 var main_default5 = {
   id: "OpenInNewWindow",
@@ -3595,14 +3415,14 @@ var main_default5 = {
   },
   contextMenu(ctx, params, contents) {
     if (!ctx.isClaudePage(contents)) return [];
-    const path22 = chatPath(params.linkURL || "");
-    if (!path22) return [];
-    return [{ label: "Open in New Window", click: () => openChatWindow(ctx, path22, contents) }];
+    const path21 = chatPath(params.linkURL || "");
+    if (!path21) return [];
+    return [{ label: "Open in New Window", click: () => openChatWindow(ctx, path21, contents) }];
   },
   rpc: {
-    open(ctx, [path22], sender) {
-      if (typeof path22 !== "string") return false;
-      const p = chatPath(CLAUDE + path22);
+    open(ctx, [path21], sender) {
+      if (typeof path21 !== "string") return false;
+      const p = chatPath(CLAUDE + path21);
       if (!p) return false;
       openChatWindow(ctx, p, sender);
       return true;
@@ -3930,7 +3750,7 @@ function main() {
   }
   import_node_fs18.default.mkdirSync(paths.profile, { recursive: true });
   import_electron13.app.setPath("userData", paths.profile);
-  import_electron13.app.setAppLogsPath(import_node_path21.default.join(paths.logs, "claude"));
+  import_electron13.app.setAppLogsPath(import_node_path20.default.join(paths.logs, "claude"));
   if (process.platform === "win32") import_electron13.app.setAppUserModelId(CLAUDIA_AUMID);
   const settings = settingsStore.load();
   try {
@@ -3964,7 +3784,6 @@ function main() {
     if (!succeeded) earlyError ??= e;
     log.warn("unhandled rejection:", e);
   });
-  const openSettings = () => openSettingsWindow(appDir2, import_electron13.BrowserWindow.getFocusedWindow());
   const focusedClaudePage = () => {
     const pages3 = pluginHost.pages();
     const focused = import_electron13.webContents.getFocusedWebContents();

@@ -66,9 +66,17 @@ Claude app is never touched and gets `claude://` links back.
 
 - **Claudia Settings:** click your name in the bottom-left → **Claudia Settings**, or open
   Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
-  **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. From there you
-  can turn plugins on and off, pick a theme, and choose who opens `claude://` links.
-- **App Icon:** Claudia Settings → **App Icon**. Pick Claudia's spark (light, dark,
+  **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. It's one more
+  page of Claude's own Settings dialog, built from Claude's own rows, switches and buttons
+  (read from the dialog as it opens, so it stays in step with Claude) and so it follows your
+  theme. From there you can turn plugins on and off, pick a theme, and choose who opens
+  `claude://` links.
+- **Tidy sidebar:** right-click **Projects**, **Artifacts**, **Plugins**... in the sidebar →
+  **Hide**. Right-click any item again to bring hidden ones back.
+- **Tidy account menu:** Language, Help, View all plans and Get apps are moved from the
+  account menu (bottom-left) to the bottom of Claude's Settings. Each can be turned off in
+  Claudia Settings → Plugins → **Tidy Account Menu**.
+- **App Icon:** Claudia Settings → **App icon**. Pick Claudia's spark (light, dark,
   inverted or pride), Claude's own icon, or a picture of yours (right-click it to remove
   it). It changes the taskbar, Alt+Tab and, if you like, the tray. Light or dark can follow
   your taskbar.
@@ -82,9 +90,11 @@ Claude app is never touched and gets `claude://` links back.
 
 | Plugin | Default | What it does |
 | --- | --- | --- |
-| **Themes** | on | Recolors Claude. Ships Catppuccin (Latte, Frappé, Macchiato, Mocha, and one that follows light/dark), Nord, Nord Light, Gruvbox Dark/Light and AMOLED. Themes look the same in light and dark mode. |
+| **Themes** | on | Recolors Claude. Ships Catppuccin (Latte, Frappé, Macchiato, Mocha, and one that follows light/dark), Nord, Nord Light, Gruvbox Dark/Light and AMOLED. Themes look the same in light and dark mode, and color the text selection everywhere, Claude Code's view included. |
 | **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's spark in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
 | **Tabs** | on | A tab bar above the chat, as soon as two chats are open (or always, in its settings). To open a chat in a new tab: middle-click it in the sidebar, or right-click it → **Open in New Tab**. Close with ×, middle-click or Ctrl+W. Drag to reorder, Ctrl+Tab to cycle. Open tabs are remembered. Switching tabs uses Claude's own navigation, so nothing reloads and local MCP servers stay connected. |
+| **Sidebar Trim** | on | Right-click an item in the sidebar (Projects, Artifacts, Plugins, ...) → **Hide**. Right-click another item to show hidden ones again. |
+| **Tidy Account Menu** | on | Moves Language, Help, View all plans and Get apps and extensions out of the account menu and into Claude's Settings. |
 | **Open in New Window** | on | Right-click a claude.ai chat in the sidebar (or use its **…** button) → **Open in New Window**, to keep two chats side by side. |
 | **Custom Fonts** | off | Any installed font, or a font file, for the interface, Claude's replies and code. Plus a text size. |
 | **Auto Send** | off | When a `claude://claude.ai/new?q=…` link opens a new chat with a prompt, Claudia sends it after a short countdown (3 s by default). Typing or clicking in the box cancels it. Only link prompts, never anything else. |

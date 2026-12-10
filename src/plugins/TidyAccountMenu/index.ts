@@ -5,6 +5,7 @@
 
 import { ClaudiaPlugin } from '../../shared/Plugin.ts';
 import { addSettingsNavSection } from '../../renderer/entryPoints.ts';
+import { press } from '../../renderer/press.ts';
 
 export type Kind = 'language' | 'help' | 'plans' | 'apps';
 export const KINDS: Kind[] = ['language', 'help', 'plans', 'apps'];
@@ -48,7 +49,12 @@ export default class TidyAccountMenu extends ClaudiaPlugin {
   private pending: Kind | null = null;
 
   start() {
-    this.api.setStyle(`:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }`, 'tidy');
+    // Hidden, except the one a Settings entry asked for (reveal=<kind>).
+    this.api.setStyle(
+      `:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }\n` +
+        KINDS.map((k) => `:root[${REVEAL}="${k}"] [${ATTR}]:not([${ATTR}="${k}"]) { display: none !important; }`).join('\n'),
+      'tidy',
+    );
     this.api.observe(() => this.scan(), { root: document.body, debounceMs: 0 });
     this.scan();
   }
@@ -103,11 +109,8 @@ export default class TidyAccountMenu extends ClaudiaPlugin {
         this.log('account menu button not found');
         return;
       }
-      document.documentElement.setAttribute(REVEAL, '');
-      const opts = { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0 } as PointerEventInit;
-      trigger.dispatchEvent(new PointerEvent('pointerdown', opts));
-      trigger.dispatchEvent(new PointerEvent('pointerup', opts));
-      trigger.click();
+      document.documentElement.setAttribute(REVEAL, k);
+      press(trigger);
       setTimeout(() => {
         if (this.pending === k) {
           this.pending = null;
@@ -127,7 +130,7 @@ export default class TidyAccountMenu extends ClaudiaPlugin {
       el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true }));
     } else {
-      el.click();
+      press(el);
     }
   }
 }

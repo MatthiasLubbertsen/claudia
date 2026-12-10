@@ -1,0 +1,80 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "nord"
+ },
+ {
+  "mode": "dark"
+ },
+ {
+  "wait": 1000
+ },
+ {
+  "mainEval": "const {dialog}=require('electron'); dialog.showOpenDialog=async()=>({canceled:false,filePaths:['/home/user/claudia']}); return 'stubbed'"
+ },
+ {
+  "eval": "[...document.querySelectorAll('[role=radio]')].find(r=>r.getAttribute('aria-label')==='Code').click()"
+ },
+ {
+  "wait": 3500
+ },
+ {
+  "click": "Choose a folder"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "shot": "c4-folder"
+ },
+ {
+  "click": "Trust workspace"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "click": "",
+  "selector": "textarea, [contenteditable=true]"
+ },
+ {
+  "type": "say hello and edit nothing"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 15000
+ },
+ {
+  "shot": "c5-session"
+ },
+ {
+  "wait": 1000
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const el=[...document.querySelectorAll('p')].find(e => (e.innerText||'').includes(\"mock gateway\")); if(!el) return null; const r=el.getBoundingClientRect(); return {x:Math.round(r.left+60), y:Math.round(r.top+r.height/2)}; })()`); if(!p) return 'not found'; wc.sendInputEvent({type:'mouseMove',x:p.x,y:p.y}); wc.sendInputEvent({type:'mouseDown',x:p.x,y:p.y,button:'left',clickCount:3}); wc.sendInputEvent({type:'mouseUp',x:p.x,y:p.y,button:'left',clickCount:3}); return p;"
+ },
+ {
+  "wait": 600
+ },
+ {
+  "shot": "c6-code-selection"
+ },
+ {
+  "quit": true
+ }
+]

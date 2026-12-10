@@ -7,6 +7,8 @@ import type { ClaudiaAPI, ClaudiaPlugin, PluginMeta } from '../shared/Plugin.ts'
 import { pluginConfig, type ClaudiaSettings, type PluginSettings } from '../shared/settings.ts';
 import { showToast } from './toast.ts';
 import { installEntryPoints } from './entryPoints.ts';
+import { installSettingsPane, openClaudiaSettings, paneEvent } from './settingsPane.ts';
+import { readKit } from './kit.ts';
 
 type Bridge = {
   data: BootData;
@@ -16,6 +18,7 @@ type Bridge = {
   setSetting(id: string, key: string, value: unknown): Promise<void>;
   userFile(id: string, key: string): Promise<string | null>;
   openSettings(): void;
+  ui(name: string, ...args: unknown[]): Promise<any>;
   toastAction?(id: string): void;
   log(level: string, text: string): void;
   onEvent(cb: (message: any) => void): void;
@@ -37,7 +40,7 @@ export type BootData = {
 declare global {
   interface Window {
     __claudia?: { claim(): Bridge | null };
-    __claudiaRuntime?: { version: string; data: BootData; plugins(): string[] };
+    __claudiaRuntime?: { version: string; data: BootData; plugins(): string[]; readKit(): unknown };
   }
 }
 
@@ -286,6 +289,8 @@ function boot() {
         ? { label: String(message.action.label), run: () => bridge.toastAction?.(message.action.id) }
         : undefined;
       showToast(message.text, { timeoutMs: typeof message.timeoutMs === 'number' ? message.timeoutMs : 8000, action });
+    } else if (message?.kind === 'ui' && typeof message.event === 'string') {
+      paneEvent(message.event, message.payload);
     } else if (message?.kind === 'plugin') {
       for (const cb of running.get(message.plugin)?.eventHandlers.get(message.event) ?? []) {
         try {
@@ -297,6 +302,8 @@ function boot() {
     }
   });
 
+  installSettingsPane((name, ...args) => bridge.ui(name, ...args));
+
   // Ctrl/Cmd+Shift+, opens Claudia Settings from the page too.
   window.addEventListener(
     'keydown',
@@ -304,7 +311,7 @@ function boot() {
       if (e.key === ',' || e.code === 'Comma') {
         if (e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) {
           e.preventDefault();
-          bridge.openSettings();
+          void openClaudiaSettings();
         }
       }
     },
@@ -315,11 +322,12 @@ function boot() {
     version: data.claudiaVersion,
     data,
     plugins: () => [...running.keys()],
+    readKit: () => readKit(document),
   });
 
   // The runtime starts before the page has an <html> element; plugins expect one.
   const go = () => {
-    whenBody(() => installEntryPoints(() => bridge.openSettings()));
+    whenBody(() => installEntryPoints(() => void openClaudiaSettings()));
     for (const id of order) void startPlugin(id);
     bridge.log('info', `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(', ') || 'no plugins'}`);
   };

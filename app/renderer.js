@@ -19,11 +19,11 @@
     const s = input.trim().toLowerCase();
     let m = /^#([0-9a-f]{3,8})$/.exec(s);
     if (m) {
-      let h = m[1];
-      if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
-      if (h.length !== 6 && h.length !== 8) return null;
-      const n = (i) => Number.parseInt(h.slice(i, i + 2), 16);
-      return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
+      let h2 = m[1];
+      if (h2.length === 3 || h2.length === 4) h2 = [...h2].map((c) => c + c).join("");
+      if (h2.length !== 6 && h2.length !== 8) return null;
+      const n = (i) => Number.parseInt(h2.slice(i, i + 2), 16);
+      return [n(0), n(2), n(4), h2.length === 8 ? n(6) / 255 : 1];
     }
     m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s);
     if (m) {
@@ -196,7 +196,32 @@
     if (dark) list.push(".cds-dark-scope", ".cds-dark-scope[data-mode]");
     return list.join(",\n");
   }
-  function compileTheme(theme, mode) {
+  var KNOWN_HIGHLIGHTS = [
+    "epitaxy-reply-selection",
+    "epitaxy-plan-selection",
+    "epitaxy-reply-selection-recolor-builtin",
+    "epitaxy-plan-selection-recolor-builtin",
+    "epitaxy-reply-selection-own-color",
+    "epitaxy-plan-selection-own-color",
+    "epitaxy-reply-selection-own-color-dark",
+    "epitaxy-plan-selection-own-color-dark",
+    "epitaxy-reply-selection-text",
+    "epitaxy-plan-selection-text",
+    "epitaxy-reply-selection-text-recolor-builtin",
+    "epitaxy-plan-selection-text-recolor-builtin"
+  ];
+  function highlightCss(selection, text, extra = []) {
+    const names = [.../* @__PURE__ */ new Set([...KNOWN_HIGHLIGHTS, ...extra.filter((n) => /^[\w-]+$/.test(n))])];
+    const bg = names.filter((n) => !/-text(-|$)/.test(n)).map((n) => `::highlight(${n})`);
+    const fg = names.filter((n) => /-text(-|$)/.test(n)).map((n) => `::highlight(${n})`);
+    return `${bg.join(", ")} { background-color: ${selection} !important; color: ${text} !important; }
+${fg.join(", ")} { color: ${text} !important; }
+.epitaxy-selection-band-layer > div, [data-epitaxy-band] > div { background-color: ${selection} !important; }
+[data-epitaxy-band] { opacity: 1 !important; }
+[data-epitaxy-live-selection]::selection, [data-epitaxy-live-selection] ::selection { color: ${text} !important; }
+`;
+  }
+  function compileTheme(theme, mode, extraHighlights = []) {
     const palette = pickPalette(theme, mode);
     const decls = palette ? paletteVars(palette) : [];
     const fonts = theme.fonts ?? {};
@@ -213,10 +238,9 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
 `;
     if (palette) {
       const sel = palette.selection ?? withAlpha(palette.accent, 0.3);
-      css += `::selection, :root:root:root *::selection { background: ${sel} !important; background-color: ${sel} !important; color: inherit !important; }
+      css += `::selection { background: ${sel} !important; }
 `;
-      css += `${tokenSelector(dark)} { --selection-bg: ${sel} !important; --cds-selection: ${sel} !important; --cds-bg-selection: ${sel} !important; }
-`;
+      css += highlightCss(sel, palette.text, extraHighlights);
       css += `html, body { background-color: ${palette.background} !important; }
 `;
     }
@@ -226,6 +250,22 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
   }
 
   // src/plugins/Themes/index.ts
+  function highlightNames() {
+    const names = /* @__PURE__ */ new Set();
+    const walk = (rules) => {
+      for (const r of rules) {
+        for (const m of r.cssText.matchAll(/::highlight\(([\w-]*selection[\w-]*)\)/g)) names.add(m[1]);
+        if ("cssRules" in r) walk(r.cssRules);
+      }
+    };
+    for (const sheet2 of document.styleSheets) {
+      try {
+        walk(sheet2.cssRules);
+      } catch {
+      }
+    }
+    return [...names];
+  }
   var Themes = class extends ClaudiaPlugin {
     media = matchMedia("(prefers-color-scheme: dark)");
     requested = void 0;
@@ -252,7 +292,7 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
       let css = "";
       if (entry) {
         try {
-          css = compileTheme(entry.theme, mode);
+          css = compileTheme(entry.theme, mode, highlightNames());
         } catch (e) {
           this.log("theme failed to compile", id, e);
         }
@@ -474,11 +514,11 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     if (previous === NEW_CHAT || mode === "current-tab") return replaceTab(tabs, previous, tab);
     return addTab(tabs, tab, previous);
   }
-  function closeTab(tabs, path, active) {
+  function closeTab(tabs, path, active2) {
     const i = tabs.findIndex((t) => t.path === path);
     if (i < 0) return { tabs, next: null };
     const rest = tabs.filter((t) => t.path !== path);
-    if (path !== active) return { tabs: rest, next: null };
+    if (path !== active2) return { tabs: rest, next: null };
     const neighbor = rest[Math.min(i, rest.length - 1)];
     return { tabs: rest, next: neighbor ? neighbor.path : NEW_CHAT };
   }
@@ -494,9 +534,9 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     rest.splice(i, 0, moving);
     return rest.every((t, j) => t === tabs[j]) ? tabs : rest;
   }
-  function adjacent(tabs, active, step) {
+  function adjacent(tabs, active2, step) {
     if (!tabs.length) return null;
-    const i = tabs.findIndex((t) => t.path === active);
+    const i = tabs.findIndex((t) => t.path === active2);
     if (i < 0) return tabs[step > 0 ? 0 : tabs.length - 1].path;
     return tabs[(i + step + tabs.length) % tabs.length].path;
   }
@@ -1319,7 +1359,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
     /** Marks the hidden items' rows (so the gap goes too). */
     apply() {
-      const keys = new Set(this.hidden().map((h) => h.key));
+      const keys = new Set(this.hidden().map((h2) => h2.key));
       const want = /* @__PURE__ */ new Set();
       if (keys.size) {
         for (const el of document.querySelectorAll(NAV)) {
@@ -1353,13 +1393,13 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         menu.append(b);
         return b;
       };
-      add(`Hide “${item.label}”`, () => this.save([...hidden.filter((h) => h.key !== item.key), { key: item.key, label: item.label }]));
+      add(`Hide “${item.label}”`, () => this.save([...hidden.filter((h2) => h2.key !== item.key), { key: item.key, label: item.label }]));
       if (hidden.length) {
         menu.append(document.createElement("hr"));
         const head = document.createElement("small");
         head.textContent = "Hidden";
         menu.append(head);
-        for (const h of hidden) add(`Show “${h.label}”`, () => this.save(this.hidden().filter((x2) => x2.key !== h.key)));
+        for (const h2 of hidden) add(`Show “${h2.label}”`, () => this.save(this.hidden().filter((x2) => x2.key !== h2.key)));
         if (hidden.length > 1) add("Show all", () => this.save([]));
       }
       document.body.append(menu);
@@ -1496,17 +1536,12 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
   }
   function settingsNavEntry(nav, open) {
-    const run = () => {
-      const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
-      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", esc));
-      open();
-    };
-    addSettingsNavSection(nav, "settings-nav", [{ label: "Claudia", title: "Opens Claudia Settings", run }]);
+    addSettingsNavSection(nav, "settings-nav", [{ label: "Claudia", run: open }]);
   }
   function installEntryPoints(open) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(STYLE4);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const sheet2 = new CSSStyleSheet();
+    sheet2.replaceSync(STYLE4);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet2];
     let queued = false;
     const scan = () => {
       queued = false;
@@ -1525,6 +1560,17 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     });
     mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
     scan();
+  }
+
+  // src/renderer/press.ts
+  function press(el) {
+    const pointer = (type, buttons) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, pointerType: "mouse", isPrimary: true, pointerId: 1 }));
+    const mouse = (type, buttons) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons }));
+    pointer("pointerdown", 1);
+    mouse("mousedown", 1);
+    pointer("pointerup", 0);
+    mouse("mouseup", 0);
+    mouse("click", 0);
   }
 
   // src/plugins/TidyAccountMenu/index.ts
@@ -1561,7 +1607,11 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var TidyAccountMenu = class extends ClaudiaPlugin {
     pending = null;
     start() {
-      this.api.setStyle(`:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }`, "tidy");
+      this.api.setStyle(
+        `:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }
+` + KINDS2.map((k) => `:root[${REVEAL}="${k}"] [${ATTR}]:not([${ATTR}="${k}"]) { display: none !important; }`).join("\n"),
+        "tidy"
+      );
       this.api.observe(() => this.scan(), { root: document.body, debounceMs: 0 });
       this.scan();
     }
@@ -1608,11 +1658,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
           this.log("account menu button not found");
           return;
         }
-        document.documentElement.setAttribute(REVEAL, "");
-        const opts = { bubbles: true, cancelable: true, pointerType: "mouse", button: 0 };
-        trigger.dispatchEvent(new PointerEvent("pointerdown", opts));
-        trigger.dispatchEvent(new PointerEvent("pointerup", opts));
-        trigger.click();
+        document.documentElement.setAttribute(REVEAL, k);
+        press(trigger);
         setTimeout(() => {
           if (this.pending === k) {
             this.pending = null;
@@ -1630,7 +1677,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
         el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight", bubbles: true, cancelable: true }));
       } else {
-        el.click();
+        press(el);
       }
     }
   };
@@ -1978,6 +2025,709 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     return Object.assign(close, { update: (t) => void (label.textContent = t) });
   }
 
+  // src/renderer/kit.snapshot.json
+  var kit_snapshot_default = {
+    titled: "mb-xl last:mb-0 ",
+    outer: "flex flex-col",
+    scroll: "relative min-h-0 flex-1 overflow-x-hidden [&_.settings-row-title]:scroll-mt-(--cds-pad-lg) overflow-y-auto p-lg focus-visible:rounded-b-dialog focus-visible:-outline-offset-2 [scrollbar-gutter:stable] [&_[data-settings-section]]:gap-4 [&_[data-settings-section]]:mb-4 [&_[data-settings-section]]:pb-4 max-sm:@container/settings-pane",
+    groupHeader: '<div data-settings-group-header="" class="settings-group-header flex items-start justify-between gap-lg @max-md/settings-pane:flex-col @max-md/settings-pane:items-stretch @max-md/settings-pane:justify-start @max-md/settings-pane:gap-sm"><div class="flex min-w-0 flex-col gap-1"><h3 data-settings-group-title="" class="text-heading-semibold text-primary settings-row-title self-start rounded outline-none focus-visible:shadow-focus focus-visible:outline-hidden">{{title}}</h3></div></div>',
+    groupBody: "settings-group-body settings-group-dividers [&>:not([role=group]):not([data-cds=DataTable]):not([data-settings-table]):not([role=treegrid]):not([data-settle-slot])]:py-md",
+    row: "flex items-center justify-between gap-lg @max-md/settings-pane:flex-col @max-md/settings-pane:items-stretch @max-md/settings-pane:justify-start @max-md/settings-pane:gap-sm  py-md  ",
+    text: "flex flex-col justify-center gap-1 min-w-0 flex-1 break-words",
+    titleWrap: "max-w-full text-body text-primary",
+    titleSpan: "settings-row-title inline-block max-w-full align-top",
+    control: "flex shrink-0 items-center",
+    desc: "text-body text-secondary",
+    switchHtml: '<span data-unchecked="" role="switch" tabindex="0" aria-checked="false" data-cds="Switch" class="cds-reset relative inline-flex shrink-0 rounded-full border-0 outline-none focus-visible:outline-hidden bg-[var(--cds-switch-track)] hover:bg-[var(--cds-switch-track-hover)] data-[checked]:bg-fill-accent data-[checked]:hover:bg-fill-accent-hover data-[disabled]:opacity-disabled data-[disabled]:hover:bg-[var(--cds-switch-track)] data-[checked]:data-[disabled]:hover:bg-fill-accent focus-visible:shadow-focus forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] forced-colors:data-[checked]:border-[color:Highlight] forced-colors:data-[checked]:!bg-[color:Highlight] h-[var(--cds-switch-h)] w-[calc(var(--cds-switch-h,1.25rem)*1.8)] p-[2px] forced-colors:p-px"><span data-unchecked="" class="block rounded-full bg-[var(--cds-switch-knob)] shadow-sm transition-transform duration-snap ease-overshoot motion-reduce:transition-none forced-colors:bg-[color:CanvasText] forced-colors:data-[checked]:bg-[color:HighlightText] size-[calc(var(--cds-switch-h,1.25rem)-4px)] data-[checked]:translate-x-[calc(var(--cds-switch-h,1.25rem)*0.8)] data-[checked]:[&amp;:where(:root[dir=rtl]_:dir(rtl))]:-translate-x-[calc(var(--cds-switch-h,1.25rem)*0.8)]"></span></span>',
+    buttonHtml: '<button type="button" data-cds="Button" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden cds-btn-wraps py-[calc((var(--cds-h-control)-1lh)/2)] font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-primary font-normal font-control aria-pressed:text-accent focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] cds-btn-cap"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-fill-secondary group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary group-hover/btn:layers-1-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:layers-2-fill-ghost-hover group-hover/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-3-fill-ghost-hover group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:layers-1-accent-layer button-held:layers-2-fill-ghost-hover group-data-[cds-let-go]/btn:bg-none! shadow-[0_0_0_var(--cds-flat-edge,0)_var(--cds-border)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]"></span></span><span class="inline-flex min-w-0 items-center gap-1 cds-btn-label ">{{label}}</span></button>',
+    inputHtml: '<input data-cds="TextInput" class="cds-input cds-reset h-control ps-md rounded bg-fill-field shadow-field-ring field-fill data-[invalid]:shadow-field-invalid forced-colors:[&amp;:not(:focus-visible)]:[outline:1px_solid_CanvasText] forced-colors:[&amp;:not(:focus-visible)]:[outline-offset:-1px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-width:2px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-offset:-2px] font-sans text-body font-normal text-primary transition duration-fast pe-md placeholder:text-placeholder outline-none focus-visible:outline-hidden enabled:[&amp;:hover:not(:focus):not([data-invalid])]:shadow-field-hover disabled:opacity-disabled field-fill-hover focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger w-56">'
+  };
+
+  // src/renderer/kit.ts
+  var clean2 = (el) => {
+    const c = el.cloneNode(true);
+    for (const n of [c, ...c.querySelectorAll("*")]) {
+      for (const a of [...n.attributes]) {
+        if (/^(id|for|aria-labelledby|aria-describedby|data-base-ui-.*|data-drill-in-opener|data-initial-focus|data-highlighted|data-pressed|data-popup-open)$/.test(a.name)) n.removeAttribute(a.name);
+      }
+    }
+    return c;
+  };
+  var cls = (el) => el?.getAttribute("class") ?? "";
+  function readKit(root) {
+    const out = {};
+    try {
+      const titled = root.querySelector("section[data-settings-section-titled]");
+      if (titled) {
+        out.titled = cls(titled);
+        out.outer = cls(titled.parentElement);
+        out.scroll = cls(titled.parentElement?.parentElement);
+        const header = titled.querySelector("[data-settings-group-header]");
+        if (header) {
+          const h2 = clean2(header);
+          const title = h2.querySelector("[data-settings-group-title]");
+          if (title) title.textContent = "{{title}}";
+          out.groupHeader = h2.outerHTML;
+          out.groupBody = cls(header.nextElementSibling);
+        }
+      }
+      const row = [...root.querySelectorAll("[data-settings-row]")].find(
+        (r) => r.querySelector(":scope > [data-settings-text]") && r.querySelector(":scope > [data-settings-control]")
+      );
+      if (row) {
+        const text = row.querySelector(":scope > [data-settings-text]");
+        out.row = cls(row);
+        out.text = cls(text);
+        out.titleWrap = cls(text.firstElementChild);
+        out.titleSpan = cls(text.firstElementChild?.querySelector("span"));
+        out.control = cls(row.querySelector(":scope > [data-settings-control]"));
+        const desc = root.querySelector("[data-settings-desc]");
+        if (desc) out.desc = cls(desc);
+      }
+      const sw = root.querySelector('[data-cds="Switch"]');
+      if (sw) out.switchHtml = clean2(sw).outerHTML;
+      const btn = [...root.querySelectorAll('button[data-cds="Button"]')].find(
+        (b) => !b.hasAttribute("data-cds-icon-only") && !b.hasAttribute("aria-haspopup") && !b.querySelector('[data-cds="Icon"]') && (b.textContent ?? "").trim() && b.querySelector('[data-cds-part="paint"]')
+      );
+      if (btn) {
+        const b = clean2(btn);
+        const label = [...b.querySelectorAll("span")].reverse().find((s) => !s.children.length && s.textContent?.trim());
+        if (label) label.textContent = "{{label}}";
+        out.buttonHtml = b.outerHTML;
+      }
+      const input = root.querySelector('input[data-cds="TextInput"]');
+      if (input) {
+        const i = clean2(input);
+        i.removeAttribute("value");
+        i.removeAttribute("placeholder");
+        i.removeAttribute("aria-label");
+        out.inputHtml = i.outerHTML;
+      }
+    } catch {
+    }
+    return out;
+  }
+  var fresh = {};
+  function currentKit(root) {
+    if (root) {
+      const live = readKit(root);
+      for (const [k, v] of Object.entries(live)) if (v) fresh[k] = v;
+    }
+    return { ...kit_snapshot_default, ...fresh };
+  }
+  var tpl = document.createElement("template");
+  function fromHtml(html, vars = {}) {
+    tpl.innerHTML = html.trim();
+    const el = tpl.content.firstElementChild.cloneNode(true);
+    for (const [k, v] of Object.entries(vars)) {
+      const mark = `{{${k}}}`;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue?.includes(mark)) n.nodeValue = n.nodeValue.replace(mark, v);
+    }
+    return el;
+  }
+
+  // src/renderer/settingsPane.ts
+  var MARK2 = "data-claudia-pane";
+  var HIDDEN = "data-claudia-hidden";
+  var STYLE5 = `
+[${HIDDEN}] { display: none !important; }
+[${MARK2}] .claudia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding-block: 12px; }
+[${MARK2}] .claudia-tile {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px;
+  background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); color: var(--cds-text-primary, inherit);
+}
+[${MARK2}] .claudia-tile:hover { box-shadow: inset 0 0 0 1px var(--cds-border-strong, rgba(127,127,127,.5)); }
+[${MARK2}] .claudia-tile[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--cds-fill-accent, currentColor); }
+[${MARK2}] .claudia-tile:focus-visible { outline: 2px solid var(--cds-fill-accent, currentColor); outline-offset: 2px; }
+[${MARK2}] .claudia-tile small, [${MARK2}] .claudia-note { color: var(--cds-text-secondary, inherit); font-size: 12px; }
+[${MARK2}] .claudia-swatches { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-bottom: 6px; box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); }
+[${MARK2}] .claudia-swatches i { flex: 1; }
+[${MARK2}] .claudia-tile img { width: 56px; height: 56px; margin-bottom: 4px; }
+[${MARK2}] .claudia-tile.add .plus { width: 56px; height: 56px; margin-bottom: 4px; display: grid; place-items: center; font-size: 26px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.4)); }
+[${MARK2}] .claudia-sub { padding-inline-start: 16px; border-inline-start: 2px solid var(--cds-border, rgba(127,127,127,.25)); margin-inline-start: 4px; }
+[${MARK2}] .claudia-controls { display: flex; align-items: center; gap: 10px; }
+[${MARK2}] .claudia-warn { color: var(--cds-text-warning, var(--cds-text-accent, inherit)); font-size: 12px; margin: 6px 0 0; }
+[${MARK2}] .claudia-pull { box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+[${MARK2}] .claudia-banner { background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+[${MARK2}] textarea.claudia-area { height: auto; min-height: 110px; padding-block: 8px; width: 100%; font-family: var(--cds-font-mono, monospace); font-size: 12px; resize: vertical; }
+[${MARK2}] select.claudia-select { width: 14rem; }
+[${MARK2}] progress { width: 160px; accent-color: var(--cds-fill-accent, currentColor); }
+[${MARK2}] dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; padding-block: 12px; }
+[${MARK2}] dt { color: var(--cds-text-secondary, inherit); }
+[${MARK2}] dd { margin: 0; word-break: break-all; }
+[${MARK2}] input[type=color] { width: 44px; height: 28px; padding: 2px; border-radius: 8px; border: 0; background: transparent; }
+[data-claudia-overlay] { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+[data-claudia-overlay] > div {
+  width: min(880px, 92vw); height: min(720px, 86vh); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  background: var(--cds-surface-popover, var(--cds-surface-2, Canvas)); color: var(--cds-text-primary, CanvasText);
+  box-shadow: 0 24px 80px rgba(0,0,0,.4), inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.3)); font: 14px/1.5 var(--cds-font-sans, system-ui, sans-serif);
+}
+[data-claudia-overlay] header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; font-weight: 600; font-size: 16px; }
+[data-claudia-overlay] header button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 8px; }
+[data-claudia-overlay] header button:hover { background: var(--cds-alpha-1, rgba(127,127,127,.15)); }
+`;
+  function h(tag, props = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === void 0 || v === null || v === false) continue;
+      if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k === "className") el.className = v;
+      else if (k in el && k !== "list") el[k] = v;
+      else el.setAttribute(k, String(v));
+    }
+    for (const c of children.flat()) if (c !== null && c !== void 0 && c !== false) el.append(c);
+    return el;
+  }
+  var IMPORT_ERRORS = {
+    unreadable: "That file isn't a picture Claudia can read. Try a PNG or JPEG.",
+    failed: "Couldn't save that picture. See the logs."
+  };
+  var Pane = class {
+    constructor(ui2, dialog) {
+      this.ui = ui2;
+      this.kit = currentKit(dialog);
+      this.scroll = h("div", { className: this.kit.scroll });
+    }
+    state;
+    updates = null;
+    kit;
+    scroll;
+    expanded = /* @__PURE__ */ new Set();
+    pr = { open: false, input: "", busy: false, info: null, error: "" };
+    icons = { data: null, key: "", loading: "", error: "" };
+    timer = 0;
+    async start() {
+      const [s, u] = await Promise.all([this.ui("get"), this.ui("updates")]);
+      if (!s) {
+        this.scroll.replaceChildren(h("p", {}, "Claudia Settings could not load. See the logs."));
+        return;
+      }
+      this.state = s;
+      this.updates = u;
+      this.render();
+    }
+    onEvent(event, payload) {
+      if (!this.state) return;
+      if (event === "changed") {
+        this.state.settings = payload;
+        const a = document.activeElement;
+        if (a && this.scroll.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
+        this.render();
+      } else if (event === "updates") {
+        this.updates = payload;
+        const a = document.activeElement;
+        if (a && this.scroll.contains(a) && a.tagName === "INPUT" && a.type === "text") return;
+        this.render();
+      }
+    }
+    dispose() {
+      clearTimeout(this.timer);
+    }
+    // ---- Claude's parts ----
+    group(title, ...children) {
+      const k = this.kit;
+      const section = h("section", { className: k.titled, "data-settings-section-titled": "" });
+      section.append(fromHtml(k.groupHeader, { title }), h("div", { className: k.groupBody }, children));
+      return section;
+    }
+    row(title, desc, control, opts = {}) {
+      const k = this.kit;
+      const text = h(
+        "div",
+        { className: k.text, "data-settings-text": "" },
+        h("div", { className: k.titleWrap }, h("span", { className: k.titleSpan }, title)),
+        desc ? h("div", { className: k.desc, "data-settings-desc": "" }, desc) : null,
+        opts.note ? h("div", { className: "claudia-note" }, opts.note) : null
+      );
+      const ctl = h("div", { className: k.control, "data-settings-control": "" }, control);
+      const row = h("div", { className: k.row, role: "group", "data-settings-row": "", "data-settings-item": "" });
+      if (opts.wide) {
+        row.style.flexDirection = "column";
+        row.style.alignItems = "stretch";
+        ctl.style.display = "block";
+        ctl.style.width = "100%";
+      }
+      row.append(text, ctl);
+      return row;
+    }
+    toggle(checked, onChange, label) {
+      const el = fromHtml(this.kit.switchHtml);
+      let on = checked;
+      const paint = () => {
+        for (const n of [el, ...el.querySelectorAll("span")]) {
+          n.toggleAttribute("data-checked", on);
+          n.toggleAttribute("data-unchecked", !on);
+        }
+        el.setAttribute("aria-checked", String(on));
+      };
+      el.setAttribute("aria-label", label);
+      el.setAttribute("tabindex", "0");
+      paint();
+      const flip = () => {
+        on = !on;
+        paint();
+        onChange(on);
+      };
+      el.addEventListener("click", flip);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          flip();
+        }
+      });
+      return el;
+    }
+    button(label, onclick, opts = {}) {
+      const b = fromHtml(this.kit.buttonHtml, { label });
+      if (opts.title) b.title = opts.title;
+      if (opts.disabled) {
+        b.disabled = true;
+        b.setAttribute("data-disabled", "");
+      }
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (!opts.disabled) onclick();
+      });
+      return b;
+    }
+    /** Claude's text input, as an <input>, <select> or <textarea>. */
+    field(tag, props = {}) {
+      const base = fromHtml(this.kit.inputHtml);
+      const el = h(tag, props);
+      el.className = base.className;
+      for (const a of ["data-cds"]) if (base.hasAttribute(a)) el.setAttribute(a, base.getAttribute(a));
+      return el;
+    }
+    // ---- Controls for plugin settings ----
+    control(meta, key, s, value) {
+      const set = (v) => void this.ui("set-plugin", meta.id, key, v);
+      switch (s.type) {
+        case "boolean":
+          return this.toggle(value, set, s.label);
+        case "number": {
+          const el = this.field("input", { type: "number", value: String(value), min: s.min, max: s.max, step: s.step ?? 1, onchange: (e) => set(Number(e.target.value)) });
+          el.style.width = "8rem";
+          return el;
+        }
+        case "text":
+          return this.field("input", { type: "text", value: String(value), placeholder: s.placeholder ?? "", maxLength: s.maxLength ?? 1e4, onchange: (e) => set(e.target.value) });
+        case "textarea":
+          return this.field("textarea", { value: String(value), placeholder: s.placeholder ?? "", spellcheck: false, className: "claudia-area", onchange: (e) => set(e.target.value) });
+        case "color":
+          return h("input", { type: "color", value: String(value), onchange: (e) => set(e.target.value) });
+        case "select": {
+          const options = s.dynamicOptions === "themes" ? [{ value: "none", label: "None (Claude default)" }, ...this.state.themes.map((t) => ({ value: t.id, label: t.name + (t.source === "user" ? " (yours)" : "") }))] : s.options;
+          const el = this.field("select", { onchange: (e) => set(e.target.value) });
+          el.classList.add("claudia-select");
+          el.append(...options.map((o) => h("option", { value: o.value, selected: o.value === value }, o.label)));
+          return el;
+        }
+        case "file": {
+          const input = this.field("input", { type: "text", value: String(value), placeholder: "No file chosen", onchange: (e) => set(e.target.value) });
+          return h("div", { className: "claudia-controls" }, input, this.button("Browse…", async () => {
+            const file = await this.ui("pick-file", s.accept ?? []);
+            if (file) set(file);
+          }));
+        }
+      }
+    }
+    // ---- Groups ----
+    pluginsGroup() {
+      const rows = [];
+      for (const meta of this.state.metas) {
+        const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
+        const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k].hidden);
+        const open = this.expanded.has(meta.id);
+        const more = keys.length ? this.button(open ? "Hide settings" : `Settings (${keys.length})`, () => {
+          if (open) this.expanded.delete(meta.id);
+          else this.expanded.add(meta.id);
+          this.render();
+        }) : null;
+        rows.push(
+          this.row(meta.pluginName, meta.description, h("div", { className: "claudia-controls" }, more, this.toggle(cfg.enabled, (v) => void this.ui("set-plugin", meta.id, "enabled", v), `Turn ${meta.pluginName} on or off`)), { note: meta.note })
+        );
+        if (open) {
+          rows.push(
+            h("div", { className: "claudia-sub" }, keys.map((k) => {
+              const s = meta.settings[k];
+              return this.row(s.label, s.description ?? null, this.control(meta, k, s, cfg[k]), { wide: s.type === "textarea" });
+            }))
+          );
+        }
+      }
+      return this.group("Plugins", ...rows);
+    }
+    themesGroup() {
+      const meta = this.state.metas.find((m) => m.id === "Themes");
+      const cfg = meta && pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins.Themes);
+      const current = cfg?.enabled ? String(cfg.theme) : "none";
+      const pick = async (id) => {
+        await this.ui("set-plugin", "Themes", "theme", id);
+        if (id !== "none" && !cfg?.enabled) await this.ui("set-plugin", "Themes", "enabled", true);
+      };
+      const tile = (id, name, desc, swatches) => h(
+        "button",
+        { type: "button", role: "radio", "aria-checked": String(id === current), className: "claudia-tile", onclick: () => void pick(id) },
+        h("div", { className: "claudia-swatches" }, (swatches.length ? swatches : ["#faf9f5", "#f0eee6", "#1f1e1d", "#c96442"]).map((c) => {
+          const i = h("i");
+          i.style.background = c;
+          return i;
+        })),
+        h("b", {}, name),
+        h("small", {}, desc)
+      );
+      return this.group(
+        "Themes",
+        h("div", { className: "claudia-grid", role: "radiogroup", "aria-label": "Theme" }, tile("none", "Claude default", "No theme", []), this.state.themes.map((t) => tile(t.id, t.name, t.description || (t.source === "user" ? "Your theme" : ""), t.swatches))),
+        this.row("Your own themes", "Drop .json theme files into the themes folder. They show up here after you reopen Settings.", this.button("Open themes folder", () => void this.ui("action", "open-themes-folder")))
+      );
+    }
+    async loadIcons(appearance, force = false) {
+      const ic = this.icons;
+      if (!force && (ic.key === appearance || ic.loading === appearance)) return;
+      ic.loading = appearance;
+      const data = await this.ui("app-icon", "tiles", appearance);
+      ic.loading = "";
+      ic.data = data;
+      ic.key = appearance;
+      this.render();
+    }
+    appIconGroup() {
+      const meta = this.state.metas.find((m) => m.id === "AppIcon");
+      if (!meta) return null;
+      const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins.AppIcon);
+      const appearance = String(cfg.appearance);
+      const selected = cfg.enabled ? String(cfg.icon) : "claudia";
+      const ic = this.icons;
+      if (ic.key !== appearance) void this.loadIcons(appearance);
+      const data = ic.key === appearance ? ic.data : null;
+      const set = (key, value) => this.ui("set-plugin", "AppIcon", key, value);
+      const pick = async (id) => {
+        await set("icon", id);
+        if (!cfg.enabled) await set("enabled", true);
+      };
+      const upload = async () => {
+        const r = await this.ui("app-icon", "import");
+        ic.error = IMPORT_ERRORS[r] ?? "";
+        await this.loadIcons(appearance, true);
+      };
+      const remove = async () => {
+        if (!confirm("Remove your picture? Claudia goes back to its own icon if you were using it.")) return;
+        const ok = await this.ui("app-icon", "remove");
+        ic.error = ok ? "" : "Couldn't remove your picture. See the logs.";
+        await this.loadIcons(appearance, true);
+      };
+      const tile = (id, label, detail, src, onMenu) => h(
+        "button",
+        { type: "button", role: "radio", "aria-checked": String(selected === id), className: "claudia-tile", onclick: () => void pick(id), oncontextmenu: onMenu && ((e) => (e.preventDefault(), onMenu())) },
+        h("img", { src, alt: "" }),
+        h("b", {}, label),
+        h("small", {}, detail)
+      );
+      const grid = data ? h(
+        "div",
+        { className: "claudia-grid", role: "radiogroup", "aria-label": "App icon" },
+        data.tiles.map((t) => tile(t.id, t.label, t.detail, this.assetSrc(t.src))),
+        data.custom && tile("custom", "Your picture", "Right-click to remove", data.custom, () => void remove()),
+        h("button", { type: "button", className: "claudia-tile add", onclick: () => void upload() }, h("span", { className: "plus" }, "+"), h("b", {}, data.custom ? "Another picture…" : "Your picture…"), h("small", {}, "PNG or JPEG, square works best"))
+      ) : h("p", { className: "claudia-note" }, "Loading…");
+      const light = this.field("select", { onchange: (e) => void set("appearance", e.target.value) });
+      light.classList.add("claudia-select");
+      light.append(...[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => h("option", { value: v, selected: v === appearance }, l)));
+      return this.group(
+        "App icon",
+        grid,
+        ic.error ? h("p", { className: "claudia-warn" }, ic.error) : null,
+        this.row("Light or dark", "System follows your taskbar, and switches when it does.", light),
+        this.row("In the tray too", "Shows it instead of Claude's tray icon. Claude's own icon keeps Claude's.", this.toggle(cfg.tray === true, (v) => void set("tray", v), "Use it in the tray too")),
+        this.row("Use the App Icon plugin", "Off: Claudia's own icon, and Claude's tray icon.", this.toggle(cfg.enabled, (v) => void set("enabled", v), "Use the App Icon plugin")),
+        this.state.info.platform === "win32" ? h("p", { className: "claudia-note" }, "Pinned and Start menu shortcuts follow a few seconds later. If a pinned Claudia keeps its old icon, unpin it and pin it again.") : null
+      );
+    }
+    /** Built-in tiles name files in Claudia's app folder; the page reaches them over claudia://. */
+    assetSrc(src) {
+      if (/^(data:|https?:|claudia:)/.test(src)) return src;
+      return (window.__claudiaRuntime?.data.assetBase ?? "") + src.split("/").map(encodeURIComponent).join("/");
+    }
+    ago(t) {
+      if (!t) return "";
+      const m = Math.round((Date.now() - t) / 6e4);
+      return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+    }
+    buildLine(b, builtin) {
+      if (!b) return `v${builtin}, the installed copy`;
+      return b.label + (b.title ? ` · ${b.title}` : "") + (b.author ? ` (by ${b.author})` : "");
+    }
+    async lookupPr() {
+      const pr = this.pr;
+      const n = Number(pr.input.replace(/^#/, "").trim());
+      pr.info = null;
+      pr.error = "";
+      if (!Number.isInteger(n) || n <= 0) {
+        pr.error = "Type a pull request number, like 12.";
+        return this.render();
+      }
+      pr.busy = true;
+      this.render();
+      const r = await this.ui("update", "lookup-pr", n);
+      pr.busy = false;
+      if (r && typeof r === "object" && "error" in r) pr.error = String(r.error);
+      else pr.info = r;
+      this.render();
+    }
+    pullCard(p) {
+      return h(
+        "div",
+        { className: "claudia-pull" },
+        h("b", {}, `#${p.number} ${p.title}`),
+        h("div", { className: "claudia-note" }, `by ${p.author} · ${p.state} · ${p.sha.slice(0, 7)}`, p.url && " · ", p.url && h("a", { href: p.url, target: "_blank" }, "view on GitHub")),
+        h("p", { className: "claudia-warn" }, p.problem || "This runs the code from this pull request inside your Claude window, with full access to the page. Only switch to pull requests you trust."),
+        h("div", { style: "margin-top:8px" }, this.button(`Switch to PR #${p.number}`, () => {
+          this.pr.open = false;
+          this.pr.info = null;
+          void this.ui("update", "switch", { channel: "pr", pr: p.number });
+        }, { disabled: !p.installable }))
+      );
+    }
+    updatesGroup() {
+      const u = this.updates;
+      if (!u) return this.group("Updates", h("p", { className: "claudia-note" }, "Loading…"));
+      const sel = u.settings;
+      const busy = u.phase !== "idle";
+      const recentRevert = u.reverted && Date.now() - u.reverted.at < 7 * 864e5;
+      const pr = this.pr;
+      const channel = this.field("select", {
+        disabled: !u.supported || busy,
+        onchange: (e) => {
+          const ch = e.target.value;
+          if (ch === "pr") {
+            pr.open = true;
+            if (!pr.input && sel.pr) pr.input = String(sel.pr);
+            this.render();
+          } else {
+            pr.open = false;
+            void this.ui("update", "switch", { channel: ch });
+          }
+        }
+      });
+      channel.classList.add("claudia-select");
+      const shown = sel.channel === "pr" || pr.open ? "pr" : sel.channel;
+      channel.append(...[["stable", "Stable"], ["main", "Latest main"], ["pr", "Pull request"]].map(([v, l]) => h("option", { value: v, selected: v === shown }, l)));
+      const prField = (sel.channel === "pr" || pr.open) && h(
+        "div",
+        { style: "padding-block:8px" },
+        h(
+          "div",
+          { className: "claudia-controls" },
+          this.field("input", { type: "text", value: pr.input, placeholder: "Pull request number, like 12", disabled: !u.supported, oninput: (e) => pr.input = e.target.value, onkeydown: (e) => e.key === "Enter" && void this.lookupPr() }),
+          this.button(pr.busy ? "Looking…" : "Look up", () => void this.lookupPr(), { disabled: pr.busy || !u.supported })
+        ),
+        pr.error ? h("p", { className: "claudia-warn" }, pr.error) : null,
+        pr.info ? this.pullCard(pr.info) : null
+      );
+      const status = h(
+        "div",
+        { className: "claudia-controls", style: "padding-block:8px" },
+        u.phase === "downloading" ? h("progress", { max: 1, value: u.progress }) : null,
+        h("span", { className: u.error ? "claudia-warn" : "claudia-note" }, u.phase === "checking" ? "Checking…" : u.message || "Not checked yet.", u.lastCheck > 0 && u.phase === "idle" ? ` · checked ${this.ago(u.lastCheck)}` : "")
+      );
+      return this.group(
+        "Updates",
+        !u.supported ? h("div", { className: "claudia-banner" }, u.message) : null,
+        recentRevert ? h("div", { className: "claudia-banner" }, `${u.reverted.label} couldn't start, so Claudia went back to the version before it (${new Date(u.reverted.at).toLocaleString()}). It won't be installed again by itself.`) : null,
+        this.row(
+          "Running now",
+          this.buildLine(u.running, u.builtinVersion) + (u.pendingRestart ? ` — next start: ${this.buildLine(u.next, u.builtinVersion)}` : ""),
+          h(
+            "div",
+            { className: "claudia-controls" },
+            sel.channel !== "stable" && u.supported ? this.button("Back to stable", () => {
+              pr.open = false;
+              void this.ui("update", "switch", { channel: "stable" });
+            }, { disabled: busy }) : null,
+            u.pendingRestart ? this.button("Restart now", () => void this.ui("update", "restart")) : null
+          )
+        ),
+        this.row("Channel", "Stable is releases published on GitHub (recommended). Latest main is everything merged, as soon as it lands.", channel),
+        prField || null,
+        this.row("Download updates by themselves", "Off: Claudia only tells you when there's one. Claudia checks GitHub when it starts and every 6 hours, and updates only replace Claudia's own files, never Claude.", this.toggle(sel.auto, (v) => void this.ui("update", "auto", v), "Download updates by themselves")),
+        status,
+        this.row("Check for updates", null, h(
+          "div",
+          { className: "claudia-controls" },
+          this.button("Check now", () => void this.ui("update", "check"), { disabled: busy }),
+          u.available && u.supported ? this.button(`Download ${u.available.label}`, () => void this.ui("update", "install"), { disabled: busy }) : null
+        ))
+      );
+    }
+    aboutGroup() {
+      const i = this.state.info;
+      const fs = i.lastFailSafe;
+      const a = (label, name) => this.button(label, () => void this.ui("action", name));
+      return this.group(
+        "About Claudia",
+        this.state.info.safeMode ? h("div", { className: "claudia-banner" }, "Running without plugins (safe mode). Restart Claudia to turn them back on.") : null,
+        fs && Date.now() - fs.at < 3 * 864e5 ? h("div", { className: "claudia-banner" }, `Last time Claudia stepped aside and opened plain Claude (${new Date(fs.at).toLocaleString()}): ${fs.detail}`) : null,
+        this.row("Open claude:// links in Claudia", "Off gives links back to the official Claude app.", this.toggle(this.state.settings.loader.ownClaudeLinks, async (v) => {
+          if (!await this.ui("set-loader", "ownClaudeLinks", v)) alert("Could not change the link handler. See the logs.");
+        }, "Open claude:// links in Claudia")),
+        this.row("Reload Claude", null, a("Reload", "reload-pages")),
+        this.row("Restart Claudia", null, h("div", { className: "claudia-controls" }, a("Restart", "restart"), a("Restart without plugins", "restart-safe"))),
+        this.row("Official Claude", "Opens the official app, which updates Claude itself.", a("Open official Claude", "open-official")),
+        this.row("Files", null, h("div", { className: "claudia-controls" }, a("Open logs", "open-logs"), a("Open Claudia folder", "open-home"))),
+        h("dl", {}, h("dt", {}, "Claudia"), h("dd", {}, i.claudiaVersion), h("dt", {}, "Claude"), h("dd", {}, `${i.claudeVersion} (${i.claudeKind})`), h("dt", {}, "Claude folder"), h("dd", {}, i.claudePath), h("dt", {}, "Electron"), h("dd", {}, i.electron), h("dt", {}, "Claudia folder"), h("dd", {}, i.home)),
+        h("p", { className: "claudia-note" }, "Claudia is GPL-3.0 and is based on Slick by 3kh0 (github.com/3kh0/slick).")
+      );
+    }
+    render() {
+      if (!this.state) return;
+      const top = this.scroll.scrollTop;
+      const list = h("section", { className: this.kit.outer }, this.pluginsGroup(), this.themesGroup(), this.appIconGroup(), this.updatesGroup(), this.aboutGroup());
+      this.scroll.replaceChildren(list);
+      this.scroll.scrollTop = top;
+    }
+  };
+  var sheet = null;
+  function ensureStyle() {
+    if (sheet) return;
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(STYLE5);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }
+  var active = null;
+  var ui = null;
+  function installSettingsPane(call) {
+    ui = call;
+  }
+  function paneEvent(event, payload) {
+    if (event === "open") void openClaudiaSettings();
+    else active?.pane.onEvent(event, payload);
+  }
+  var NAV2 = 'nav[data-perf-region="settings_nav"]';
+  var PANEL = '[data-perf-region="settings_panel"]';
+  var dialogEl = () => document.querySelector('[data-perf-overlay="settings_modal"]');
+  var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function waitFor(get, ms) {
+    for (let t = 0; t < ms; t += 50) {
+      const v = get();
+      if (v) return v;
+      await sleep2(50);
+    }
+    return get();
+  }
+  async function ensureClaudeDialog() {
+    let d = dialogEl();
+    if (d) return d;
+    const key = { key: ",", code: "Comma", ctrlKey: true, bubbles: true, cancelable: true };
+    document.dispatchEvent(new KeyboardEvent("keydown", key));
+    d = await waitFor(dialogEl, 1200);
+    if (d) return d;
+    const mac = /Mac/.test(navigator.platform);
+    window.dispatchEvent(new KeyboardEvent("keydown", { ...key, ctrlKey: !mac, metaKey: mac }));
+    d = await waitFor(dialogEl, 600);
+    if (d) return d;
+    const trigger = document.querySelector('[data-testid="user-menu-button"]');
+    if (!trigger) return null;
+    press(trigger);
+    const item = await waitFor(() => document.querySelector('[role="menu"][data-account-menu] [data-testid="user-menu-settings"]'), 1500);
+    if (item) press(item);
+    return waitFor(dialogEl, 1500);
+  }
+  async function openClaudiaSettings() {
+    if (!ui) return;
+    if (active) {
+      active.close();
+      active = null;
+    }
+    ensureStyle();
+    const dialog = await ensureClaudeDialog();
+    const nav = dialog?.querySelector(NAV2);
+    const panel = dialog?.querySelector(PANEL);
+    if (dialog && nav && panel) return showInDialog(dialog, nav, panel);
+    showOverlay();
+  }
+  function showInDialog(dialog, nav, panel) {
+    const pane = new Pane(ui, dialog);
+    const container = h("div", { [MARK2]: "", className: "flex min-h-0 flex-1 flex-col" }, pane.scroll);
+    const hidden = [];
+    for (const c of [...panel.children]) {
+      c.setAttribute(HIDDEN, "");
+      hidden.push(c);
+    }
+    panel.append(container);
+    const mine = nav.querySelector('[data-claudia-entry="settings-nav"] button');
+    const was = nav.querySelector('[aria-current="page"]');
+    const mineClass = mine?.getAttribute("class") ?? "";
+    const wasClass = was?.getAttribute("class") ?? "";
+    if (was && mine && was !== mine) {
+      was.removeAttribute("aria-current");
+      was.setAttribute("class", mineClass);
+      mine.setAttribute("class", wasClass);
+    }
+    mine?.setAttribute("aria-current", "page");
+    const ac = new AbortController();
+    let closed = false;
+    const close = (clicked) => {
+      if (closed) return;
+      closed = true;
+      ac.abort();
+      pane.dispose();
+      container.remove();
+      for (const c of hidden) c.removeAttribute(HIDDEN);
+      mine?.removeAttribute("aria-current");
+      mine?.setAttribute("class", mineClass);
+      if (was && (!clicked || clicked === was)) {
+        was.setAttribute("class", wasClass);
+        was.setAttribute("aria-current", "page");
+      } else if (was) {
+        was.setAttribute("class", mineClass);
+      }
+      if (active?.pane === pane) active = null;
+    };
+    nav.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b && b !== mine && !b.closest('[data-claudia-entry="settings-nav"]')) close(b);
+    }, { capture: true, signal: ac.signal });
+    new MutationObserver(() => {
+      if (!dialog.isConnected) close();
+    }).observe(document.body, { childList: true, subtree: true });
+    const keep = new MutationObserver(() => {
+      if (closed) return;
+      for (const b of nav.querySelectorAll('[aria-current="page"]')) if (b !== mine) b.removeAttribute("aria-current");
+      if (mine && !mine.hasAttribute("aria-current")) mine.setAttribute("aria-current", "page");
+    });
+    keep.observe(nav, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
+    ac.signal.addEventListener("abort", () => keep.disconnect());
+    active = { pane, close };
+    void pane.start();
+  }
+  function showOverlay() {
+    const pane = new Pane(ui, null);
+    const close = () => {
+      pane.dispose();
+      overlay.remove();
+      document.removeEventListener("keydown", onKey, true);
+      if (active?.pane === pane) active = null;
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+    };
+    const body = h("div", { [MARK2]: "", style: "flex:1;min-height:0;display:flex;flex-direction:column" }, pane.scroll);
+    const overlay = h(
+      "div",
+      { "data-claudia-overlay": "", role: "presentation", onmousedown: (e) => e.target === overlay && close() },
+      h("div", { role: "dialog", "aria-label": "Claudia Settings" }, h("header", {}, "Claudia Settings", h("button", { type: "button", "aria-label": "Close", onclick: close }, "✕")), body)
+    );
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(overlay);
+    active = { pane, close };
+    void pane.start();
+  }
+
   // src/renderer/runtime.ts
   var fmt = (args) => args.map((a) => a instanceof Error ? a.stack || a.message : typeof a === "string" ? a : safeJson(a)).join(" ");
   var safeJson = (v) => {
@@ -2016,7 +2766,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     setInterval(fireNav, 1e3);
     function applySheets() {
       const ours = /* @__PURE__ */ new Set();
-      for (const id of order) for (const sheet of running.get(id)?.sheets.values() ?? []) ours.add(sheet);
+      for (const id of order) for (const sheet2 of running.get(id)?.sheets.values() ?? []) ours.add(sheet2);
       const others = document.adoptedStyleSheets.filter((s) => !s.__claudia);
       document.adoptedStyleSheets = [...others, ...ours];
     }
@@ -2039,13 +2789,13 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         setStyle(css, key = "default") {
           if (css == null) r.sheets.delete(key);
           else {
-            let sheet = r.sheets.get(key);
-            if (!sheet) {
-              sheet = new CSSStyleSheet();
-              sheet.__claudia = id;
-              r.sheets.set(key, sheet);
+            let sheet2 = r.sheets.get(key);
+            if (!sheet2) {
+              sheet2 = new CSSStyleSheet();
+              sheet2.__claudia = id;
+              r.sheets.set(key, sheet2);
             }
-            sheet.replaceSync(css);
+            sheet2.replaceSync(css);
           }
           applySheets();
         },
@@ -2201,6 +2951,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       else if (message?.kind === "toast" && typeof message.text === "string") {
         const action = message.action && typeof message.action.id === "string" ? { label: String(message.action.label), run: () => bridge.toastAction?.(message.action.id) } : void 0;
         showToast(message.text, { timeoutMs: typeof message.timeoutMs === "number" ? message.timeoutMs : 8e3, action });
+      } else if (message?.kind === "ui" && typeof message.event === "string") {
+        paneEvent(message.event, message.payload);
       } else if (message?.kind === "plugin") {
         for (const cb of running.get(message.plugin)?.eventHandlers.get(message.event) ?? []) {
           try {
@@ -2211,13 +2963,14 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         }
       }
     });
+    installSettingsPane((name, ...args) => bridge.ui(name, ...args));
     window.addEventListener(
       "keydown",
       (e) => {
         if (e.key === "," || e.code === "Comma") {
           if (e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) {
             e.preventDefault();
-            bridge.openSettings();
+            void openClaudiaSettings();
           }
         }
       },
@@ -2226,10 +2979,11 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     window.__claudiaRuntime = Object.freeze({
       version: data.claudiaVersion,
       data,
-      plugins: () => [...running.keys()]
+      plugins: () => [...running.keys()],
+      readKit: () => readKit(document)
     });
     const go = () => {
-      whenBody(() => installEntryPoints(() => bridge.openSettings()));
+      whenBody(() => installEntryPoints(() => void openClaudiaSettings()));
       for (const id of order) void startPlugin(id);
       bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
     };

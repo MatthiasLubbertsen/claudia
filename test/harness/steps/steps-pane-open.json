@@ -1,0 +1,44 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "catppuccin-mocha"
+ },
+ {
+  "mode": "dark"
+ },
+ {
+  "wait": 1200
+ },
+ {
+  "key": ",",
+  "modifiers": [
+   "control",
+   "shift"
+  ]
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "shot": "s5-shortcut-open"
+ },
+ {
+  "eval": "({pane: !!document.querySelector('[data-claudia-pane]'), overlay: !!document.querySelector('[data-claudia-overlay]'), dialog: !!document.querySelector('[data-perf-overlay=settings_modal]'), current: [...document.querySelectorAll('nav[data-perf-region=settings_nav] [aria-current=page]')].map(b=>b.innerText.trim())})"
+ },
+ {
+  "quit": true
+ }
+]

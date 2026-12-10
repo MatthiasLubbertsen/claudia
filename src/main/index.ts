@@ -20,7 +20,7 @@ import { applyPatches, CLAUDIA_AUMID, setMenuHandlers } from './patch.ts';
 import { paths } from './paths.ts';
 import { pluginHost } from './pluginHost.ts';
 import { allowedOrigin, registerScheme, setupSession } from './session.ts';
-import { openSettingsWindow, setupSettingsWindow } from './settingsWindow.ts';
+import { openSettings, setupSettingsWindow } from './settingsWindow.ts';
 import { settingsStore } from './settingsStore.ts';
 import { setBuiltinThemes } from './themesStore.ts';
 import { initUpdater, startUpdateChecks } from './updaterApp.ts';
@@ -148,7 +148,6 @@ function main() {
     log.warn('unhandled rejection:', e);
   });
 
-  const openSettings = () => openSettingsWindow(appDir, BrowserWindow.getFocusedWindow());
   const focusedClaudePage = () => {
     const pages = pluginHost.pages();
     const focused = webContents.getFocusedWebContents();

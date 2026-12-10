@@ -1,5 +1,5 @@
 // Ways into Claudia Settings from Claude's own UI, the way Slick sits inside
-// Slack's Preferences:
+// Slack's Preferences (the page itself is settingsPane.ts):
 //   - "Claudia Settings" in the account menu (bottom-left), under Settings;
 //   - a "Claudia" entry at the bottom of Claude's Settings dialog.
 // Both are copies of Claude's own items, so they look native. They're found by
@@ -154,13 +154,7 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
 }
 
 function settingsNavEntry(nav: Element, open: () => void) {
-  // Claudia Settings replaces Claude's dialog instead of stacking on top of it.
-  const run = () => {
-    const esc = { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
-    (document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', esc));
-    open();
-  };
-  addSettingsNavSection(nav, 'settings-nav', [{ label: 'Claudia', title: 'Opens Claudia Settings', run }]);
+  addSettingsNavSection(nav, 'settings-nav', [{ label: 'Claudia', run: open }]);
 }
 
 export function installEntryPoints(open: () => void) {
