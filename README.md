@@ -43,6 +43,7 @@ Add these after `install.cmd` or `install.ps1`:
 | --- | --- |
 | The app (`Claudia.exe`) | `%LOCALAPPDATA%\Claudia` |
 | Settings, your themes, Claudia's login, logs | `%APPDATA%\Claudia` |
+| Claudia updates it downloaded | `%LOCALAPPDATA%\Claudia\versions` |
 | Downloaded Electron (cache) | `%LOCALAPPDATA%\Claudia-cache` |
 | Shortcuts | Desktop and Start menu: **Claudia**. Start menu: **Repair Claudia (after a Claude update)** |
 
@@ -63,6 +64,7 @@ Claude app is never touched and gets `claude://` links back.
   Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
   **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. From there you
   can turn plugins on and off, pick a theme, and choose who opens `claude://` links.
+- **Updates:** Claudia Settings → **Updates**. See [Updating Claudia](#updating-claudia).
 - **Something acting up?** Claudia menu → **Restart Without Plugins**. Logs are under
   Claudia menu → **Open Claudia Logs**.
 - **Your own themes:** put a `.json` file in `%APPDATA%\Claudia\themes` (Settings → Themes →
@@ -97,13 +99,59 @@ Claude app is never touched and gets `claude://` links back.
   the official Claude now and then (Claudia menu → **Open Official Claude (updates it)**).
 - Claudia always runs whatever Claude version is installed. There's nothing to rebuild.
 - If an update moved Claude to a new Electron version, Claudia tells you on the next start
-  and offers **Repair now**, which downloads the matching Electron. You can also run the
-  Start menu shortcut **Repair Claudia (after a Claude update)** yourself.
+  and asks what to do:
+  - **Use Claude now** (the default): the official Claude opens right away, and Claudia
+    downloads the matching Electron in the background (about 110 MB). When it's done, a
+    **Claudia is fixed** notification and a tray icon show up. Click either one when
+    you're done: Claudia asks the official Claude to close (the same polite request
+    installers use; Claude is never force-closed) and opens Claudia, with your tabs back.
+    Drafts you haven't sent stay in the official Claude. If Claude won't close (say it's
+    busy), Claudia opens next to it. Ignore the notice and it goes away once you open
+    Claudia or close Claude yourself. If the repair fails, the notice says so and opens
+    the log (`logs\repair.log`).
+  - **Repair now**: the same download in a visible window, then Claudia opens.
+  - **Just open Claude**: the official app, nothing else.
+
+  You can also run the Start menu shortcut **Repair Claudia (after a Claude update)**
+  yourself.
 - **Fail-safe:** if Claudia can't start Claude for any reason, it opens the plain official
   Claude instead and writes the reason to the log. Reasons include: Claude not found, the
   wrong Electron, Claude throwing while it loads, no window appearing, or Claude crashing
   at startup three times in a row. A broken plugin only takes itself out. If the page
   itself acts up, use **Restart Without Plugins**.
+
+## Updating Claudia
+
+Claudia updates itself from this GitHub repo. No login and no token: the repo is public.
+Everything is in **Claudia Settings → Updates**.
+
+- **Channels:**
+  - **Stable** (default): [GitHub releases](https://github.com/MatthiasLubbertsen/claudia/releases).
+    Until there's a release newer than what you installed, you stay on what you installed.
+  - **Latest main**: everything merged into `main`, as soon as it lands.
+  - **Pull request**: type a PR number and click **Look up**. Claudia shows the PR's title,
+    author and state, and warns you before you click **Switch to PR #…**. New commits on
+    that PR are picked up like any update. **Back to stable** takes you off it again.
+- **When:** Claudia checks when it starts and every 6 hours, or when you click **Check
+  now**. Turn off **Download updates by themselves** to only get told.
+- **Applying:** a download is used from the next start. Claude shows a toast with
+  **Restart now**, and the Updates page has the same button.
+- **What it touches:** only Claudia's own files (the repo's `app/` folder), downloaded into
+  `%LOCALAPPDATA%\Claudia\versions`. Every file is checked against the hash GitHub lists for
+  it. Claude itself, its updates and your settings are never touched.
+- **If an update is broken:** a build that can't reach claude.ai in 3 starts is dropped, and
+  Claudia goes back to the version before it and tells you on the Updates page. A build
+  that doesn't load at all is dropped on the spot. Dropped builds aren't installed again
+  by themselves. Claudia refuses PRs that are too old to update themselves, since you
+  couldn't switch back from them. Last resort: start `Claudia.exe --claudia-builtin` to
+  run the installed copy once.
+- **Installer changes** aren't part of updates. If `install.ps1` itself changes, run
+  `install.cmd` from a new download once.
+
+**Publishing a stable update** (for whoever maintains the repo): bump `version` in
+`package.json`, run `npm run build`, merge to `main`, then on GitHub go to **Releases → Draft
+a new release**, create the tag `v<version>` on `main` and publish it. Everyone on Stable
+gets it within 6 hours.
 
 ## `claude://` links
 
@@ -136,6 +184,12 @@ Read this before you rely on Claudia for something important.
   18.57950.2 code (Electron 45.6.1), in Claude's "gateway" mode with a fake backend. The
   installer was checked and dry-run in PowerShell 7 on Linux, with the Windows-only parts
   (registry, shortcuts, icon) stubbed out. Your first install is the real test.
+- **Updates, the background repair and the switch back never ran on real Windows.** The
+  updater was tested end to end on Linux against a fake GitHub serving real commits
+  (download, restart, PR switch, crash rollback, broken builds, back to stable), and
+  against the real GitHub: switching to PR #1 downloaded it (byte for byte the same as
+  git's copy), and the next start ran it. The Restart Manager part (politely closing the
+  official Claude) only compiled; it can't run off Windows.
 - **Never tested with a real claude.ai login.** claude.ai can't be reached from the test
   machine. Auto Send, Open in New Window, No Upsell and Streamer Mode on claude.ai pages
   are untested against a real account. No Upsell's selectors come from Claude's own
@@ -162,6 +216,9 @@ Read this before you rely on Claudia for something important.
   still show a title.
 - **Task Manager shows Claudia as "Electron"** (it's a renamed `electron.exe`).
 - **Installing and repairing need github.com** to download Electron.
+- **Update checks use GitHub without a login**, which allows 60 requests an hour per
+  network address. Behind a busy shared network you may see "GitHub's limit for checks
+  without a login is used up"; Claudia just tries again later.
 
 **Will break when Claude changes**
 
@@ -181,8 +238,8 @@ Read this before you rely on Claudia for something important.
   may ask which app to use, or keep using the official one. The older (Squirrel) Claude
   takes `claude://` back every time it runs. Fix: install again, or flip the switch in
   Claudia Settings.
-- **A Claude update that changes the Electron major version** stops Claudia until you click
-  **Repair**. Until then you get the plain official Claude (the fail-safe).
+- **A Claude update that changes the Electron major version** stops Claudia until the
+  repair (background or not) is done. Until then you get the plain official Claude.
 
 ## For tinkerers
 
