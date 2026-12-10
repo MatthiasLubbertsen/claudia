@@ -67,6 +67,11 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
           const end = Date.now() + (step.timeout ?? 30000);
           const js = `[...document.querySelectorAll(${JSON.stringify(step.selector || 'button, a, [role=button]')})].some((e) => (e.innerText || '').toLowerCase().includes(${JSON.stringify(step.waitText.toLowerCase())}))`;
           while (Date.now() < end && !(await page().executeJavaScript(js).catch(() => false))) await sleep(250);
+        } else if (step.mainEval) {
+          // {"mainEval": "js"}: runs in Claudia's main process with require and electron in scope.
+          const fn = new Function('require', 'electron', `return (async () => { ${step.mainEval} })()`);
+          const r = await fn(require, require('electron'));
+          log.info('[harness] mainEval →', JSON.stringify(r)?.slice(0, 2000));
         } else if (step.rpc) {
           // {"rpc": ["PluginId", "method", [args]]} as if the first page called it.
           const [id, method, args] = step.rpc;
