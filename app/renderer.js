@@ -1516,6 +1516,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       const label = labelOf2(button);
       if (label) label.textContent = entry.label;
       swapIcon(button, entry.icon);
+      if (entry.id) button.setAttribute("data-claudia-tab", entry.id);
       if (entry.title) button.title = entry.title;
       button.addEventListener("click", (e) => {
         e.preventDefault();
@@ -1535,8 +1536,13 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     if (claudia && mark !== "settings-nav") claudia.before(...parts);
     else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
   }
+  var CLAUDIA_TABS = [
+    { id: "plugins", label: "Plugins", icon: void 0 },
+    { id: "themes", label: "Themes", icon: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" },
+    { id: "updates", label: "Updates", icon: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5" }
+  ];
   function settingsNavEntry(nav, open) {
-    addSettingsNavSection(nav, "settings-nav", [{ label: "Claudia", run: open }]);
+    addSettingsNavSection(nav, "settings-nav", CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })));
   }
   function installEntryPoints(open) {
     const sheet2 = new CSSStyleSheet();
@@ -2183,9 +2189,13 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     unreadable: "That file isn't a picture Claudia can read. Try a PNG or JPEG.",
     failed: "Couldn't save that picture. See the logs."
   };
+  var TAB_IDS = ["plugins", "themes", "updates"];
+  var asTab = (t) => TAB_IDS.includes(t ?? "") ? t : "plugins";
   var Pane = class {
-    constructor(ui2, dialog) {
+    /** One page per Claudia tab in Claude's Settings nav; the fallback overlay shows them all ('all'). */
+    constructor(ui2, dialog, tab = "plugins") {
       this.ui = ui2;
+      this.tab = tab;
       this.kit = currentKit(dialog);
       this.scroll = h("div", { className: this.kit.scroll });
     }
@@ -2583,7 +2593,12 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     render() {
       if (!this.state) return;
       const top = this.scroll.scrollTop;
-      const list = h("section", { className: this.kit.outer }, this.pluginsGroup(), this.themesGroup(), this.appIconGroup(), this.updatesGroup(), this.aboutGroup());
+      const t = this.tab;
+      const groups = [];
+      if (t === "plugins" || t === "all") groups.push(this.pluginsGroup());
+      if (t === "themes" || t === "all") groups.push(this.themesGroup(), this.appIconGroup());
+      if (t === "updates" || t === "all") groups.push(this.updatesGroup(), this.aboutGroup());
+      const list = h("section", { className: this.kit.outer }, ...groups);
       this.scroll.replaceChildren(list);
       this.scroll.scrollTop = top;
     }
@@ -2634,7 +2649,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     if (item) press(item);
     return waitFor(dialogEl, 1500);
   }
-  async function openClaudiaSettings() {
+  async function openClaudiaSettings(tabId) {
+    const tab = asTab(tabId);
     if (!ui) return;
     if (active) {
       active.close();
@@ -2644,11 +2660,11 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     const dialog = await ensureClaudeDialog();
     const nav = dialog?.querySelector(NAV2);
     const panel = dialog?.querySelector(PANEL);
-    if (dialog && nav && panel) return showInDialog(dialog, nav, panel);
+    if (dialog && nav && panel) return showInDialog(dialog, nav, panel, tab);
     showOverlay();
   }
-  function showInDialog(dialog, nav, panel) {
-    const pane = new Pane(ui, dialog);
+  function showInDialog(dialog, nav, panel, tab) {
+    const pane = new Pane(ui, dialog, tab);
     const container = h("div", { [MARK2]: "", className: "flex min-h-0 flex-1 flex-col" }, pane.scroll);
     const hidden = [];
     for (const c of [...panel.children]) {
@@ -2656,7 +2672,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       hidden.push(c);
     }
     panel.append(container);
-    const mine = nav.querySelector('[data-claudia-entry="settings-nav"] button');
+    const mine = nav.querySelector(`[data-claudia-entry="settings-nav"] button[data-claudia-tab="${tab}"]`);
     const was = nav.querySelector('[aria-current="page"]');
     const mineClass = mine?.getAttribute("class") ?? "";
     const wasClass = was?.getAttribute("class") ?? "";
@@ -2703,7 +2719,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     void pane.start();
   }
   function showOverlay() {
-    const pane = new Pane(ui, null);
+    const pane = new Pane(ui, null, "all");
     const close = () => {
       pane.dispose();
       overlay.remove();
@@ -2983,7 +2999,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       readKit: () => readKit(document)
     });
     const go = () => {
-      whenBody(() => installEntryPoints(() => void openClaudiaSettings()));
+      whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab)));
       for (const id of order) void startPlugin(id);
       bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
     };

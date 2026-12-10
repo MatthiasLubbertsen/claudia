@@ -94,6 +94,10 @@ const IMPORT_ERRORS: Record<string, string> = {
 };
 
 /** The page itself: state, rendering, and talking to main. One instance per open. */
+export type TabId = 'plugins' | 'themes' | 'updates';
+const TAB_IDS: readonly string[] = ['plugins', 'themes', 'updates'];
+const asTab = (t?: string): TabId => (TAB_IDS.includes(t ?? '') ? (t as TabId) : 'plugins');
+
 class Pane {
   state!: State;
   updates: UpdaterStatus | null = null;
@@ -104,9 +108,11 @@ class Pane {
   icons: { data: IconData | null; key: string; loading: string; error: string } = { data: null, key: '', loading: '', error: '' };
   private timer = 0;
 
+  /** One page per Claudia tab in Claude's Settings nav; the fallback overlay shows them all ('all'). */
   constructor(
     private ui: UiCall,
     dialog: ParentNode | null,
+    private tab: TabId | 'all' = 'plugins',
   ) {
     this.kit = currentKit(dialog);
     this.scroll = h('div', { className: this.kit.scroll });
@@ -519,7 +525,12 @@ class Pane {
   render() {
     if (!this.state) return;
     const top = this.scroll.scrollTop;
-    const list = h('section', { className: this.kit.outer }, this.pluginsGroup(), this.themesGroup(), this.appIconGroup(), this.updatesGroup(), this.aboutGroup());
+    const t = this.tab;
+    const groups: Child[] = [];
+    if (t === 'plugins' || t === 'all') groups.push(this.pluginsGroup());
+    if (t === 'themes' || t === 'all') groups.push(this.themesGroup(), this.appIconGroup());
+    if (t === 'updates' || t === 'all') groups.push(this.updatesGroup(), this.aboutGroup());
+    const list = h('section', { className: this.kit.outer }, ...groups);
     this.scroll.replaceChildren(list);
     this.scroll.scrollTop = top;
   }
@@ -583,7 +594,8 @@ async function ensureClaudeDialog(): Promise<HTMLElement | null> {
   return waitFor(dialogEl, 1500);
 }
 
-export async function openClaudiaSettings() {
+export async function openClaudiaSettings(tabId?: string) {
+  const tab = asTab(tabId);
   if (!ui) return;
   if (active) {
     active.close();
@@ -593,12 +605,12 @@ export async function openClaudiaSettings() {
   const dialog = await ensureClaudeDialog();
   const nav = dialog?.querySelector(NAV);
   const panel = dialog?.querySelector<HTMLElement>(PANEL);
-  if (dialog && nav && panel) return showInDialog(dialog, nav, panel);
+  if (dialog && nav && panel) return showInDialog(dialog, nav, panel, tab);
   showOverlay();
 }
 
-function showInDialog(dialog: HTMLElement, nav: Element, panel: HTMLElement) {
-  const pane = new Pane(ui!, dialog);
+function showInDialog(dialog: HTMLElement, nav: Element, panel: HTMLElement, tab: TabId) {
+  const pane = new Pane(ui!, dialog, tab);
   const container = h('div', { [MARK]: '', className: 'flex min-h-0 flex-1 flex-col' }, pane.scroll);
   const hidden: Element[] = [];
   for (const c of [...panel.children]) {
@@ -607,7 +619,7 @@ function showInDialog(dialog: HTMLElement, nav: Element, panel: HTMLElement) {
   }
   panel.append(container);
 
-  const mine = nav.querySelector('[data-claudia-entry="settings-nav"] button');
+  const mine = nav.querySelector(`[data-claudia-entry="settings-nav"] button[data-claudia-tab="${tab}"]`);
   // Claude highlights its current page with a class (and aria-current): hand both to ours.
   const was = nav.querySelector<HTMLElement>('[aria-current="page"]');
   const mineClass = mine?.getAttribute('class') ?? '';
@@ -660,7 +672,7 @@ function showInDialog(dialog: HTMLElement, nav: Element, panel: HTMLElement) {
 }
 
 function showOverlay() {
-  const pane = new Pane(ui!, null);
+  const pane = new Pane(ui!, null, 'all');
   const close = () => {
     pane.dispose();
     overlay.remove();

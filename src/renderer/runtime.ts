@@ -327,7 +327,7 @@ function boot() {
 
   // The runtime starts before the page has an <html> element; plugins expect one.
   const go = () => {
-    whenBody(() => installEntryPoints(() => void openClaudiaSettings()));
+    whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab)));
     for (const id of order) void startPlugin(id);
     bridge.log('info', `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(', ') || 'no plugins'}`);
   };
