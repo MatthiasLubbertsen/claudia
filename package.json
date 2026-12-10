@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/unit/*.test.mjs",
+    "test": "node scripts/test.mjs",
     "dev": "node scripts/build.mjs && node scripts/dev.mjs"
   },
   "devDependencies": {
