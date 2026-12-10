@@ -213,7 +213,9 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
 `;
     if (palette) {
       const sel = palette.selection ?? withAlpha(palette.accent, 0.3);
-      css += `::selection { background: ${sel} !important; }
+      css += `::selection, :root:root:root *::selection { background: ${sel} !important; background-color: ${sel} !important; color: inherit !important; }
+`;
+      css += `${tokenSelector(dark)} { --selection-bg: ${sel} !important; --cds-selection: ${sel} !important; --cds-bg-selection: ${sel} !important; }
 `;
       css += `html, body { background-color: ${palette.background} !important; }
 `;
@@ -1240,6 +1242,416 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
   };
 
+  // src/plugins/SidebarTrim/index.ts
+  var HIDE = "data-claudia-trim";
+  var MENU = "data-claudia-trim-menu";
+  var STYLE3 = `
+[${HIDE}] { display: none !important; }
+[${MENU}] {
+  position: fixed; z-index: 2147483000; min-width: 190px; padding: 4px;
+  background: var(--cds-surface-popover, var(--cds-surface-3, #2b2a27)); color: var(--cds-text-primary, inherit);
+  border: 1px solid var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28); font: 13px/1.4 var(--cds-font-sans, system-ui, sans-serif);
+}
+[${MENU}] button {
+  all: unset; display: block; box-sizing: border-box; width: 100%; padding: 6px 10px; border-radius: 6px; cursor: default;
+}
+[${MENU}] button:hover, [${MENU}] button:focus-visible { background: var(--cds-alpha-1, rgba(127,127,127,.15)); }
+[${MENU}] hr { border: 0; border-top: 1px solid var(--cds-border, rgba(127,127,127,.25)); margin: 4px 2px; }
+[${MENU}] small { display: block; padding: 4px 10px 2px; color: var(--cds-text-muted, #888); font-size: 11px; }
+`;
+  function itemAt(target) {
+    const t = target;
+    const el = t?.closest?.("a[href], button");
+    if (!el) return null;
+    const nav = el.closest("nav");
+    if (!nav || nav.matches('[data-perf-region="settings_nav"]') || el.closest('[role="dialog"], [role="menu"]')) return null;
+    if (el.closest("[data-row-key], [data-row-controls]") || el.matches('[data-testid="user-menu-button"], [aria-haspopup="menu"]')) return null;
+    const label = (el.innerText || el.getAttribute("aria-label") || "").trim().split("\n")[0].slice(0, 60);
+    const href = el.getAttribute("href");
+    let key = null;
+    if (href) {
+      try {
+        const u = new URL(href, location.href);
+        if (u.origin === location.origin && !/^\/(chat|project)\/./.test(u.pathname)) key = `link:${u.pathname}`;
+      } catch {
+      }
+    } else if (label) {
+      key = `button:${el.getAttribute("aria-label") || label}`;
+    }
+    return key ? { key, label: label || key.slice(key.indexOf(":") + 1), el } : null;
+  }
+  function keyOf(el) {
+    const href = el.getAttribute("href");
+    if (href) {
+      try {
+        return `link:${new URL(href, location.href).pathname}`;
+      } catch {
+        return null;
+      }
+    }
+    const label = (el.getAttribute("aria-label") || el.innerText || "").trim().split("\n")[0];
+    return label ? `button:${label}` : null;
+  }
+  function parseHidden(raw) {
+    try {
+      const v = JSON.parse(String(raw ?? "[]"));
+      return Array.isArray(v) ? v.filter((x) => x && typeof x.key === "string").map((x) => ({ key: x.key, label: String(x.label ?? x.key) })) : [];
+    } catch {
+      return [];
+    }
+  }
+  var SidebarTrim = class extends ClaudiaPlugin {
+    menu = null;
+    start() {
+      this.api.setStyle(STYLE3, "trim");
+      const signal = this.api.signal;
+      document.addEventListener(
+        "contextmenu",
+        (e) => {
+          const item = itemAt(e.target);
+          if (!item) return;
+          e.preventDefault();
+          e.stopPropagation();
+          this.openMenu(e.clientX, e.clientY, item);
+        },
+        { capture: true, signal }
+      );
+      const close = (e) => {
+        if (this.menu && !(e.target instanceof Node && this.menu.contains(e.target))) this.closeMenu();
+      };
+      document.addEventListener("pointerdown", close, { capture: true, signal });
+      document.addEventListener("keydown", (e) => e.key === "Escape" && this.closeMenu(), { signal });
+      window.addEventListener("blur", () => this.closeMenu(), { signal });
+      this.api.observe(() => this.apply(), { root: document.body, debounceMs: 50 });
+      this.apply();
+    }
+    onSettingsChange() {
+      this.apply();
+    }
+    stop() {
+      this.closeMenu();
+      for (const el of document.querySelectorAll(`[${HIDE}]`)) el.removeAttribute(HIDE);
+    }
+    hidden() {
+      return parseHidden(this.config.hidden);
+    }
+    save(list) {
+      this.config.hidden = JSON.stringify(list);
+      this.apply();
+      void this.api.settings.set("hidden", JSON.stringify(list));
+    }
+    /** Marks the hidden items' wrappers (so the gap goes too). */
+    apply() {
+      const keys = new Set(this.hidden().map((h) => h.key));
+      const want = /* @__PURE__ */ new Set();
+      if (keys.size) {
+        for (const nav of document.querySelectorAll('nav:not([data-perf-region="settings_nav"])')) {
+          for (const el of nav.querySelectorAll("a[href], button")) {
+            if (el.closest('[data-row-key], [role="dialog"], [role="menu"]')) continue;
+            const k = keyOf(el);
+            if (k && keys.has(k)) want.add(el.closest("li") && el.closest("li").querySelectorAll("a[href], button").length === 1 ? el.closest("li") : el);
+          }
+        }
+      }
+      for (const el of document.querySelectorAll(`[${HIDE}]`)) if (!want.has(el)) el.removeAttribute(HIDE);
+      for (const el of want) if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, "");
+    }
+    closeMenu() {
+      this.menu?.remove();
+      this.menu = null;
+    }
+    openMenu(x, y, item) {
+      this.closeMenu();
+      const hidden = this.hidden();
+      const menu = document.createElement("div");
+      menu.setAttribute(MENU, "");
+      menu.setAttribute("role", "menu");
+      const add = (label, run) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "menuitem");
+        b.textContent = label;
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeMenu();
+          run();
+        });
+        menu.append(b);
+        return b;
+      };
+      add(`Hide “${item.label}”`, () => this.save([...hidden.filter((h) => h.key !== item.key), { key: item.key, label: item.label }]));
+      if (hidden.length) {
+        menu.append(document.createElement("hr"));
+        const head = document.createElement("small");
+        head.textContent = "Hidden";
+        menu.append(head);
+        for (const h of hidden) add(`Show “${h.label}”`, () => this.save(this.hidden().filter((x2) => x2.key !== h.key)));
+        if (hidden.length > 1) add("Show all", () => this.save([]));
+      }
+      document.body.append(menu);
+      const r = menu.getBoundingClientRect();
+      menu.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 4))}px`;
+      menu.style.top = `${Math.max(4, Math.min(y, innerHeight - r.height - 4))}px`;
+      menu.querySelector("button")?.focus();
+      this.menu = menu;
+    }
+  };
+
+  // src/renderer/entryPoints.ts
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var MARK = "data-claudia-entry";
+  var STYLE4 = `
+[${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
+[${MARK}] svg { width: 1em; height: 1em; display: block; }
+`;
+  function icon() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z");
+    svg.append(p);
+    return svg;
+  }
+  function swapIcon(el) {
+    const glyph = el.querySelector('[data-cds="Icon"]');
+    if (!glyph) return;
+    glyph.textContent = "";
+    glyph.append(icon());
+  }
+  function labelOf(el) {
+    for (const c of el.querySelectorAll("span")) {
+      if (c.querySelector("span, kbd, svg") || c.closest('[data-cds="Shortcut"], [data-cds="Icon"]')) continue;
+      if (c.textContent?.trim()) return c;
+    }
+    return null;
+  }
+  function strip(el, attrs) {
+    for (const a of attrs) el.removeAttribute(a);
+    for (const d of el.querySelectorAll("[id]")) d.removeAttribute("id");
+  }
+  function closeMenu2(menu) {
+    const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+    menu.dispatchEvent(new KeyboardEvent("keydown", esc));
+  }
+  function addShift(shortcut) {
+    const keys = shortcut.querySelectorAll("kbd");
+    const last = keys[keys.length - 1];
+    if (!last) return;
+    const mac = /⌘/.test(shortcut.textContent ?? "");
+    const shift = last.cloneNode(false);
+    shift.textContent = mac ? "⇧" : "Shift";
+    const plus = keys[0]?.nextElementSibling;
+    if (!mac && plus && plus.tagName !== "KBD") {
+      last.before(shift, plus.cloneNode(true));
+    } else {
+      keys[0].before(shift);
+    }
+  }
+  function accountItem(menu, open) {
+    if (menu.querySelector(`[${MARK}]`)) return;
+    const settings = menu.querySelector('[role="menuitem"][data-testid="user-menu-settings"]');
+    if (!settings) return;
+    const item = settings.cloneNode(true);
+    strip(item, ["id", "data-testid", "data-highlighted", "data-cds-opens-dialog", "aria-describedby"]);
+    item.setAttribute(MARK, "account");
+    item.setAttribute("aria-keyshortcuts", "Control+Shift+,");
+    item.setAttribute("data-cds-shortcut", "Control+Shift+,");
+    const label = labelOf(item);
+    if (label) label.textContent = "Claudia Settings";
+    swapIcon(item);
+    const shortcut = item.querySelector('[data-cds="Shortcut"]');
+    if (shortcut) addShift(shortcut);
+    const activate = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu2(menu);
+      open();
+    };
+    item.addEventListener("click", activate);
+    item.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") activate(e);
+    });
+    item.addEventListener("pointerenter", () => {
+      for (const other of menu.querySelectorAll("[data-highlighted]")) other.removeAttribute("data-highlighted");
+      item.setAttribute("data-highlighted", "");
+    });
+    item.addEventListener("pointerleave", () => item.removeAttribute("data-highlighted"));
+    settings.after(item);
+  }
+  function addSettingsNavSection(nav, mark, entries) {
+    if (!entries.length || nav.querySelector(`[${MARK}="${mark}"]`)) return;
+    const lists = [...nav.querySelectorAll("ul")].filter((u) => !u.hasAttribute(MARK));
+    const lastList = lists[lists.length - 1];
+    if (!lastList) return;
+    const sample = [...lastList.children].find((li) => li.querySelector("button") && !li.querySelector("[aria-current]")) ?? lastList.lastElementChild;
+    const divider = [...nav.querySelectorAll('ul + div[aria-hidden="true"]')][0];
+    if (!sample) return;
+    const list = lastList.cloneNode(false);
+    list.setAttribute(MARK, mark);
+    for (const entry of entries) {
+      const li = sample.cloneNode(true);
+      strip(li, ["data-testid"]);
+      const button = li.querySelector("button");
+      if (!button) continue;
+      strip(button, ["aria-current", "data-selected", "aria-controls"]);
+      const label = labelOf(button);
+      if (label) label.textContent = entry.label;
+      if (entry.icon !== false) swapIcon(button);
+      if (entry.title) button.title = entry.title;
+      button.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        entry.run();
+      });
+      list.append(li);
+    }
+    const parts = [];
+    if (divider) {
+      const d = divider.cloneNode(true);
+      d.setAttribute(MARK, `${mark}-divider`);
+      parts.push(d);
+    }
+    parts.push(list);
+    const claudia = nav.querySelector(`[${MARK}="settings-nav-divider"]`) ?? nav.querySelector(`[${MARK}="settings-nav"]`);
+    if (claudia && mark !== "settings-nav") claudia.before(...parts);
+    else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
+  }
+  function settingsNavEntry(nav, open) {
+    addSettingsNavSection(nav, "settings-nav", [{ label: "Claudia", title: "Opens Claudia Settings", run: open }]);
+  }
+  function installEntryPoints(open) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(STYLE4);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    let queued = false;
+    const scan = () => {
+      queued = false;
+      try {
+        const menu = document.querySelector('[role="menu"][data-account-menu]');
+        if (menu) accountItem(menu, open);
+        const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
+        if (nav) settingsNavEntry(nav, open);
+      } catch {
+      }
+    };
+    const mo = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(scan);
+    });
+    mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
+    scan();
+  }
+
+  // src/plugins/TidyAccountMenu/index.ts
+  var KINDS2 = ["language", "help", "plans", "apps"];
+  var LABELS = { language: "Language", help: "Help", plans: "View all plans", apps: "Get apps and extensions" };
+  var ATTR = "data-claudia-tidy";
+  var REVEAL = "data-claudia-tidy-reveal";
+  var TEXT = {
+    language: /^(language|taal|sprache|langue|idioma|lingua|言語|语言|언어)\b/i,
+    help: /^(help|hulp|hilfe|aide|ayuda|aiuto|ajuda|ヘルプ|帮助|도움)/i,
+    plans: /(plans|abonnementen|pläne|forfaits|planes|piani|プラン|套餐|요금제)/i,
+    apps: /(apps|extensions|extensies|erweiterungen|aplicaciones|app\b|アプリ|应用|앱)/i
+  };
+  function classify(el) {
+    const id = (el.getAttribute("data-testid") ?? "").toLowerCase();
+    const href = (el.getAttribute("href") ?? el.querySelector("a[href]")?.getAttribute("href") ?? "").toLowerCase();
+    if (/language|locale/.test(id)) return "language";
+    if (/help/.test(id)) return "help";
+    if (/plan|upgrade|pricing/.test(id) || /\/(upgrade|pricing|plans)/.test(href)) return "plans";
+    if (/download|apps|extension/.test(id) || /\/download/.test(href)) return "apps";
+    const text = (el.innerText ?? el.textContent ?? "").trim().split("\n")[0].trim();
+    for (const k of KINDS2) if (TEXT[k].test(text)) return k;
+    return null;
+  }
+  function itemsOf(menu) {
+    return [...menu.querySelectorAll('[role="menuitem"], [role="menuitem"] + a, a[role="menuitem"]')].filter((el) => !el.hasAttribute("data-claudia-entry"));
+  }
+  var TidyAccountMenu = class extends ClaudiaPlugin {
+    pending = null;
+    start() {
+      this.api.setStyle(`:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }`, "tidy");
+      this.api.observe(() => this.scan(), { root: document.body, debounceMs: 0 });
+      this.scan();
+    }
+    onSettingsChange() {
+      for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
+      for (const el of document.querySelectorAll('[data-claudia-entry="tidy"], [data-claudia-entry="tidy-divider"]')) el.remove();
+      this.scan();
+    }
+    stop() {
+      for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
+      for (const el of document.querySelectorAll('[data-claudia-entry="tidy"], [data-claudia-entry="tidy-divider"]')) el.remove();
+      document.documentElement.removeAttribute(REVEAL);
+    }
+    enabled(k) {
+      return !!this.config[k];
+    }
+    scan() {
+      const menu = document.querySelector('[role="menu"][data-account-menu]');
+      if (menu) {
+        for (const el of itemsOf(menu)) {
+          const k = classify(el);
+          if (k && this.enabled(k)) el.setAttribute(ATTR, k);
+        }
+        if (this.pending) this.activate(menu, this.pending);
+      } else if (document.documentElement.hasAttribute(REVEAL) && !this.pending) {
+        document.documentElement.removeAttribute(REVEAL);
+      }
+      const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
+      if (nav) {
+        const entries = KINDS2.filter((k) => this.enabled(k)).map((k) => ({ label: LABELS[k], icon: false, run: () => this.open(k) }));
+        addSettingsNavSection(nav, "tidy", entries);
+      }
+    }
+    /** Closes Settings, then opens the account menu to use the moved item. */
+    open(k) {
+      const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", esc));
+      document.dispatchEvent(new KeyboardEvent("keydown", esc));
+      this.pending = k;
+      setTimeout(() => {
+        const trigger = document.querySelector('[data-testid="user-menu-button"]') ?? [...document.querySelectorAll('nav button[aria-haspopup="menu"]')].pop() ?? null;
+        if (!trigger) {
+          this.pending = null;
+          this.log("account menu button not found");
+          return;
+        }
+        document.documentElement.setAttribute(REVEAL, "");
+        const opts = { bubbles: true, cancelable: true, pointerType: "mouse", button: 0 };
+        trigger.dispatchEvent(new PointerEvent("pointerdown", opts));
+        trigger.dispatchEvent(new PointerEvent("pointerup", opts));
+        trigger.click();
+        setTimeout(() => {
+          if (this.pending === k) {
+            this.pending = null;
+            document.documentElement.removeAttribute(REVEAL);
+          }
+        }, 3e3);
+      }, 150);
+    }
+    activate(menu, k) {
+      const el = menu.querySelector(`[${ATTR}="${k}"]`);
+      if (!el) return;
+      this.pending = null;
+      el.focus();
+      if (el.getAttribute("aria-haspopup") || el.hasAttribute("aria-expanded")) {
+        el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+        el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight", bubbles: true, cancelable: true }));
+      } else {
+        el.click();
+      }
+    }
+  };
+
   // src/plugins/Oneko/index.ts
   var SPRITE_SETS = {
     idle: [[-3, -3]],
@@ -1472,7 +1884,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   };
 
   // claudia:claudia:plugins/renderer
-  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
+  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "SidebarTrim": SidebarTrim, "TidyAccountMenu": TidyAccountMenu, "Oneko": Oneko };
 
   // src/shared/updates.ts
   var DEFAULT_UPDATES = { channel: "stable", pr: 0, auto: true };
@@ -1581,150 +1993,6 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     ensureHost().appendChild(el);
     if (opts.timeoutMs !== 0) timer = setTimeout(close, opts.timeoutMs ?? 4e3);
     return Object.assign(close, { update: (t) => void (label.textContent = t) });
-  }
-
-  // src/renderer/entryPoints.ts
-  var SVG_NS = "http://www.w3.org/2000/svg";
-  var MARK = "data-claudia-entry";
-  var STYLE3 = `
-[${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
-[${MARK}] svg { width: 1em; height: 1em; display: block; }
-`;
-  function icon() {
-    const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.7");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    const p = document.createElementNS(SVG_NS, "path");
-    p.setAttribute("d", "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z");
-    svg.append(p);
-    return svg;
-  }
-  function swapIcon(el) {
-    const glyph = el.querySelector('[data-cds="Icon"]');
-    if (!glyph) return;
-    glyph.textContent = "";
-    glyph.append(icon());
-  }
-  function labelOf(el) {
-    for (const c of el.querySelectorAll("span")) {
-      if (c.querySelector("span, kbd, svg") || c.closest('[data-cds="Shortcut"], [data-cds="Icon"]')) continue;
-      if (c.textContent?.trim()) return c;
-    }
-    return null;
-  }
-  function strip(el, attrs) {
-    for (const a of attrs) el.removeAttribute(a);
-    for (const d of el.querySelectorAll("[id]")) d.removeAttribute("id");
-  }
-  function closeMenu2(menu) {
-    const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
-    menu.dispatchEvent(new KeyboardEvent("keydown", esc));
-  }
-  function addShift(shortcut) {
-    const keys = shortcut.querySelectorAll("kbd");
-    const last = keys[keys.length - 1];
-    if (!last) return;
-    const mac = /⌘/.test(shortcut.textContent ?? "");
-    const shift = last.cloneNode(false);
-    shift.textContent = mac ? "⇧" : "Shift";
-    const plus = keys[0]?.nextElementSibling;
-    if (!mac && plus && plus.tagName !== "KBD") {
-      last.before(shift, plus.cloneNode(true));
-    } else {
-      keys[0].before(shift);
-    }
-  }
-  function accountItem(menu, open) {
-    if (menu.querySelector(`[${MARK}]`)) return;
-    const settings = menu.querySelector('[role="menuitem"][data-testid="user-menu-settings"]');
-    if (!settings) return;
-    const item = settings.cloneNode(true);
-    strip(item, ["id", "data-testid", "data-highlighted", "data-cds-opens-dialog", "aria-describedby"]);
-    item.setAttribute(MARK, "account");
-    item.setAttribute("aria-keyshortcuts", "Control+Shift+,");
-    item.setAttribute("data-cds-shortcut", "Control+Shift+,");
-    const label = labelOf(item);
-    if (label) label.textContent = "Claudia Settings";
-    swapIcon(item);
-    const shortcut = item.querySelector('[data-cds="Shortcut"]');
-    if (shortcut) addShift(shortcut);
-    const activate = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closeMenu2(menu);
-      open();
-    };
-    item.addEventListener("click", activate);
-    item.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") activate(e);
-    });
-    item.addEventListener("pointerenter", () => {
-      for (const other of menu.querySelectorAll("[data-highlighted]")) other.removeAttribute("data-highlighted");
-      item.setAttribute("data-highlighted", "");
-    });
-    item.addEventListener("pointerleave", () => item.removeAttribute("data-highlighted"));
-    settings.after(item);
-  }
-  function settingsNavEntry(nav, open) {
-    if (nav.querySelector(`[${MARK}]`)) return;
-    const lists = nav.querySelectorAll("ul");
-    const lastList = lists[lists.length - 1];
-    if (!lastList) return;
-    const sample = [...lastList.children].find((li2) => li2.querySelector("button") && !li2.querySelector("[aria-current]")) ?? lastList.lastElementChild;
-    const divider = [...nav.querySelectorAll('ul + div[aria-hidden="true"]')][0];
-    if (!sample) return;
-    const list = lastList.cloneNode(false);
-    list.setAttribute(MARK, "settings-nav");
-    const li = sample.cloneNode(true);
-    strip(li, ["data-testid"]);
-    const button = li.querySelector("button");
-    if (!button) return;
-    strip(button, ["aria-current", "data-selected", "aria-controls"]);
-    const label = labelOf(button);
-    if (label) label.textContent = "Claudia";
-    swapIcon(button);
-    button.title = "Opens Claudia Settings";
-    button.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      open();
-    });
-    list.append(li);
-    const parts = [];
-    if (divider) {
-      const d = divider.cloneNode(true);
-      d.setAttribute(MARK, "settings-nav-divider");
-      parts.push(d);
-    }
-    parts.push(list);
-    lastList.after(...parts);
-  }
-  function installEntryPoints(open) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(STYLE3);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    let queued = false;
-    const scan = () => {
-      queued = false;
-      try {
-        const menu = document.querySelector('[role="menu"][data-account-menu]');
-        if (menu) accountItem(menu, open);
-        const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
-        if (nav) settingsNavEntry(nav, open);
-      } catch {
-      }
-    };
-    const mo = new MutationObserver(() => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(scan);
-    });
-    mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
-    scan();
   }
 
   // src/renderer/runtime.ts

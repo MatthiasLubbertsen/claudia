@@ -479,6 +479,25 @@
       h("p", { className: "lead" }, "Claudia is GPL-3.0 and is based on Slick by 3kh0 (github.com/3kh0/slick).")
     ];
   }
+  var applied = [];
+  function applyColors(colors) {
+    const style = document.documentElement.style;
+    for (const k of applied) style.removeProperty(k);
+    applied = [];
+    for (const [k, v] of Object.entries(colors ?? {})) {
+      style.setProperty(k, v);
+      applied.push(k);
+    }
+    document.documentElement.toggleAttribute("data-themed", !!colors);
+  }
+  function titleBar() {
+    return h(
+      "div",
+      { className: "titlebar" },
+      h("span", {}, "Claudia Settings"),
+      h("button", { type: "button", className: "close", title: "Close (Esc)", "aria-label": "Close", onclick: () => void ui.action("close") }, "✕")
+    );
+  }
   function render() {
     const root = document.getElementById("root");
     const scroll = root.querySelector("main")?.scrollTop ?? 0;
@@ -492,6 +511,7 @@
       ...(page === "plugins" ? pluginsPage() : page === "themes" ? themesPage() : page === "appicon" ? appIconPage() : page === "updates" ? updatesPage() : aboutPage()).flat()
     );
     root.replaceChildren(
+      titleBar(),
       h("nav", {}, h("h1", {}, "Claudia", h("small", {}, `v${state.info.claudiaVersion} · Claude ${state.info.claudeVersion}`)), nav("plugins", "Plugins"), nav("themes", "Themes"), nav("appicon", "App Icon"), nav("updates", "Updates"), nav("about", "Claudia")),
       main
     );
@@ -501,6 +521,7 @@
     const s = await ui.get();
     if (!s) return;
     state = s;
+    applyColors(s.colors);
     updates = await ui.updates();
     render();
     ui.onUpdates((u) => {
@@ -510,8 +531,10 @@
       if (active && active.tagName === "INPUT" && active.type === "text") return;
       render();
     });
-    ui.onChanged((settings) => {
+    ui.onChanged((settings, colors) => {
       state.settings = settings;
+      state.colors = colors;
+      applyColors(colors);
       const active = document.activeElement;
       if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.type !== "checkbox") return;
       render();

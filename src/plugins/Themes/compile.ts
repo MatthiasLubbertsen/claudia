@@ -254,7 +254,10 @@ export function compileTheme(theme: Theme, mode: 'light' | 'dark'): string {
   if (decls.length) css += `${tokenSelector(dark)} {\n${decls.map((d) => `  ${d} !important;`).join('\n')}\n}\n`;
   if (palette) {
     const sel = palette.selection ?? withAlpha(palette.accent, 0.3);
-    css += `::selection { background: ${sel} !important; }\n`;
+    // Claude Code's view styles its own selection on the transcript (more
+    // specific than a bare ::selection), so out-specify it everywhere.
+    css += `::selection, :root:root:root *::selection { background: ${sel} !important; background-color: ${sel} !important; color: inherit !important; }\n`;
+    css += `${tokenSelector(dark)} { --selection-bg: ${sel} !important; --cds-selection: ${sel} !important; --cds-bg-selection: ${sel} !important; }\n`;
     css += `html, body { background-color: ${palette.background} !important; }\n`;
   }
   const extra = Array.isArray(theme.css) ? theme.css.join('\n') : typeof theme.css === 'string' ? theme.css : '';

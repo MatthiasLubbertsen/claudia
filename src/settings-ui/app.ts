@@ -8,8 +8,10 @@ import type { Channel } from '../shared/updates.ts';
 
 type ThemeInfo = { id: string; source: string; name: string; description: string; swatches: string[] };
 type IconData = { theme: 'light' | 'dark'; tiles: { id: string; label: string; detail: string; src: string }[]; custom: string | null };
+type Colors = Record<string, string> | null;
 type State = {
   settings: ClaudiaSettings;
+  colors: Colors;
   metas: (PluginMeta & { hasMain: boolean })[];
   themes: ThemeInfo[];
   info: {
@@ -36,7 +38,7 @@ declare global {
       appIcon(action: 'tiles', appearance: string): Promise<IconData | null>;
       appIcon(action: 'import'): Promise<'saved' | 'cancelled' | 'unreadable' | 'failed'>;
       appIcon(action: 'remove'): Promise<boolean>;
-      onChanged(cb: (settings: ClaudiaSettings) => void): void;
+      onChanged(cb: (settings: ClaudiaSettings, colors: Colors) => void): void;
       updates(): Promise<UpdaterStatus | null>;
       update(action: string, arg?: unknown): Promise<any>;
       onUpdates(cb: (status: UpdaterStatus) => void): void;
@@ -493,6 +495,28 @@ function aboutPage(): Node[] {
   ];
 }
 
+/** Follows the active Claudia theme; null falls back to the stylesheet's light/dark colors. */
+let applied: string[] = [];
+function applyColors(colors: Colors) {
+  const style = document.documentElement.style;
+  for (const k of applied) style.removeProperty(k);
+  applied = [];
+  for (const [k, v] of Object.entries(colors ?? {})) {
+    style.setProperty(k, v);
+    applied.push(k);
+  }
+  document.documentElement.toggleAttribute('data-themed', !!colors);
+}
+
+function titleBar() {
+  return h(
+    'div',
+    { className: 'titlebar' },
+    h('span', {}, 'Claudia Settings'),
+    h('button', { type: 'button', className: 'close', title: 'Close (Esc)', 'aria-label': 'Close', onclick: () => void ui.action('close') }, '\u2715'),
+  );
+}
+
 function render() {
   const root = document.getElementById('root')!;
   const scroll = root.querySelector('main')?.scrollTop ?? 0;
@@ -508,6 +532,7 @@ function render() {
     ...(page === 'plugins' ? pluginsPage() : page === 'themes' ? themesPage() : page === 'appicon' ? appIconPage() : page === 'updates' ? updatesPage() : aboutPage()).flat(),
   );
   root.replaceChildren(
+    titleBar(),
     h('nav', {}, h('h1', {}, 'Claudia', h('small', {}, `v${state.info.claudiaVersion} · Claude ${state.info.claudeVersion}`)), nav('plugins', 'Plugins'), nav('themes', 'Themes'), nav('appicon', 'App Icon'), nav('updates', 'Updates'), nav('about', 'Claudia')),
     main,
   );
@@ -518,6 +543,7 @@ async function start() {
   const s = await ui.get();
   if (!s) return;
   state = s;
+  applyColors(s.colors);
   updates = await ui.updates();
   render();
   ui.onUpdates((u) => {
@@ -527,8 +553,10 @@ async function start() {
     if (active && active.tagName === 'INPUT' && (active as HTMLInputElement).type === 'text') return;
     render();
   });
-  ui.onChanged((settings) => {
+  ui.onChanged((settings, colors) => {
     state.settings = settings;
+    state.colors = colors;
+    applyColors(colors);
     // Don't rebuild while someone is typing in a field.
     const active = document.activeElement;
     if (active && /^(INPUT|TEXTAREA)$/.test(active.tagName) && (active as HTMLInputElement).type !== 'checkbox') return;

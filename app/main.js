@@ -271,8 +271,8 @@ function claudiaMenu() {
     ]
   };
 }
-var plain = (item) => (item.label ?? "").replace(/&/g, "").trim().toLowerCase();
-var isHelp = (item) => item.role === "help" || plain(item) === "help";
+var plain = (item2) => (item2.label ?? "").replace(/&/g, "").trim().toLowerCase();
+var isHelp = (item2) => item2.role === "help" || plain(item2) === "help";
 var isAppMenu = (items) => items.some((i) => plain(i) === "file" || i.role === "fileMenu" || i.role === "appMenu") && items.some(isHelp);
 function withClaudiaMenu(menu) {
   const items = menu.items;
@@ -387,7 +387,7 @@ function applyPatches(claude, opts) {
           const at = this.items.findIndex((i) => /copy link/i.test(plain(i)));
           const pos = at >= 0 ? at + 1 : this.items.length;
           const items = [new import_electron.MenuItem({ type: "separator" }), ...extra.map((o) => new import_electron.MenuItem(o))];
-          items.forEach((item, i) => this.insert(pos + i, item));
+          items.forEach((item2, i) => this.insert(pos + i, item2));
         }
       }
     } catch (e) {
@@ -2328,8 +2328,128 @@ function releaseClaudeLinks(claude) {
   }
 }
 
+// src/plugins/Themes/compile.ts
+function parseColor(input) {
+  const s = input.trim().toLowerCase();
+  let m = /^#([0-9a-f]{3,8})$/.exec(s);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
+    if (h.length !== 6 && h.length !== 8) return null;
+    const n = (i) => Number.parseInt(h.slice(i, i + 2), 16);
+    return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
+  }
+  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s);
+  if (m) {
+    const a = m[4] === void 0 ? 1 : m[4].endsWith("%") ? Number.parseFloat(m[4]) / 100 : Number.parseFloat(m[4]);
+    return [Number(m[1]), Number(m[2]), Number(m[3]), a];
+  }
+  return null;
+}
+var clamp = (n, lo = 0, hi = 255) => Math.min(hi, Math.max(lo, n));
+var hex2 = (n) => Math.round(clamp(n)).toString(16).padStart(2, "0");
+function toHex([r, g, b, a]) {
+  return `#${hex2(r)}${hex2(g)}${hex2(b)}${a < 1 ? hex2(a * 255) : ""}`;
+}
+function mix(a, b, t) {
+  const x = parseColor(a);
+  const y = parseColor(b);
+  if (!x || !y) return a;
+  return toHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t, 1]);
+}
+function withAlpha(color, alpha) {
+  const c = parseColor(color);
+  return c ? toHex([c[0], c[1], c[2], alpha]) : color;
+}
+function luminance(color) {
+  const c = parseColor(color);
+  if (!c) return 0;
+  const lin = (v) => {
+    const s = v / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+}
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+var isDark = (color) => luminance(color) < 0.2;
+function onColor(fill, dark = "#111111", light = "#ffffff") {
+  return contrast(fill, light) >= contrast(fill, dark) ? light : dark;
+}
+var GRAY = {
+  0: "#ffffff",
+  10: "#fcfcfc",
+  20: "#f9f9f9",
+  30: "#f6f6f6",
+  40: "#f3f3f3",
+  50: "#efefef",
+  60: "#ececec",
+  70: "#e9e9e9",
+  80: "#e6e6e6",
+  90: "#e3e3e3",
+  100: "#e0e0e0",
+  150: "#d1d1d1",
+  200: "#c2c2c2",
+  250: "#b3b3b3",
+  300: "#a4a4a4",
+  350: "#959595",
+  400: "#878787",
+  450: "#797979",
+  500: "#6b6b6b",
+  550: "#5e5e5e",
+  600: "#515151",
+  650: "#444444",
+  700: "#383838",
+  750: "#2c2c2c",
+  800: "#202020",
+  810: "#1e1e1e",
+  820: "#1c1c1c",
+  830: "#1a1a1a",
+  840: "#181818",
+  850: "#151515",
+  860: "#131313",
+  870: "#111111",
+  880: "#0f0f0f",
+  890: "#0d0d0d",
+  900: "#0b0b0b"
+};
+var STEPS = Object.keys(GRAY).map(Number);
+function pickPalette(theme, mode) {
+  const valid = (p) => !!p && typeof p === "object" && typeof p.background === "string" && typeof p.text === "string" && typeof p.accent === "string";
+  const byMode = theme[mode]?.palette;
+  if (valid(byMode)) return byMode;
+  if (valid(theme.palette)) return theme.palette;
+  const other = theme[mode === "light" ? "dark" : "light"]?.palette;
+  return valid(other) ? other : null;
+}
+
 // src/main/settingsWindow.ts
 var win = null;
+function uiColors() {
+  const cfg = configFor("Themes");
+  if (!cfg.enabled) return null;
+  const entry = loadThemes().find((t) => t.id === String(cfg.theme));
+  if (!entry) return null;
+  const p = pickPalette(entry.theme, import_electron7.nativeTheme.shouldUseDarkColors ? "dark" : "light");
+  if (!p) return null;
+  const dark = isDark(p.background);
+  const panel = p.surface ?? (dark ? mix(p.background, p.text, 0.06) : mix(p.background, "#ffffff", 0.6));
+  return {
+    "--bg": p.popover ?? p.background,
+    "--panel": panel,
+    "--text": p.text,
+    "--muted": p.muted ?? mix(p.text, p.background, 0.45),
+    "--border": p.border ?? withAlpha(p.text, 0.14),
+    "--accent": p.accent,
+    "--accent-text": p.onAccent ?? onColor(p.accent),
+    "--warn-bg": withAlpha(p.warning ?? p.accent, 0.15),
+    "--warn-text": p.warning ?? p.text,
+    "--selection": p.selection ?? withAlpha(p.accent, 0.3),
+    "color-scheme": dark ? "dark" : "light"
+  };
+}
 function swatches(theme) {
   const obj = (v) => v && typeof v === "object" ? v : void 0;
   const pal = obj(theme.palette) ?? obj(obj(theme.dark)?.palette) ?? obj(obj(theme.light)?.palette);
@@ -2350,6 +2470,7 @@ function setupSettingsWindow(opts) {
     if (!fromUi(e)) return null;
     return {
       settings: settingsStore.get(),
+      colors: uiColors(),
       metas: pluginHost.metas().map((m) => ({ ...m, hasMain: pluginHost.hasMain(m.id) })),
       themes: loadThemes().map((t) => ({
         id: t.id,
@@ -2448,6 +2569,9 @@ function setupSettingsWindow(opts) {
       case "restart-safe":
         opts.actions.restart(true);
         return true;
+      case "close":
+        win?.close();
+        return true;
       case "open-official":
         opts.actions.openOfficial();
         return true;
@@ -2456,7 +2580,10 @@ function setupSettingsWindow(opts) {
     }
   });
   settingsStore.onChange((next) => {
-    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:changed", next);
+    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:changed", next, uiColors());
+  });
+  import_electron7.nativeTheme.on("updated", () => {
+    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:changed", settingsStore.get(), uiColors());
   });
   const updater2 = opts.updater;
   import_electron7.ipcMain.handle("claudia-ui:updates", (e) => fromUi(e) ? updater2.status() : null);
@@ -2502,20 +2629,35 @@ function setupSettingsWindow(opts) {
     if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:updates-changed", s);
   });
 }
-function openSettingsWindow(appDir3) {
+function openSettingsWindow(appDir3, parent) {
   if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
     win.focus();
     return;
   }
+  const owner = parent && !parent.isDestroyed() ? parent : import_electron7.BrowserWindow.getFocusedWindow() ?? void 0;
+  const area = owner?.getBounds();
+  const width = Math.round(Math.min(920, Math.max(600, (area?.width ?? 1100) * 0.8)));
+  const height = Math.round(Math.min(720, Math.max(460, (area?.height ?? 820) * 0.82)));
   win = new import_electron7.BrowserWindow({
-    width: 860,
-    height: 680,
+    width,
+    height,
     minWidth: 560,
     minHeight: 420,
+    ...area ? { x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2) } : {},
+    parent: owner,
     title: "Claudia Settings",
+    frame: false,
+    transparent: true,
+    hasShadow: true,
+    roundedCorners: true,
+    skipTaskbar: !!owner,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
     autoHideMenuBar: true,
-    backgroundColor: import_electron7.nativeTheme.shouldUseDarkColors ? "#1f1e1d" : "#faf9f5",
+    backgroundColor: "#00000000",
     webPreferences: {
       partition: "claudia-settings",
       preload: import_node_path17.default.join(appDir3, "settingsPreload.js"),
@@ -2526,14 +2668,22 @@ function openSettingsWindow(appDir3) {
     }
   });
   win.setMenu(null);
+  win.once("ready-to-show", () => win?.show());
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void import_electron7.shell.openExternal(url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (ev) => ev.preventDefault());
+  win.webContents.on("before-input-event", (ev, input) => {
+    if (input.type === "keyDown" && input.key === "Escape") {
+      ev.preventDefault();
+      win?.close();
+    }
+  });
   win.loadFile(import_node_path17.default.join(appDir3, "settings.html")).catch((e) => log.error("settings window failed to load:", e));
   win.on("closed", () => {
     win = null;
+    if (owner && !owner.isDestroyed()) owner.focus();
   });
 }
 
@@ -3669,8 +3819,42 @@ var meta_default9 = {
   liveSettings: ["paidPlans", "productPromos"]
 };
 
-// src/plugins/Oneko/meta.ts
+// src/plugins/SidebarTrim/meta.ts
 var meta_default10 = {
+  id: "SidebarTrim",
+  pluginName: "Sidebar Trim",
+  description: "Right-click an item in the sidebar (Projects, Artifacts, Design, Explore...) to hide it, like “Edit sidebar” in the Code tab.",
+  defaultEnabled: true,
+  settings: {
+    hidden: {
+      type: "text",
+      label: "Hidden items",
+      description: "Managed from the sidebar’s right-click menu.",
+      default: "[]",
+      hidden: true
+    }
+  },
+  liveSettings: ["hidden"]
+};
+
+// src/plugins/TidyAccountMenu/meta.ts
+var item = (label) => ({ type: "boolean", label: `Move “${label}”`, default: true });
+var meta_default11 = {
+  id: "TidyAccountMenu",
+  pluginName: "Tidy Account Menu",
+  description: "Moves Language, Help, View all plans and Get apps out of the account menu (bottom-left) and into Claude’s Settings dialog.",
+  defaultEnabled: true,
+  settings: {
+    language: item("Language"),
+    help: item("Help"),
+    plans: item("View all plans"),
+    apps: item("Get apps and extensions")
+  },
+  liveSettings: ["language", "help", "plans", "apps"]
+};
+
+// src/plugins/Oneko/meta.ts
+var meta_default12 = {
   id: "Oneko",
   pluginName: "oneko",
   description: "A little cat that chases your mouse around the window. From oneko.js by adryd (MIT), via Slick.",
@@ -3682,7 +3866,7 @@ var meta_default10 = {
 };
 
 // claudia:claudia:plugins/main
-var metas2 = [meta_default, meta_default2, meta_default3, meta_default4, meta_default5, meta_default6, meta_default7, meta_default8, meta_default9, meta_default10];
+var metas2 = [meta_default, meta_default2, meta_default3, meta_default4, meta_default5, meta_default6, meta_default7, meta_default8, meta_default9, meta_default10, meta_default11, meta_default12];
 var mains2 = [main_default, main_default2, main_default3, main_default4, main_default5, main_default6];
 
 // claudia:claudia:themes
@@ -3780,7 +3964,7 @@ function main() {
     if (!succeeded) earlyError ??= e;
     log.warn("unhandled rejection:", e);
   });
-  const openSettings = () => openSettingsWindow(appDir2);
+  const openSettings = () => openSettingsWindow(appDir2, import_electron13.BrowserWindow.getFocusedWindow());
   const focusedClaudePage = () => {
     const pages3 = pluginHost.pages();
     const focused = import_electron13.webContents.getFocusedWebContents();

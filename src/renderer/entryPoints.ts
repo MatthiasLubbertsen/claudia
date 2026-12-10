@@ -105,9 +105,15 @@ function accountItem(menu: Element, open: () => void) {
   settings.after(item);
 }
 
-function settingsNavEntry(nav: Element, open: () => void) {
-  if (nav.querySelector(`[${MARK}]`)) return;
-  const lists = nav.querySelectorAll('ul');
+export type NavEntry = { label: string; title?: string; icon?: boolean; run(): void };
+
+/**
+ * Adds a section of entries at the bottom of Claude's Settings dialog nav,
+ * cloned from Claude's own buttons so they look native. `mark` names the section.
+ */
+export function addSettingsNavSection(nav: Element, mark: string, entries: NavEntry[]) {
+  if (!entries.length || nav.querySelector(`[${MARK}="${mark}"]`)) return;
+  const lists = [...nav.querySelectorAll('ul')].filter((u) => !u.hasAttribute(MARK));
   const lastList = lists[lists.length - 1];
   if (!lastList) return;
   const sample = [...lastList.children].find((li) => li.querySelector('button') && !li.querySelector('[aria-current]')) ?? lastList.lastElementChild;
@@ -115,30 +121,39 @@ function settingsNavEntry(nav: Element, open: () => void) {
   if (!sample) return;
 
   const list = lastList.cloneNode(false) as HTMLElement;
-  list.setAttribute(MARK, 'settings-nav');
-  const li = sample.cloneNode(true) as HTMLElement;
-  strip(li, ['data-testid']);
-  const button = li.querySelector('button');
-  if (!button) return;
-  strip(button, ['aria-current', 'data-selected', 'aria-controls']);
-  const label = labelOf(button);
-  if (label) label.textContent = 'Claudia';
-  swapIcon(button);
-  button.title = 'Opens Claudia Settings';
-  button.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    open();
-  });
-  list.append(li);
+  list.setAttribute(MARK, mark);
+  for (const entry of entries) {
+    const li = sample.cloneNode(true) as HTMLElement;
+    strip(li, ['data-testid']);
+    const button = li.querySelector('button');
+    if (!button) continue;
+    strip(button, ['aria-current', 'data-selected', 'aria-controls']);
+    const label = labelOf(button);
+    if (label) label.textContent = entry.label;
+    if (entry.icon !== false) swapIcon(button);
+    if (entry.title) button.title = entry.title;
+    button.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      entry.run();
+    });
+    list.append(li);
+  }
   const parts: Node[] = [];
   if (divider) {
     const d = divider.cloneNode(true) as HTMLElement;
-    d.setAttribute(MARK, 'settings-nav-divider');
+    d.setAttribute(MARK, `${mark}-divider`);
     parts.push(d);
   }
   parts.push(list);
-  lastList.after(...parts);
+  // Claudia's own entry stays last.
+  const claudia = nav.querySelector(`[${MARK}="settings-nav-divider"]`) ?? nav.querySelector(`[${MARK}="settings-nav"]`);
+  if (claudia && mark !== 'settings-nav') claudia.before(...parts);
+  else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
+}
+
+function settingsNavEntry(nav: Element, open: () => void) {
+  addSettingsNavSection(nav, 'settings-nav', [{ label: 'Claudia', title: 'Opens Claudia Settings', run: open }]);
 }
 
 export function installEntryPoints(open: () => void) {

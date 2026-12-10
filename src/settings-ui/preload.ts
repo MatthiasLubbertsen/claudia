@@ -8,8 +8,8 @@ contextBridge.exposeInMainWorld('claudiaUI', {
   action: (name: string) => ipcRenderer.invoke('claudia-ui:action', name),
   pickFile: (accept: string[]) => ipcRenderer.invoke('claudia-ui:pick-file', accept),
   appIcon: (action: string, arg?: unknown) => ipcRenderer.invoke('claudia-ui:app-icon', action, arg),
-  onChanged: (cb: (settings: unknown) => void) => {
-    ipcRenderer.on('claudia-ui:changed', (_e, s) => cb(s));
+  onChanged: (cb: (settings: unknown, colors: unknown) => void) => {
+    ipcRenderer.on('claudia-ui:changed', (_e, s, c) => cb(s, c));
   },
   updates: () => ipcRenderer.invoke('claudia-ui:updates'),
   update: (action: string, arg?: unknown) => ipcRenderer.invoke('claudia-ui:update', action, arg),

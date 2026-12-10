@@ -24,15 +24,31 @@
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); }
-#root { display: flex; height: 100vh; }
-nav { width: 190px; flex: none; padding: 20px 12px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+::selection { background: var(--selection, color-mix(in srgb, var(--accent) 30%, transparent)); }
+/* The window is frameless and transparent: the page draws a dialog like Claude's Settings. */
+html, body { height: 100%; background: transparent; }
+body { margin: 0; color: var(--text); overflow: hidden; }
+#root {
+  display: grid; grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr);
+  height: 100vh; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+}
+.titlebar {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px 0 18px; -webkit-app-region: drag; user-select: none; color: var(--muted); font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.titlebar .close {
+  -webkit-app-region: no-drag; all: unset; -webkit-app-region: no-drag; width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center; cursor: pointer; color: var(--muted); font-size: 13px;
+}
+.titlebar .close:hover { background: var(--panel); color: var(--text); }
+nav { overflow: auto; padding: 16px 12px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
 nav h1 { font-size: 20px; margin: 0 8px 14px; letter-spacing: -0.01em; }
 nav h1 small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 nav button { all: unset; cursor: pointer; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
 nav button:hover { background: var(--panel); color: var(--text); }
 nav button.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
-main { flex: 1; overflow: auto; padding: 24px 28px 48px; }
+main { overflow: auto; padding: 24px 28px 48px; }
 main h2 { margin: 0 0 4px; font-size: 18px; }
 main > p.lead { margin: 0 0 18px; color: var(--muted); }
 .banner { background: var(--warn-bg); color: var(--warn-text); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }

@@ -1,0 +1,126 @@
+// Hides the less-used items of the account menu and lists them at the bottom
+// of Claude's Settings dialog instead. Picking one there opens the account menu
+// with only that item shown and activates it, so Claude still does the work
+// (its Language picker, Help submenu, plans page...).
+
+import { ClaudiaPlugin } from '../../shared/Plugin.ts';
+import { addSettingsNavSection } from '../../renderer/entryPoints.ts';
+
+export type Kind = 'language' | 'help' | 'plans' | 'apps';
+export const KINDS: Kind[] = ['language', 'help', 'plans', 'apps'];
+const LABELS: Record<Kind, string> = { language: 'Language', help: 'Help', plans: 'View all plans', apps: 'Get apps and extensions' };
+
+const ATTR = 'data-claudia-tidy';
+const REVEAL = 'data-claudia-tidy-reveal';
+
+const TEXT: Record<Kind, RegExp> = {
+  language: /^(language|taal|sprache|langue|idioma|lingua|言語|语言|언어)\b/i,
+  help: /^(help|hulp|hilfe|aide|ayuda|aiuto|ajuda|ヘルプ|帮助|도움)/i,
+  plans: /(plans|abonnementen|pläne|forfaits|planes|piani|プラン|套餐|요금제)/i,
+  apps: /(apps|extensions|extensies|erweiterungen|aplicaciones|app\b|アプリ|应用|앱)/i,
+};
+
+/** Which of our kinds a menu item is (testid / link first, English-ish text last). */
+export function classify(el: Element): Kind | null {
+  const id = (el.getAttribute('data-testid') ?? '').toLowerCase();
+  const href = (el.getAttribute('href') ?? el.querySelector('a[href]')?.getAttribute('href') ?? '').toLowerCase();
+  if (/language|locale/.test(id)) return 'language';
+  if (/help/.test(id)) return 'help';
+  if (/plan|upgrade|pricing/.test(id) || /\/(upgrade|pricing|plans)/.test(href)) return 'plans';
+  if (/download|apps|extension/.test(id) || /\/download/.test(href)) return 'apps';
+  const text = ((el as HTMLElement).innerText ?? el.textContent ?? '').trim().split('\n')[0]!.trim();
+  for (const k of KINDS) if (TEXT[k].test(text)) return k;
+  return null;
+}
+
+function itemsOf(menu: Element) {
+  return [...menu.querySelectorAll('[role="menuitem"], [role="menuitem"] + a, a[role="menuitem"]')].filter((el) => !el.hasAttribute('data-claudia-entry'));
+}
+
+export default class TidyAccountMenu extends ClaudiaPlugin {
+  private pending: Kind | null = null;
+
+  start() {
+    this.api.setStyle(`:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }`, 'tidy');
+    this.api.observe(() => this.scan(), { root: document.body, debounceMs: 0 });
+    this.scan();
+  }
+
+  onSettingsChange() {
+    for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
+    for (const el of document.querySelectorAll('[data-claudia-entry="tidy"], [data-claudia-entry="tidy-divider"]')) el.remove();
+    this.scan();
+  }
+
+  stop() {
+    for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
+    for (const el of document.querySelectorAll('[data-claudia-entry="tidy"], [data-claudia-entry="tidy-divider"]')) el.remove();
+    document.documentElement.removeAttribute(REVEAL);
+  }
+
+  private enabled(k: Kind) {
+    return !!this.config[k];
+  }
+
+  private scan() {
+    const menu = document.querySelector('[role="menu"][data-account-menu]');
+    if (menu) {
+      for (const el of itemsOf(menu)) {
+        const k = classify(el);
+        if (k && this.enabled(k)) el.setAttribute(ATTR, k);
+      }
+      if (this.pending) this.activate(menu, this.pending);
+    } else if (document.documentElement.hasAttribute(REVEAL) && !this.pending) {
+      document.documentElement.removeAttribute(REVEAL);
+    }
+    const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
+    if (nav) {
+      const entries = KINDS.filter((k) => this.enabled(k)).map((k) => ({ label: LABELS[k], icon: false, run: () => this.open(k) }));
+      addSettingsNavSection(nav, 'tidy', entries);
+    }
+  }
+
+  /** Closes Settings, then opens the account menu to use the moved item. */
+  private open(k: Kind) {
+    const esc = { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', esc));
+    document.dispatchEvent(new KeyboardEvent('keydown', esc));
+    this.pending = k;
+    setTimeout(() => {
+      const trigger =
+        document.querySelector<HTMLElement>('[data-testid="user-menu-button"]') ??
+        [...document.querySelectorAll<HTMLElement>('nav button[aria-haspopup="menu"]')].pop() ??
+        null;
+      if (!trigger) {
+        this.pending = null;
+        this.log('account menu button not found');
+        return;
+      }
+      document.documentElement.setAttribute(REVEAL, '');
+      const opts = { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0 } as PointerEventInit;
+      trigger.dispatchEvent(new PointerEvent('pointerdown', opts));
+      trigger.dispatchEvent(new PointerEvent('pointerup', opts));
+      trigger.click();
+      setTimeout(() => {
+        if (this.pending === k) {
+          this.pending = null;
+          document.documentElement.removeAttribute(REVEAL);
+        }
+      }, 3000);
+    }, 150);
+  }
+
+  private activate(menu: Element, k: Kind) {
+    const el = menu.querySelector<HTMLElement>(`[${ATTR}="${k}"]`);
+    if (!el) return;
+    this.pending = null;
+    el.focus();
+    if (el.getAttribute('aria-haspopup') || el.hasAttribute('aria-expanded')) {
+      // A submenu (Help, Language): open it the way the keyboard does.
+      el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true }));
+    } else {
+      el.click();
+    }
+  }
+}

@@ -148,7 +148,7 @@ function main() {
     log.warn('unhandled rejection:', e);
   });
 
-  const openSettings = () => openSettingsWindow(appDir);
+  const openSettings = () => openSettingsWindow(appDir, BrowserWindow.getFocusedWindow());
   const focusedClaudePage = () => {
     const pages = pluginHost.pages();
     const focused = webContents.getFocusedWebContents();

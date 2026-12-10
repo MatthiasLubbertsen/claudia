@@ -14,8 +14,34 @@ import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
 import type { Updater } from './updater.ts';
 import { CHANNELS, type Channel } from '../shared/updates.ts';
+import { isDark, mix, onColor, pickPalette, withAlpha, type Theme } from '../plugins/Themes/compile.ts';
 
 let win: BrowserWindow | null = null;
+
+/** The settings page's colors, from the active Claudia theme (null = its own light/dark defaults). */
+export function uiColors(): Record<string, string> | null {
+  const cfg = configFor('Themes');
+  if (!cfg.enabled) return null;
+  const entry = loadThemes().find((t) => t.id === String(cfg.theme));
+  if (!entry) return null;
+  const p = pickPalette(entry.theme as Theme, nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
+  if (!p) return null;
+  const dark = isDark(p.background);
+  const panel = p.surface ?? (dark ? mix(p.background, p.text, 0.06) : mix(p.background, '#ffffff', 0.6));
+  return {
+    '--bg': p.popover ?? p.background,
+    '--panel': panel,
+    '--text': p.text,
+    '--muted': p.muted ?? mix(p.text, p.background, 0.45),
+    '--border': p.border ?? withAlpha(p.text, 0.14),
+    '--accent': p.accent,
+    '--accent-text': p.onAccent ?? onColor(p.accent),
+    '--warn-bg': withAlpha(p.warning ?? p.accent, 0.15),
+    '--warn-text': p.warning ?? p.text,
+    '--selection': p.selection ?? withAlpha(p.accent, 0.3),
+    'color-scheme': dark ? 'dark' : 'light',
+  };
+}
 
 /** A few colors for the theme picker (the dark palette for themes that have both). */
 function swatches(theme: Record<string, unknown>): string[] {
@@ -49,6 +75,7 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
     if (!fromUi(e)) return null;
     return {
       settings: settingsStore.get(),
+      colors: uiColors(),
       metas: pluginHost.metas().map((m) => ({ ...m, hasMain: pluginHost.hasMain(m.id) })),
       themes: loadThemes().map((t) => ({
         id: t.id,
@@ -153,6 +180,9 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
       case 'restart-safe':
         opts.actions.restart(true);
         return true;
+      case 'close':
+        win?.close();
+        return true;
       case 'open-official':
         opts.actions.openOfficial();
         return true;
@@ -162,7 +192,10 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
   });
 
   settingsStore.onChange((next) => {
-    if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:changed', next);
+    if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:changed', next, uiColors());
+  });
+  nativeTheme.on('updated', () => {
+    if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:changed', settingsStore.get(), uiColors());
   });
 
   const updater = opts.updater;
@@ -210,20 +243,39 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
   });
 }
 
-export function openSettingsWindow(appDir: string) {
+/**
+ * Opens Claudia Settings like Claude's own Settings dialog: a frameless,
+ * rounded panel centered over the Claude window it was opened from.
+ */
+export function openSettingsWindow(appDir: string, parent?: BrowserWindow | null) {
   if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
     win.focus();
     return;
   }
+  const owner = parent && !parent.isDestroyed() ? parent : (BrowserWindow.getFocusedWindow() ?? undefined);
+  const area = owner?.getBounds();
+  const width = Math.round(Math.min(920, Math.max(600, (area?.width ?? 1100) * 0.8)));
+  const height = Math.round(Math.min(720, Math.max(460, (area?.height ?? 820) * 0.82)));
   win = new BrowserWindow({
-    width: 860,
-    height: 680,
+    width,
+    height,
     minWidth: 560,
     minHeight: 420,
+    ...(area ? { x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2) } : {}),
+    parent: owner,
     title: 'Claudia Settings',
+    frame: false,
+    transparent: true,
+    hasShadow: true,
+    roundedCorners: true,
+    skipTaskbar: !!owner,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
     autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1e1d' : '#faf9f5',
+    backgroundColor: '#00000000',
     webPreferences: {
       partition: 'claudia-settings',
       preload: path.join(appDir, 'settingsPreload.js'),
@@ -234,13 +286,21 @@ export function openSettingsWindow(appDir: string) {
     },
   });
   win.setMenu(null);
+  win.once('ready-to-show', () => win?.show());
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (ev) => ev.preventDefault());
+  win.webContents.on('before-input-event', (ev, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') {
+      ev.preventDefault();
+      win?.close();
+    }
+  });
   win.loadFile(path.join(appDir, 'settings.html')).catch((e) => log.error('settings window failed to load:', e));
   win.on('closed', () => {
     win = null;
+    if (owner && !owner.isDestroyed()) owner.focus();
   });
 }

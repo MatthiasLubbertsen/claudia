@@ -8,6 +8,9 @@ import AppIcon from '../../src/plugins/AppIcon/meta.ts';
 import AutoSend from '../../src/plugins/AutoSend/meta.ts';
 import CustomFonts from '../../src/plugins/CustomFonts/meta.ts';
 import NoUpsell from '../../src/plugins/NoUpsell/meta.ts';
+import SidebarTrim from '../../src/plugins/SidebarTrim/meta.ts';
+import TidyAccountMenu from '../../src/plugins/TidyAccountMenu/meta.ts';
+import { parseHidden } from '../../src/plugins/SidebarTrim/index.ts';
 import Oneko from '../../src/plugins/Oneko/meta.ts';
 import OpenInNewWindow from '../../src/plugins/OpenInNewWindow/meta.ts';
 import SlimComposer from '../../src/plugins/SlimComposer/meta.ts';
@@ -18,7 +21,7 @@ import { noUpsellCss } from '../../src/plugins/NoUpsell/index.ts';
 import { slimCss } from '../../src/plugins/SlimComposer/index.ts';
 import { streamerCss } from '../../src/plugins/StreamerMode/css.ts';
 
-const metas: PluginMeta[] = [AppIcon, AutoSend, CustomFonts, NoUpsell, Oneko, OpenInNewWindow, SlimComposer, StreamerMode, Tabs, Themes];
+const metas: PluginMeta[] = [AppIcon, AutoSend, CustomFonts, NoUpsell, Oneko, OpenInNewWindow, SidebarTrim, SlimComposer, StreamerMode, Tabs, Themes, TidyAccountMenu];
 const pluginsDir = path.join(process.env.CLAUDIA_ROOT!, 'src', 'plugins');
 
 test('every plugin folder is in order.json and tested here', () => {
@@ -37,7 +40,7 @@ for (const meta of metas) {
 
 test('only safe plugins are on by default', () => {
   const on = metas.filter((m) => m.defaultEnabled).map((m) => m.id).sort();
-  assert.deepEqual(on, ['AppIcon', 'OpenInNewWindow', 'Tabs', 'Themes']);
+  assert.deepEqual(on, ['AppIcon', 'OpenInNewWindow', 'SidebarTrim', 'Tabs', 'Themes', 'TidyAccountMenu']);
 });
 
 test('slimCss', () => {
@@ -60,4 +63,9 @@ test('noUpsellCss leaves Settings alone', () => {
   const css = noUpsellCss({ paidPlans: true, productPromos: true });
   assert.match(css, /html:not\(\.claudia-noupsell-in-settings\) a\[href\^="\/upgrade"\]/);
   assert.doesNotMatch(css, /usage-credits|limit/);
+});
+
+test('SidebarTrim: hidden list survives junk', () => {
+  assert.deepEqual(parseHidden('[{"key":"link:/projects","label":"Projects"},{"nope":1}]'), [{ key: 'link:/projects', label: 'Projects' }]);
+  assert.deepEqual(parseHidden('not json'), []);
 });
