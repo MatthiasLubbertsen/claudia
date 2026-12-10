@@ -540,4 +540,6 @@ try {
   if (Test-OwnWindow) { try { Read-Host 'Press Enter to close' | Out-Null } catch {} }
   if ($ScriptPath) { exit 1 }
 }
-if ($Repair -and (Test-OwnWindow)) { try { Read-Host 'Press Enter to close' | Out-Null } catch {} }
+# Double-clicked (install.cmd / uninstall.cmd / the Repair shortcut): keep the window up when
+# nothing else opens, so the result can be read.
+if (($Repair -or $Uninstall -or $RestoreHandler -or $NoLaunch) -and (Test-OwnWindow)) { try { Read-Host 'Press Enter to close' | Out-Null } catch {} }
