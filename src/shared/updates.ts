@@ -25,11 +25,17 @@ export type UpdateSettings = {
   channel: Channel;
   /** The pull request for channel 'pr'. */
   pr: number;
+  /**
+   * The pull request commit you approved. A PR can get new commits (from anyone who can
+   * push to it, forks included), so a different head is never installed until you
+   * approve it again.
+   */
+  prSha: string;
   /** Download updates by themselves (they're used from the next start). */
   auto: boolean;
 };
 
-export const DEFAULT_UPDATES: UpdateSettings = { channel: 'stable', pr: 0, auto: true };
+export const DEFAULT_UPDATES: UpdateSettings = { channel: 'stable', pr: 0, prSha: '', auto: true };
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -40,6 +46,7 @@ export function normalizeUpdates(v: unknown): UpdateSettings {
   return {
     channel: channel === 'pr' && !pr ? 'stable' : channel,
     pr,
+    prSha: channel === 'pr' && typeof src.prSha === 'string' && /^[0-9a-f]{40}$/.test(src.prSha) ? src.prSha : '',
     auto: typeof src.auto === 'boolean' ? src.auto : DEFAULT_UPDATES.auto,
   };
 }
@@ -262,13 +269,15 @@ export type Decision =
   | { action: 'none'; reason: string }
   | { action: 'install'; remote: Remote; reason: string }
   | { action: 'relabel'; remote: Remote; reason: string }
+  /** A pull request moved past the commit you approved: ask before installing it. */
+  | { action: 'approve'; remote: Remote; reason: string }
   | { action: 'builtin'; reason: string };
 
 /**
  * Compares what's installed with what the channel offers.
  * remote is null for the stable channel when there are no releases yet.
  */
-export function decide(sel: UpdateSettings, cur: { active: Build | null; builtinVersion: string; bad: string[] }, remote: Remote | null): Decision {
+export function decide(sel: Pick<UpdateSettings, 'channel'> & Partial<UpdateSettings>, cur: { active: Build | null; builtinVersion: string; bad: string[] }, remote: Remote | null): Decision {
   const { active } = cur;
   if (sel.channel === 'stable') {
     // Stable is the newest of the latest release and the installed copy.
@@ -293,6 +302,13 @@ export function decide(sel: UpdateSettings, cur: { active: Build | null; builtin
     return { action: 'none', reason: `${r.label} is from before Claudia could update itself, so it couldn't switch back. Not installing it.` };
   }
   if (cur.bad.includes(buildId(r.sha))) return { action: 'none', reason: `${r.label} failed to start before, so Claudia won't install it by itself.` };
+  if (sel.channel === 'pr' && r.sha !== sel.prSha) {
+    return {
+      action: 'approve',
+      remote: r,
+      reason: `PR #${r.pr} has new commits since the one you approved (now ${shortSha(r.sha)}). Look at them on GitHub, then approve them here to install.`,
+    };
+  }
   return { action: 'install', remote: r, reason: `${r.label} is available.` };
 }
 

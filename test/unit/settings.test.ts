@@ -24,3 +24,16 @@ test('parseSettings returns null for broken JSON', () => {
   assert.equal(parseSettings('{nope'), null);
   assert.ok(parseSettings('{}'));
 });
+
+test("a page can't point a file setting at any file", async () => {
+  const { fileAccepted, clampForPage } = await import('../../src/main/session.ts');
+  const fonts = ['ttf', 'otf', 'woff', 'woff2'];
+  assert.equal(fileAccepted('C:\\Fonts\\Inter.TTF', fonts), true);
+  assert.equal(fileAccepted('C:\\Users\\a\\AppData\\Roaming\\Claudia\\profile\\Network\\Cookies', fonts), false);
+  assert.equal(fileAccepted('/home/a/.ssh/id_ed25519', fonts), false);
+  assert.equal(fileAccepted('/x/font.ttf', undefined), false, 'no accept list: nothing');
+  const delay = { type: 'number' as const, label: 'd', default: 3, min: 2, max: 30 };
+  assert.equal(clampForPage(delay, 0), 2);
+  assert.equal(clampForPage(delay, 99), 30);
+  assert.equal(clampForPage(delay, 'x'), 'x');
+});

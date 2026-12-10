@@ -7,7 +7,8 @@ import path from 'node:path';
 import { ipcMain, net, protocol, session } from 'electron';
 import { pathToFileURL } from 'node:url';
 import { log } from './log.ts';
-import { configFor, pluginHost, pluginStorage } from './pluginHost.ts';
+import { configFor, isEnabled, pluginHost, pluginStorage } from './pluginHost.ts';
+import type { Setting } from '../shared/settings.ts';
 import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
 
@@ -36,6 +37,18 @@ export function registerScheme() {
       privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true, stream: true },
     },
   ]);
+}
+
+/** A file setting's path has one of the extensions it accepts (none listed: nothing is accepted). */
+export function fileAccepted(file: string, accept: string[] | undefined): boolean {
+  const ext = path.extname(file).replace(/^\./, '').toLowerCase();
+  return !!ext && !!accept?.some((a) => a.replace(/^\./, '').toLowerCase() === ext);
+}
+
+/** A number setting changed from a page stays inside the range Settings allows. */
+export function clampForPage(setting: Setting, value: unknown): unknown {
+  if (setting.type !== 'number' || typeof value !== 'number' || !Number.isFinite(value)) return value;
+  return Math.min(setting.max ?? Infinity, Math.max(setting.min ?? -Infinity, value));
 }
 
 const userFiles = new Map<string, string>();
@@ -157,9 +170,13 @@ export function setupSession(opts: {
   ipcMain.handle('claudia:setting-set', (e, id: unknown, key: unknown, value: unknown) => {
     if (!fromClaudePage(e) || typeof id !== 'string' || typeof key !== 'string') return;
     const meta = pluginHost.metas().find((m) => m.id === id);
-    // Pages may change their own plugin's declared settings, not turn plugins on or off.
+    // Pages may change their own plugin's declared settings, not turn plugins on or off,
+    // and never a file setting: that's a path on this computer, which claudia:user-file
+    // would then serve. Files are picked in Claudia Settings only.
     if (!meta || !Object.hasOwn(meta.settings, key)) return;
-    settingsStore.setPlugin(id, key, value);
+    const setting = meta.settings[key]!;
+    if (setting.type === 'file') return;
+    settingsStore.setPlugin(id, key, clampForPage(setting, value));
   });
 
   ipcMain.on('claudia:open-settings', (e) => {
@@ -178,8 +195,10 @@ export function setupSession(opts: {
     // A plugin's 'file' setting (e.g. a font) → URL the page can load.
     if (!fromClaudePage(e) || typeof id !== 'string' || typeof key !== 'string') return null;
     const meta = pluginHost.metas().find((m) => m.id === id);
-    if (meta?.settings[key]?.type !== 'file') return null;
+    const setting = meta?.settings[key];
+    if (setting?.type !== 'file' || !isEnabled(id)) return null;
     const file = configFor(id)[key];
-    return typeof file === 'string' && file && fs.existsSync(file) ? shareUserFile(file) : null;
+    if (typeof file !== 'string' || !file || !fileAccepted(file, setting.accept) || !fs.existsSync(file)) return null;
+    return shareUserFile(file);
   });
 }

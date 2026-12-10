@@ -82,6 +82,18 @@ if ($changed -gt 0) {
 `;
 }
 
+/** The script's last line, or null when it didn't get that far. */
+export function parseShortcutResult(out: string): { changed: number; failed: number } | null {
+  const last = out.trim().split(/\r?\n/).pop() ?? '';
+  try {
+    const r = JSON.parse(last) as { changed?: unknown; failed?: unknown };
+    if (typeof r?.changed !== 'number' || typeof r.failed !== 'number') return null;
+    return { changed: r.changed, failed: r.failed };
+  } catch {
+    return null;
+  }
+}
+
 type Marker = { icon: string; installedAt: string };
 
 const iconsDir = () => path.join(paths.home, 'icons');
@@ -137,9 +149,13 @@ async function sync() {
   running = true;
   try {
     const out = await powershell(shortcutScript(process.execPath, target, CLAUDIA_AUMID), 90_000);
-    const result = JSON.parse(out.split(/\r?\n/).pop() || '{}') as { changed?: number; failed?: number };
-    log.info(`shortcut icons: ${result.changed ?? 0} changed, ${result.failed ?? 0} failed → ${marker.icon}`);
-    if (!result.failed) {
+    const result = parseShortcutResult(out);
+    if (!result) {
+      // PowerShell didn't run, timed out or broke before the end: try again next start.
+      return log.warn(`shortcut icons: no result from PowerShell (${JSON.stringify(out.slice(-200))}); will retry`);
+    }
+    log.info(`shortcut icons: ${result.changed} changed, ${result.failed} failed → ${marker.icon}`);
+    if (result.failed === 0) {
       fs.writeFileSync(markerFile(), JSON.stringify(marker));
       // Older copies no shortcut points at any more.
       for (const f of fs.readdirSync(iconsDir())) {

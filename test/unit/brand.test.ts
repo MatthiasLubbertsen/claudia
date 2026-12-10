@@ -97,3 +97,23 @@ test('every design has its files, in every size', () => {
   // The installer gives Claudia.exe this one.
   assert.match(fs.readFileSync(path.join(process.env.CLAUDIA_ROOT!, 'install.ps1'), 'utf8'), /assets\\brand\\icons\\claudia-dark\.ico/);
 });
+
+test("fuses: Claudia.exe gets the official Claude's fuses", async () => {
+  const { CLAUDIA_FUSES, readFuses, setFuses } = await import('../../src/brand/fuses.ts');
+  const enc = new TextEncoder();
+  // Stock Electron: RunAsNode on, cookie encryption off, NODE_OPTIONS on, inspect on, then more fuses.
+  const exe = new Uint8Array([...enc.encode('MZ junk dL7pKGdnNz79'), ...enc.encode('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX'), 1, 9, ...enc.encode('101101r10'), 0, 0]);
+  assert.deepEqual(readFuses(exe), {
+    RunAsNode: true,
+    EnableCookieEncryption: false,
+    EnableNodeOptionsEnvironmentVariable: true,
+    EnableNodeCliInspectArguments: true,
+  });
+  const before = exe.slice();
+  setFuses(exe, CLAUDIA_FUSES);
+  assert.deepEqual(readFuses(exe), CLAUDIA_FUSES);
+  assert.equal(exe.length, before.length);
+  const changed = [...exe.keys()].filter((i) => exe[i] !== before[i]);
+  assert.equal(changed.length, 4, 'only the four fuse bytes change');
+  assert.throws(() => readFuses(enc.encode('no wire here')), /no fuse wire/);
+});

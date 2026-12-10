@@ -10,7 +10,10 @@
                       works from the installed copy, no Claudia folder needed
     -RestoreHandler   give claude:// links back to the official Claude app
     -Uninstall        remove Claudia (keeps your settings and login; add -Purge to wipe them)
-    -Target <dir>     install somewhere else (default %LOCALAPPDATA%\Claudia)
+    -Target <dir>     install somewhere else (default %LOCALAPPDATA%\Claudia; when this
+                      script is the installed copy, the folder it's in). The folder
+                      has to be empty, missing or an earlier Claudia: nothing else is
+                      ever moved or deleted.
     -NoLaunch         don't start Claudia at the end
     -Background       (with -Repair; Claudia uses this) repair without a window, then start
                       Claudia's "Claudia is fixed" notice instead of Claudia itself
@@ -29,7 +32,7 @@ param(
   [switch]$Repair,
   [switch]$NoLaunch,
   [switch]$Background,
-  [string]$Target = (Join-Path $env:LOCALAPPDATA 'Claudia'),
+  [string]$Target,
   # For unusual installs: the folder that holds Claude's app.asar.
   [string]$ClaudeResources
 )
@@ -37,6 +40,13 @@ param(
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 $ScriptPath = $PSCommandPath
 $ScriptDir = $PSScriptRoot
+# The installed copy of this script (next to Claudia.exe) works on the folder it's in, so
+# Repair, uninstalling from Windows Settings and Claudia's own background repair all
+# find a Claudia installed with -Target, even from shortcuts made before -Target was passed.
+if (-not $Target) {
+  $Target = if ($ScriptDir -and (Test-Path -LiteralPath (Join-Path $ScriptDir 'claudia-install.json'))) { $ScriptDir } else { Join-Path $env:LOCALAPPDATA 'Claudia' }
+}
+$Target = [IO.Path]::GetFullPath($Target).TrimEnd('\')
 $DataDir = Join-Path $env:APPDATA 'Claudia'
 $CacheDir = Join-Path $env:LOCALAPPDATA 'Claudia-cache'
 $AppUserModelId = 'Claudia.Claudia'
@@ -85,6 +95,22 @@ function Get-File([string]$url, [string]$dest, [string]$label) {
     if ($resp) { $resp.Close() }
   }
   Move-Item -Force $tmp $dest
+}
+
+# A folder an earlier install.ps1 made: the only kind -Uninstall deletes or an install replaces.
+function Test-ClaudiaFolder([string]$dir) {
+  if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $false }
+  if (Test-Path -LiteralPath (Join-Path $dir 'claudia-install.json')) { return $true }
+  (Test-Path -LiteralPath (Join-Path $dir 'Claudia.exe')) -and (Test-Path -LiteralPath (Join-Path $dir 'resources\app\main.js'))
+}
+
+# -Target must be missing, empty or Claudia's own; never a folder with other things in it.
+function Assert-InstallTarget {
+  if (-not (Test-Path -LiteralPath $Target)) { return }
+  if (-not (Test-Path -LiteralPath $Target -PathType Container)) { Die "$Target is a file, not a folder" }
+  if (Test-ClaudiaFolder $Target) { return }
+  if (@(Get-ChildItem -LiteralPath $Target -Force -EA SilentlyContinue).Count -eq 0) { return }
+  Die "$Target already has other files in it and isn't a Claudia folder. Pick an empty or new folder with -Target; Claudia replaces everything in the folder it's installed to."
 }
 
 function Reg([string]$key, [hashtable]$vals) {
@@ -213,7 +239,7 @@ function Get-ElectronZip([string]$version, [string]$arch) {
     if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -eq $want) { Info "using cached $name"; return $zip }
     Remove-Item $zip -Force
   }
-  Step "Downloading Electron $version ($arch, about 110 MB)"
+  Step "Downloading Electron $version ($arch, about 150 MB)"
   try { Get-File "$base/$name" $zip "Downloading $name" }
   catch { Die "could not download Electron ($($_.Exception.Message))" }
   $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
@@ -231,8 +257,9 @@ function ConvertTo-ProcessArgument([string]$s) {
   '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
 }
 
-# Runs an Electron exe as plain Node (ELECTRON_RUN_AS_NODE), without a window.
-function Invoke-AsNode([string]$exe, [string[]]$arguments) {
+# Runs an Electron exe as plain Node (ELECTRON_RUN_AS_NODE), without a window. Gives up
+# (and kills it) after $timeoutSec, so a hung script or antivirus scan can't freeze the install.
+function Invoke-AsNode([string]$exe, [string[]]$arguments, [int]$timeoutSec = 120) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = $exe
   $psi.Arguments = (@($arguments) | ForEach-Object { ConvertTo-ProcessArgument $_ }) -join ' '
@@ -243,15 +270,25 @@ function Invoke-AsNode([string]$exe, [string[]]$arguments) {
   $psi.EnvironmentVariables['ELECTRON_RUN_AS_NODE'] = '1'
   $p = [System.Diagnostics.Process]::Start($psi)
   $err = $p.StandardError.ReadToEndAsync()
-  $out = $p.StandardOutput.ReadToEnd()
-  $p.WaitForExit()
-  [pscustomobject]@{ Code = $p.ExitCode; Out = $out.Trim(); Err = $err.Result.Trim() }
+  $out = $p.StandardOutput.ReadToEndAsync()
+  if (-not $p.WaitForExit($timeoutSec * 1000)) {
+    try { $p.Kill() } catch {}
+    throw "$(Split-Path $exe -Leaf) didn't finish in $timeoutSec seconds"
+  }
+  $p.WaitForExit() # flushes the output readers
+  [pscustomobject]@{ Code = $p.ExitCode; Out = $out.Result.Trim(); Err = $err.Result.Trim() }
 }
 
 # Windows names an app after its exe's version info (Task Manager, the "open with"
 # picker, the taskbar) and shows the exe's own icon. electron.exe says "Electron", so
 # app\brand.js, run by that same exe as Node, writes Claudia.exe with Claudia's name
-# and icon. It's cosmetic: if anything goes wrong, Claudia.exe is plain Electron.
+# and icon. That part is cosmetic: if it goes wrong, Claudia.exe is plain Electron.
+#
+# Then brand.js sets Claudia.exe's fuses like the official claude.exe: cookie encryption
+# on (so the claude.ai login in Claudia's profile is encrypted with Windows' DPAPI), and
+# RunAsNode, NODE_OPTIONS and --inspect off. That runs after the as-Node check, which
+# needs RunAsNode. Cookie encryption can't be undone: once Claudia stored its cookies
+# encrypted, a Claudia.exe without it can't read them and you sign in again.
 function New-ClaudiaExe([string]$electronExe, [string]$appDir) {
   $claudiaExe = Join-Path (Split-Path $electronExe) 'Claudia.exe'
   $brandJs = Join-Path $appDir 'brand.js'
@@ -271,7 +308,25 @@ function New-ClaudiaExe([string]$electronExe, [string]$appDir) {
       Remove-Item $claudiaExe -Force -EA SilentlyContinue
     }
   }
-  if ($branded) { Remove-Item $electronExe -Force } else { Rename-Item $electronExe 'Claudia.exe' }
+  if (-not $branded) { Copy-Item $electronExe $claudiaExe -Force }
+  if (Test-Path $brandJs) {
+    try {
+      # Run by electron.exe (still stock), never by the exe it changes.
+      $r = Invoke-AsNode $electronExe @($brandJs, '--fuses', $claudiaExe)
+      if ($r.Code -ne 0) { throw "$($r.Err) $($r.Out)".Trim() }
+      $read = Invoke-AsNode $electronExe @($brandJs, '--read', $claudiaExe)
+      $f = ($read.Out | ConvertFrom-Json).fuses
+      if (-not $f -or $f.RunAsNode -or -not $f.EnableCookieEncryption -or $f.EnableNodeOptionsEnvironmentVariable -or $f.EnableNodeCliInspectArguments) {
+        throw "the fuses didn't stick ($($read.Out))"
+      }
+      Info 'locked Claudia.exe down like Claude (encrypted cookies; no run-as-Node, NODE_OPTIONS or --inspect)'
+    } catch {
+      Warn "couldn't set Claudia.exe's fuses, so its login cookie isn't encrypted ($($_.Exception.Message)). If an earlier Claudia had them set, you'll need to sign in to Claude again."
+    }
+  } else {
+    Warn "no brand.js, so Claudia.exe keeps Electron's default fuses (login cookie not encrypted)"
+  }
+  Remove-Item $electronExe -Force
 }
 
 # ---------------------------------------------------------------- Windows integration
@@ -415,7 +470,7 @@ function Register-Uninstaller([string]$exe, [string]$icon, [string]$version) {
     Publisher = 'Claudia (unofficial, not by Anthropic)'
     InstallLocation = $Target
     DisplayIcon = $(if ($icon -and (Test-Path $icon)) { $icon } else { "$exe,0" })
-    UninstallString = "`"$ps`" -NoProfile -ExecutionPolicy Bypass -File `"$script`" -Uninstall"
+    UninstallString = "`"$ps`" -NoProfile -ExecutionPolicy Bypass -File `"$script`" -Uninstall -Target `"$Target`""
     NoModify = 1
     NoRepair = 1
   }
@@ -467,6 +522,7 @@ function Get-AppSource {
 }
 
 function Install-Claudia {
+  Assert-InstallTarget
   Step 'Looking for Claude'
   $claude = Find-Claude
   if (-not $claude) { Die 'Claude Desktop is not installed. Install it from https://claude.ai/download (or the Microsoft Store), start it once, then rerun this.' }
@@ -510,18 +566,21 @@ function Install-Claudia {
     throw
   }
 
-  Stop-Claudia
   $backup = $null
-  if (Test-Path $Target) {
-    $backup = "$Target.previous-" + [Guid]::NewGuid().ToString('N')
-    Move-Item $Target $backup
-  }
   try {
-    Move-Item $stage $Target
+    Assert-InstallTarget # again: it may have changed during the download
+    Stop-Claudia
+    if (Test-Path -LiteralPath $Target) {
+      $backup = "$Target.previous-" + [Guid]::NewGuid().ToString('N')
+      Move-Item -LiteralPath $Target $backup
+    }
+    Move-Item -LiteralPath $stage $Target
   } catch {
-    if ($backup) { Move-Item $backup $Target }
-    Remove-Item $stage -Recurse -Force -EA SilentlyContinue
-    Die "couldn't replace $Target (is Claudia still running?): $($_.Exception.Message)"
+    $why = $_.Exception.Message
+    if ($backup -and (Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $Target)) { Move-Item -LiteralPath $backup $Target -EA SilentlyContinue }
+    Remove-Item -LiteralPath $stage -Recurse -Force -EA SilentlyContinue
+    if ($_.Exception.Data['ClaudiaDie']) { throw }
+    Die "couldn't replace $Target (is Claudia still running?): $why"
   }
   if ($backup) {
     # Claudia's downloaded updates (versions\) survive a Repair. A fresh install from a
@@ -560,7 +619,7 @@ function Install-Claudia {
   Step 'Creating shortcuts'
   foreach ($lnk in $MainShortcuts) { New-Shortcut $lnk $exe '' $icon 'Claude with themes and plugins' $AppUserModelId }
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  New-Shortcut $RepairShortcut $ps "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'install.ps1')`" -Repair" $icon 'Fetch the Electron that matches Claude after a Claude update' ''
+  New-Shortcut $RepairShortcut $ps "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'install.ps1')`" -Repair -Target `"$Target`"" $icon 'Fetch the Electron that matches Claude after a Claude update' ''
   Register-Uninstaller $exe $icon $appVersion
 
   if ($Background) {
@@ -582,7 +641,7 @@ function Install-Claudia {
   Write-Host '- Claudia keeps its own login: sign in to Claude once in Claudia.'
   Write-Host '- Settings: Claudia menu (Alt shows the menu bar) -> Claudia Settings, or Ctrl+Shift+, in the window.'
   Write-Host "- After a Claude update, if Claudia opens plain Claude instead: Start menu -> 'Repair Claudia'."
-  Write-Host "- Uninstall: Windows Settings -> Apps -> Claudia, or: powershell -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'install.ps1')`" -Uninstall"
+  Write-Host "- Uninstall: Windows Settings -> Apps -> Claudia, or: powershell -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'install.ps1')`" -Uninstall -Target `"$Target`""
 }
 
 function Invoke-RestoreHandler {
@@ -595,13 +654,17 @@ function Invoke-RestoreHandler {
 
 function Invoke-Uninstall {
   Step 'Uninstalling Claudia'
+  $removeFolder = Test-ClaudiaFolder $Target
+  if (-not $removeFolder -and (Test-Path -LiteralPath $Target)) {
+    Die "$Target isn't a Claudia folder (no Claudia.exe and claudia-install.json in it), so it's left alone. Pass the folder Claudia is installed in with -Target."
+  }
   Stop-Claudia
   Unregister-Links
   Restore-OfficialLinks | Out-Null
   $MainShortcuts + @($RepairShortcut) | ForEach-Object { Remove-Item $_ -Force -EA SilentlyContinue }
   Remove-Item $UninstallKey -Recurse -Force -EA SilentlyContinue
   Clear-NameCache (Join-Path $Target 'Claudia.exe')
-  Remove-Item $Target -Recurse -Force -EA SilentlyContinue
+  if ($removeFolder) { Remove-Item -LiteralPath $Target -Recurse -Force -EA SilentlyContinue }
   Info "removed $Target, the shortcuts and the claude:// link"
   if ($Purge) {
     Remove-Item $DataDir, $CacheDir -Recurse -Force -EA SilentlyContinue

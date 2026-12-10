@@ -3,15 +3,31 @@
 // same "please close" installers use: Claude gets a session-end event and quits through
 // its own quit path. Nothing is ever force-killed; if Claude says no, it stays open.
 
+import fs from 'node:fs';
 import path from 'node:path';
 import type { ClaudeInstall } from './claudeFinder.ts';
 import { log } from './log.ts';
 import { powershell, psString as psQuote } from './powershell.ts';
 
 /** The exe(s) official Claude runs as. Only processes started from these count. */
-export function officialExes(claude: ClaudeInstall | null): string[] {
-  if (!claude?.exe || process.platform !== 'win32') return [];
-  return [path.resolve(claude.exe)];
+export function officialExes(
+  claude: ClaudeInstall | null,
+  readdir = (d: string) => fs.readdirSync(d),
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (!claude?.exe || platform !== 'win32') return [];
+  const p = platform === process.platform ? path : path.win32;
+  const exes = new Set([p.resolve(claude.exe)]);
+  // Squirrel: claude.exe at the install root is only a stub that starts
+  // app-x.y.z\claude.exe and exits; that one is what keeps running.
+  if (claude.kind === 'squirrel') {
+    exes.add(p.resolve(p.dirname(claude.resources), 'claude.exe'));
+    const root = p.dirname(p.dirname(claude.resources));
+    try {
+      for (const d of readdir(root)) if (/^app-[\d.]+$/.test(d)) exes.add(p.resolve(root, d, 'claude.exe'));
+    } catch {}
+  }
+  return [...exes];
 }
 
 // Claude's main process: its exe, without Chromium's --type= (renderers, GPU, utilities).

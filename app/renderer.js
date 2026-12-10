@@ -1475,7 +1475,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
 
   // src/shared/updates.ts
-  var DEFAULT_UPDATES = { channel: "stable", pr: 0, auto: true };
+  var DEFAULT_UPDATES = { channel: "stable", pr: 0, prSha: "", auto: true };
 
   // src/shared/settings.ts
   var DEFAULT_SETTINGS = {

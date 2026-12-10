@@ -23,7 +23,7 @@ import { allowedOrigin, registerScheme, setupSession } from './session.ts';
 import { openSettingsWindow, setupSettingsWindow } from './settingsWindow.ts';
 import { settingsStore } from './settingsStore.ts';
 import { setBuiltinThemes } from './themesStore.ts';
-import { initUpdater, startUpdateChecks } from './updaterApp.ts';
+import { confirmBuild, initUpdater, startUpdateChecks } from './updaterApp.ts';
 import { metas, mains } from 'claudia:plugins/main';
 import builtinThemes from 'claudia:themes';
 
@@ -116,7 +116,8 @@ function main() {
   }
 
   try {
-    startMcpSync();
+    const mcp = startMcpSync();
+    app.once('will-quit', () => mcp.stop());
   } catch (e) {
     log.warn('MCP config sync did not start:', e);
   }
@@ -129,9 +130,12 @@ function main() {
   registerScheme();
 
   // Count this launch as an attempt once we know we are the main instance;
-  // reaching claude.ai (or a minute without dying) counts as success.
+  // reaching claude.ai (or a minute without dying) counts as success here. Only
+  // reaching claude.ai confirms a downloaded update, though: a build that runs but
+  // never gets a claude.ai page up (a white screen) must still roll back.
   let succeeded = false;
-  const succeed = (why: string) => {
+  const succeed = (why: string, reachedClaude: boolean) => {
+    if (reachedClaude) confirmBuild();
     if (succeeded) return;
     succeeded = true;
     writeState({ boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: 0, at: Date.now() } });
@@ -189,7 +193,7 @@ function main() {
       writeState({
         boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: (same ? prev.attempts : 0) + 1, at: Date.now() },
       });
-      setTimeout(() => succeed('still running after a minute'), 60_000).unref();
+      setTimeout(() => succeed('still running after a minute', false), 60_000).unref();
       setTimeout(() => {
         if (!succeeded && earlyError && BrowserWindow.getAllWindows().length === 0) {
           failSafe('no-window', `Claude did not open a window and threw: ${String(earlyError)}`, claude);
@@ -203,7 +207,7 @@ function main() {
         claudiaVersion: CLAUDIA_VERSION,
         safeMode,
         openSettings,
-        onPageBoot: () => succeed('claude.ai loaded'),
+        onPageBoot: () => succeed('claude.ai loaded', true),
       });
       setupSettingsWindow({
         appDir,

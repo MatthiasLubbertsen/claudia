@@ -82,16 +82,41 @@ function writeServers(file: string, current: Json | null, servers: unknown) {
 export type McpSync = { official: string; local: string; stop(): void };
 
 /**
+ * Note: this does write the official Claude's claude_desktop_config.json (its
+ * mcpServers section only, and only when the file already exists).
+ *
  * Keeps the "mcpServers" section of claude_desktop_config.json the same in the
  * official profile and Claudia's. Only that section: the rest of the file holds
- * each app's own preferences and must stay separate. The official side wins at
- * launch; after that, whichever side changes is copied to the other. The
+ * each app's own preferences and must stay separate. Whichever side changed since
+ * the last sync (remembered across restarts) is copied to the other; if both did, the
+ * official side wins. The
  * official file is never created by Claudia, only updated.
  */
-export function startMcpSync(officialOverride?: string): McpSync {
+export function startMcpSync(officialOverride?: string, stateFile = path.join(paths.home, 'mcp-sync.json')): McpSync {
   const official = officialOverride || officialConfigCandidates()[0]!;
   const local = path.join(paths.profile, CONFIG_NAME);
-  let last: string | null = null;
+  // What both sides held after the last sync, kept across restarts. Without it an edit
+  // made in Claudia right before it quit (inside the 2 s poll) looks like a stale copy
+  // at the next launch and the official side overwrites it.
+  const loadLast = (): string | null => {
+    try {
+      const v = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+      return v && v.official === official && typeof v.last === 'string' ? v.last : null;
+    } catch {
+      return null;
+    }
+  };
+  let last: string | null = loadLast();
+  const remember = (value: string) => {
+    if (value === last) return;
+    last = value;
+    try {
+      fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+      fs.writeFileSync(stateFile, JSON.stringify({ official, last: value }) + '\n');
+    } catch (e) {
+      log.warn('could not save the MCP sync state:', e);
+    }
+  };
 
   const sync = (why: string) => {
     const o = readJson(official);
@@ -102,22 +127,24 @@ export function startMcpSync(officialOverride?: string): McpSync {
     const co = canon(os);
     const cl = canon(ls);
     if (co === cl) {
-      last = co;
+      remember(co);
       return;
     }
     if (o === null) {
-      last = cl; // no official config file: nothing to sync with
+      remember(cl); // no official config file: nothing to sync with
       return;
     }
     try {
       if (last === null || co !== last) {
-        // Launch, or the official side changed: official → Claudia.
+        // First sync ever, or the official side changed: official → Claudia. (Both
+        // changed while apart: the official side wins, as before.)
         writeServers(local, l, os);
-        last = co;
+        remember(co);
         log.info(`MCP servers synced official → Claudia (${why})`);
       } else {
+        // Only Claudia's side changed since the last sync, even if that was last session.
         writeServers(official, o, ls);
-        last = cl;
+        remember(cl);
         log.info(`MCP servers synced Claudia → official (${why})`);
       }
     } catch (e) {
@@ -140,6 +167,7 @@ export function startMcpSync(officialOverride?: string): McpSync {
     stop() {
       fs.unwatchFile(official, listener);
       fs.unwatchFile(local, listener);
+      sync('quit'); // an edit made within the last poll
     },
   };
 }

@@ -20,7 +20,7 @@ Claude app keeps working, and keeps updating, right next to it.
 3. Double-click **`install.cmd`** in the extracted folder, not inside the zip.
    - If something goes wrong, the window stays open with the reason. Send that along.
    - Or run this in PowerShell: `powershell -ExecutionPolicy Bypass -File install.ps1`
-   - The first install downloads the matching Electron from GitHub (about 110 MB). The
+   - The first install downloads the matching Electron from GitHub (about 150 MB). The
      download is checked against Electron's published SHA-256 sums.
 4. Claudia opens. **Sign in to Claude once.** Claudia keeps its own login, separate from
    the official app, and never copies or reads the official app's login.
@@ -38,7 +38,7 @@ Add these after `install.cmd` or `install.ps1`:
 | `-Repair` | Download the Electron that matches Claude again (needed after some Claude updates). |
 | `-Uninstall` | Remove Claudia. Keeps your settings and Claudia's login. |
 | `-Uninstall -Purge` | Remove Claudia and its settings and login. |
-| `-Target <folder>` | Install somewhere other than `%LOCALAPPDATA%\Claudia`. |
+| `-Target <folder>` | Install somewhere other than `%LOCALAPPDATA%\Claudia`. The folder must be new, empty or an earlier Claudia; Repair and uninstall remember it. |
 | `-NoLaunch` | Don't start Claudia when the installer is done. |
 
 ### Where things go
@@ -68,7 +68,7 @@ Claude app is never touched and gets `claude://` links back.
   Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
   **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. From there you
   can turn plugins on and off, pick a theme, and choose who opens `claude://` links.
-- **App Icon:** Claudia Settings → **App Icon**. Pick Claudia's spark (light, dark,
+- **App Icon:** Claudia Settings → **App Icon**. Pick Claudia's C-and-sparkle icon (light, dark,
   inverted or pride), Claude's own icon, or a picture of yours (right-click it to remove
   it). It changes the taskbar, Alt+Tab and, if you like, the tray. Light or dark can follow
   your taskbar.
@@ -83,11 +83,11 @@ Claude app is never touched and gets `claude://` links back.
 | Plugin | Default | What it does |
 | --- | --- | --- |
 | **Themes** | on | Recolors Claude. Ships Catppuccin (Latte, Frappé, Macchiato, Mocha, and one that follows light/dark), Nord, Nord Light, Gruvbox Dark/Light and AMOLED. Themes look the same in light and dark mode. |
-| **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's spark in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
+| **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's C-and-sparkle in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
 | **Tabs** | on | A tab bar above the chat, as soon as two chats are open (or always, in its settings). To open a chat in a new tab: middle-click it in the sidebar, or right-click it → **Open in New Tab**. Close with ×, middle-click or Ctrl+W. Drag to reorder, Ctrl+Tab to cycle. Open tabs are remembered. Switching tabs uses Claude's own navigation, so nothing reloads and local MCP servers stay connected. |
 | **Open in New Window** | on | Right-click a claude.ai chat in the sidebar (or use its **…** button) → **Open in New Window**, to keep two chats side by side. |
 | **Custom Fonts** | off | Any installed font, or a font file, for the interface, Claude's replies and code. Plus a text size. |
-| **Auto Send** | off | When a `claude://claude.ai/new?q=…` link opens a new chat with a prompt, Claudia sends it after a short countdown (3 s by default). Typing or clicking in the box cancels it. Only link prompts, never anything else. |
+| **Auto Send** | off | When a `claude://claude.ai/new?q=…` link opens a new chat with a prompt, Claudia sends it after a short countdown (3 s by default, never under 2 s; prompts over 2,000 characters are left for you to send). Typing or clicking in the box cancels it. Only link prompts, never anything else. |
 | **Slim Composer** | off | Hides the "Claude is AI and can make mistakes" line, makes the chat column wider, and caps how tall the message box grows. |
 | **Streamer Mode** | off | Blurs chat titles, your name and (optionally) the whole conversation. It also hides the window title and the text of desktop notifications. Toggle it with **Ctrl+Shift+Alt+H**, which works even while Zoom or Teams is in front. |
 | **No Upsell** | off | Hides upgrade buttons and promos for other Anthropic products. Usage-limit warnings and the Upgrade button in Settings stay. |
@@ -110,7 +110,7 @@ Claude app is never touched and gets `claude://` links back.
 - If an update moved Claude to a new Electron version, Claudia tells you on the next start
   and asks what to do:
   - **Use Claude now** (the default): the official Claude opens right away, and Claudia
-    downloads the matching Electron in the background (about 110 MB). When it's done, a
+    downloads the matching Electron in the background (about 150 MB). When it's done, a
     **Claudia is fixed** notification and a tray icon show up. Click either one when
     you're done: Claudia asks the official Claude to close (the same polite request
     installers use; Claude is never force-closed) and opens Claudia, with your tabs back.
@@ -139,8 +139,10 @@ Everything is in **Claudia Settings → Updates**.
     Until there's a release newer than what you installed, you stay on what you installed.
   - **Latest main**: everything merged into `main`, as soon as it lands.
   - **Pull request**: type a PR number and click **Look up**. Claudia shows the PR's title,
-    author and state, and warns you before you click **Switch to PR #…**. New commits on
-    that PR are picked up like any update. **Back to stable** takes you off it again.
+    author and state, and warns you before you click **Switch to PR #…**. Switching installs
+    exactly the commit you looked at. When someone pushes new commits to that PR (forks
+    included), nothing is downloaded: the Updates page shows **See the new commits** and
+    **Approve and download**, and only that click installs them. **Back to stable** takes you off it again.
 - **When:** Claudia checks when it starts and every 6 hours, or when you click **Check
   now**. Turn off **Download updates by themselves** to only get told.
 - **Applying:** a download is used from the next start. Claude shows a toast with
@@ -148,7 +150,8 @@ Everything is in **Claudia Settings → Updates**.
 - **What it touches:** only Claudia's own files (the repo's `app/` folder), downloaded into
   `%LOCALAPPDATA%\Claudia\versions`. Every file is checked against the hash GitHub lists for
   it. Claude itself, its updates and your settings are never touched.
-- **If an update is broken:** a build that can't reach claude.ai in 3 starts is dropped, and
+- **If an update is broken:** a build that can't reach claude.ai in 3 starts is dropped
+  (running for a minute doesn't count: only a claude.ai page loading confirms a build), and
   Claudia goes back to the version before it and tells you on the Updates page. A build
   that doesn't load at all is dropped on the spot. Dropped builds aren't installed again
   by themselves. Claudia refuses PRs that are too old to update themselves, since you
@@ -182,11 +185,21 @@ By default Claudia opens `claude://` links, so links like "Open in Claude" land 
   the normal claude.ai page, exactly as if you were using it. Auto Send only presses
   Send for a prompt that came from a `claude://` link you opened. It's off by default and
   you can cancel it.
+- **Your login on disk:** Claudia.exe has the same Electron fuses as the official
+  claude.exe: cookie encryption on (your claude.ai session in `%APPDATA%\Claudia\profile`
+  is encrypted with Windows' DPAPI), and run-as-Node, `NODE_OPTIONS` and `--inspect` off.
+  Cookie encryption is one-way: if a later install can't set the fuses (it warns), you
+  sign in again.
 - **Local MCP servers:** Claude starts them in its own main process, which Claudia leaves
-  alone. Claudia keeps `claude_desktop_config.json` in sync both ways between the official
-  app and Claudia, so a server you add in either app shows up in both.
-- **Updates and the official app:** Claudia never changes Claude's files, its updater or its
-  data folder.
+  alone. Claudia keeps the `mcpServers` section of `claude_desktop_config.json` in sync
+  both ways between the official app and Claudia, so a server you add in either app shows
+  up in both. **This is the one thing Claudia writes in Claude's data folder:** only that
+  section of that file, and only if the file already exists.
+- **Updates and the official app:** Claudia never changes Claude's files or its updater,
+  and nothing in Claude's data folder besides the MCP section above.
+- **Pages can't pick files:** a claude.ai page can change its plugins' settings, but never
+  a file setting (like Custom Fonts' font file); those are picked in Claudia Settings only,
+  must have an accepted extension and are only served while the plugin is on.
 
 ## What's fragile or broken
 
@@ -208,7 +221,7 @@ Read this before you rely on Claudia for something important.
   machine. Auto Send, Open in New Window, No Upsell and Streamer Mode on claude.ai pages
   are untested against a real account. No Upsell's selectors come from Claude's own
   frontend code and were only checked on fake elements.
-- **The App Icon on Windows.** Window titles, window and tray icons and the App Icon page
+- **The App Icon on Windows. Test this first.** Window titles, window and tray icons and the App Icon page
   ran on Linux. Updating pinned and Start menu shortcuts only ran in PowerShell 7 on Linux
   against fake shortcuts. If a pinned Claudia keeps its old icon, unpin it and pin it again.
 
@@ -290,8 +303,8 @@ npm run typecheck
 - Built on the ideas and structure of [Slick](https://github.com/3kh0/slick) by
   [3kh0](https://github.com/3kh0) (GPL-3.0): the "bring your own Electron" loader, the
   plugin layout, the installer approach, ChatTabs (the base for Tabs), the oneko port, and
-  Custom App Icon (the idea and layout of the App Icon page). Claudia's spark is a riff on
-  Claude's, the way Slick's icon riffs on Slack's.
+  Custom App Icon (the idea and layout of the App Icon page). Claudia's icon (a C with a
+  sparkle) is its own; Anthropic's logo is never shipped.
 - [oneko.js](https://github.com/adryd325/oneko.js) by adryd (MIT). See
   `assets/oneko/LICENSE.txt`.
 - Theme palettes: [Catppuccin](https://catppuccin.com) (MIT),

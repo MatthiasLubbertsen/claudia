@@ -86,11 +86,18 @@ export function initUpdater(opts: UpdaterAppOptions): Updater {
   return updater;
 }
 
-/** After Claude reached claude.ai: remember the build is good, then check now and then. */
+/** Claude reached claude.ai: remember this build is good (boot.js stops counting its starts). */
+export function confirmBuild() {
+  updater?.confirmStarted();
+}
+
+/**
+ * Started fine: check now and then. This doesn't confirm the build (see confirmBuild),
+ * so a broken update can still be replaced by a fixed one before it's rolled back.
+ */
 export function startUpdateChecks() {
   const u = updater;
   if (!u) return;
-  u.confirmStarted();
   setTimeout(() => {
     u.cleanup();
     void u.check();

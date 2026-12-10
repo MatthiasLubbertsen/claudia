@@ -104,7 +104,8 @@ function repairInProgress(): boolean {
 
 function runRepair(script: string, background: boolean) {
   const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...(background ? ['-NonInteractive'] : []), '-File', script, '-Repair'];
+  // -Target: the folder this Claudia runs from, which may not be the default one.
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...(background ? ['-NonInteractive'] : []), '-File', script, '-Repair', '-Target', path.dirname(script)];
   let stdio: 'ignore' | ['ignore', number, number] = 'ignore';
   if (background) {
     args.push('-Background');
@@ -136,7 +137,7 @@ function offerRepair(detail: string, claude: ClaudeInstall | null, argv: string[
       return openClaude();
     }
     const background = canRepairInBackground(script);
-    const intro = `${detail}\n\nClaudia needs the Electron that matches (about 110 MB) before it can run Claude again.`;
+    const intro = `${detail}\n\nClaudia needs the Electron that matches (about 150 MB) before it can run Claude again.`;
     // 0: repair in the background, 1: repair now (visible), 2: just open Claude.
     let choice: number;
     if (background) {

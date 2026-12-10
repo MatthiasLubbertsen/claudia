@@ -5091,11 +5091,83 @@ function brandExe(data, ico, brand) {
   return exe.generate();
 }
 
+// src/brand/fuses.ts
+var SENTINEL = new TextEncoder().encode("dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX");
+var OFF = 48;
+var ON = 49;
+var REMOVED = 114;
+var FUSES = {
+  RunAsNode: 0,
+  EnableCookieEncryption: 1,
+  EnableNodeOptionsEnvironmentVariable: 2,
+  EnableNodeCliInspectArguments: 3
+};
+var CLAUDIA_FUSES = {
+  RunAsNode: false,
+  EnableCookieEncryption: true,
+  EnableNodeOptionsEnvironmentVariable: false,
+  EnableNodeCliInspectArguments: false
+};
+function findSentinels(data) {
+  const found = [];
+  const first = SENTINEL[0];
+  outer: for (let i = data.indexOf(first); i !== -1 && i <= data.length - SENTINEL.length; i = data.indexOf(first, i + 1)) {
+    for (let j = 1; j < SENTINEL.length; j++) if (data[i + j] !== SENTINEL[j]) continue outer;
+    found.push(i);
+  }
+  return found;
+}
+function wire(data) {
+  const s = findSentinels(data);
+  if (s.length !== 1) throw new Error(s.length ? `found ${s.length} fuse wires, expected 1` : "no fuse wire in this exe (Electron 12 or newer has one)");
+  const head = s[0] + SENTINEL.length;
+  if (data[head] !== 1) throw new Error(`unknown fuse wire version ${data[head]}`);
+  return { at: head + 2, length: data[head + 1] };
+}
+function readFuses(data) {
+  const w = wire(data);
+  const out = {};
+  for (const [name, i] of Object.entries(FUSES)) {
+    const b = i < w.length ? data[w.at + i] : void 0;
+    out[name] = b === ON ? true : b === OFF ? false : null;
+  }
+  return out;
+}
+function setFuses(data, want) {
+  const w = wire(data);
+  for (const [name, value] of Object.entries(want)) {
+    const i = FUSES[name];
+    if (i >= w.length || data[w.at + i] === REMOVED) continue;
+    data[w.at + i] = value ? ON : OFF;
+  }
+}
+
 // src/brand/cli.ts
 function main() {
   const args = process.argv.slice(2);
   if (args[0] === "--read" && args[1]) {
-    process.stdout.write(JSON.stringify(readExe(import_node_fs.default.readFileSync(args[1]))) + "\n");
+    const data = import_node_fs.default.readFileSync(args[1]);
+    let fuses = null;
+    try {
+      fuses = readFuses(data);
+    } catch {
+    }
+    process.stdout.write(JSON.stringify({ ...readExe(data), fuses }) + "\n");
+    return 0;
+  }
+  if (args[0] === "--fuses" && args[1]) {
+    const dest2 = args[1];
+    const data = new Uint8Array(import_node_fs.default.readFileSync(dest2));
+    setFuses(data, CLAUDIA_FUSES);
+    const got = readFuses(data);
+    for (const [k, v] of Object.entries(CLAUDIA_FUSES)) {
+      if (got[k] !== v) throw new Error(`fuse ${k} is still ${got[k]}`);
+    }
+    const tmp2 = `${dest2}.fuses-tmp`;
+    import_node_fs.default.writeFileSync(tmp2, data);
+    import_node_fs.default.renameSync(tmp2, dest2);
+    process.stdout.write(`set fuses in ${dest2}: ${JSON.stringify(got)}
+`);
     return 0;
   }
   const [source, dest, icon] = args;

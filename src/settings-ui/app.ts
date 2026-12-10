@@ -336,7 +336,7 @@ function pullCard(p: PullInfo) {
         onclick: () => {
           prPick.open = false;
           prPick.info = null;
-          void ui.update('switch', { channel: 'pr', pr: p.number });
+          void ui.update('switch', { channel: 'pr', pr: p.number, sha: p.sha });
         },
       }, `Switch to PR #${p.number}`),
     ),
@@ -444,7 +444,11 @@ function updatesPage(): (Node | false | undefined | null)[] {
     ),
     h('div', { className: 'actions' },
       h('button', { className: 'btn', type: 'button', disabled: busy, onclick: () => void ui.update('check') }, 'Check now'),
-      u.available && u.supported && h('button', { className: 'btn primary', type: 'button', disabled: busy, onclick: () => void ui.update('install') }, `Download ${u.available.label}`),
+      u.available && u.supported && !u.needsApproval && h('button', { className: 'btn primary', type: 'button', disabled: busy, onclick: () => void ui.update('install') }, `Download ${u.available.label}`),
+      u.available && u.supported && u.needsApproval && u.available.url &&
+        h('a', { className: 'btn', href: `${u.available.url}/commits`, target: '_blank' }, 'See the new commits'),
+      u.available && u.supported && u.needsApproval &&
+        h('button', { className: 'btn primary', type: 'button', disabled: busy, onclick: () => void ui.update('approve', u.available!.sha) }, `Approve and download ${u.available.label}`),
     ),
   ];
 }
