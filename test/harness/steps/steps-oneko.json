@@ -1,0 +1,20 @@
+[
+  {"maximize": true},
+  {"waitText": "Continue"},
+  {"click": "Continue"},
+  {"wait": 4000},
+  {"plugin": "Oneko", "key": "enabled", "value": true},
+  {"wait": 1500},
+  {"eval": "(() => { const el = document.querySelector('[data-claudia-oneko]'); return el && { bg: el.style.backgroundImage.slice(0, 60), left: el.style.left, top: el.style.top }; })()"},
+  {"mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); for (let i = 0; i < 12; i++) { wc.sendInputEvent({ type: 'mouseMove', x: 300 + i * 40, y: 200 + i * 25 }); await new Promise(r => setTimeout(r, 60)); } return 'moved';"},
+  {"wait": 2500},
+  {"eval": "(() => { const el = document.querySelector('[data-claudia-oneko]'); const img = new Image(); return new Promise(r => { img.onload = () => r({ loaded: img.width + 'x' + img.height, left: el.style.left, top: el.style.top, bgPos: el.style.backgroundPosition }); img.onerror = () => r({ error: 'gif blocked', left: el.style.left }); img.src = el.style.backgroundImage.slice(5, -2); }); })()"},
+  {"shot": "oneko-1"},
+  {"mode": "dark"},
+  {"wait": 800},
+  {"shot": "oneko-2-dark"},
+  {"plugin": "Oneko", "key": "enabled", "value": false},
+  {"wait": 800},
+  {"eval": "!!document.querySelector('[data-claudia-oneko]')"},
+  {"quit": true}
+]
