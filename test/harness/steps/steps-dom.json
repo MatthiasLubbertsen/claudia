@@ -1,0 +1,20 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "(() => { const cds = [...new Set([...document.querySelectorAll('[data-cds]')].map(e => e.dataset.cds))]; const tid = [...new Set([...document.querySelectorAll('[data-testid]')].map(e => e.dataset.testid))]; const nav = document.querySelector('nav'); return { cds, tid, navCls: nav && nav.className, navParent: nav && nav.parentElement.className.slice(0,200), main: (document.querySelector('main')||{}).className, links: [...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href')).slice(0, 40), mode: document.documentElement.dataset.mode, theme: document.documentElement.dataset.theme }; })()"
+ },
+ {
+  "quit": true
+ }
+]

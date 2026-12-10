@@ -1,0 +1,41 @@
+{
+  "name": "Catppuccin (follows light/dark)",
+  "description": "Latte in light mode, Mocha in dark mode",
+  "author": "Palette by Catppuccin (MIT), github.com/catppuccin",
+  "light": {
+    "palette": {
+      "background": "#eff1f5",
+      "sidebar": "#e6e9ef",
+      "surface": "#f5f6f9",
+      "popover": "#ffffff",
+      "text": "#4c4f69",
+      "subtext": "#5c5f77",
+      "muted": "#9ca0b0",
+      "border": "#ccd0da",
+      "accent": "#8839ef",
+      "brand": "#fe640b",
+      "userMessage": "#ccd0da",
+      "danger": "#d20f39",
+      "success": "#40a02b",
+      "warning": "#df8e1d"
+    }
+  },
+  "dark": {
+    "palette": {
+      "background": "#1e1e2e",
+      "sidebar": "#181825",
+      "surface": "#181825",
+      "popover": "#313244",
+      "text": "#cdd6f4",
+      "subtext": "#bac2de",
+      "muted": "#6c7086",
+      "border": "#313244",
+      "accent": "#cba6f7",
+      "brand": "#fab387",
+      "userMessage": "#313244",
+      "danger": "#f38ba8",
+      "success": "#a6e3a1",
+      "warning": "#f9e2af"
+    }
+  }
+}

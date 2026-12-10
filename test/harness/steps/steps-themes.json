@@ -1,0 +1,95 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "Write me a hello world"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "shot": "t0-default-light"
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "catppuccin-mocha"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "({mode: document.documentElement.dataset.mode, sheets: document.adoptedStyleSheets.length, attr: document.documentElement.hasAttribute('data-claudia-theme')})"
+ },
+ {
+  "shot": "t1-mocha-light"
+ },
+ {
+  "mode": "dark"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "({mode: document.documentElement.dataset.mode})"
+ },
+ {
+  "shot": "t2-mocha-dark"
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "none"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "t3-default-dark"
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "gruvbox-light"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "t4-gruvlight-dark"
+ },
+ {
+  "mode": "light"
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "nord"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "t5-nord-light"
+ },
+ {
+  "quit": true
+ }
+]

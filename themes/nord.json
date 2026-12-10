@@ -1,0 +1,21 @@
+{
+  "name": "Nord",
+  "description": "Arctic, north-bluish (dark)",
+  "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com",
+  "palette": {
+    "background": "#2e3440",
+    "sidebar": "#272c36",
+    "surface": "#3b4252",
+    "popover": "#3b4252",
+    "text": "#eceff4",
+    "subtext": "#d8dee9",
+    "muted": "#8a93a6",
+    "border": "#434c5e",
+    "accent": "#88c0d0",
+    "brand": "#d08770",
+    "userMessage": "#3b4252",
+    "danger": "#bf616a",
+    "success": "#a3be8c",
+    "warning": "#ebcb8b"
+  }
+}

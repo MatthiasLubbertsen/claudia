@@ -1,0 +1,11 @@
+[
+ {
+  "wait": 6000
+ },
+ {
+  "eval": "({url: location.href, bridge: typeof window.__claudia, runtime: typeof window.__claudiaRuntime, sheets: document.adoptedStyleSheets.length})"
+ },
+ {
+  "quit": true
+ }
+]

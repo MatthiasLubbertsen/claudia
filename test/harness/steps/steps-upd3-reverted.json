@@ -1,0 +1,10 @@
+[
+  {"wait": 2500},
+  {"settings": true},
+  {"wait": 1500},
+  {"click": "Updates", "window": "settings", "selector": "nav button"},
+  {"wait": 1000},
+  {"shot": "u5-reverted", "window": "settings"},
+  {"eval": "document.querySelector('main').innerText.slice(0, 500)", "window": "settings"},
+  {"quit": true}
+]

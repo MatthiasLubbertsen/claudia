@@ -1,0 +1,116 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "maximize": true
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "First chat"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "+",
+  "selector": "[data-claudia-tabs] .ct-new"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "({url: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] .ct-tab')].map(t => t.textContent + (t.getAttribute('aria-selected') === 'true' ? ' *' : ''))})"
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "Second chat"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "(window.__noReload = 1, {url: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] .ct-tab')].map(t => t.textContent + (t.getAttribute('aria-selected') === 'true' ? ' *' : ''))})"
+ },
+ {
+  "shot": "tabs1-two-tabs"
+ },
+ {
+  "click": "First chat",
+  "selector": "[data-claudia-tabs] .ct-tab"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "({url: location.pathname, noReload: window.__noReload === 1, tabs: [...document.querySelectorAll('[data-claudia-tabs] .ct-tab')].map(t => t.textContent + (t.getAttribute('aria-selected') === 'true' ? ' *' : ''))})"
+ },
+ {
+  "shot": "tabs2-switched"
+ },
+ {
+  "key": "Tab",
+  "modifiers": [
+   "control"
+  ]
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "({url: location.pathname, noReload: window.__noReload === 1, sel: document.querySelector('[data-claudia-tabs] [aria-selected=true]')?.textContent})"
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "catppuccin-mocha"
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "shot": "tabs3-mocha"
+ },
+ {
+  "key": "W",
+  "modifiers": [
+   "control"
+  ]
+ },
+ {
+  "wait": 2000
+ },
+ {
+  "eval": "({url: location.pathname, windows: 1, tabs: [...document.querySelectorAll('[data-claudia-tabs] .ct-tab')].map(t => t.textContent + (t.getAttribute('aria-selected') === 'true' ? ' *' : ''))})"
+ },
+ {
+  "shot": "tabs4-closed"
+ },
+ {
+  "quit": true
+ }
+]

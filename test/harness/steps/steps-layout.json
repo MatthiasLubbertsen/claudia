@@ -1,0 +1,37 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "Hi"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "(() => { const out = []; const walk = (el, d) => { if (d > 12) return; const r = el.getBoundingClientRect(); if (r.height < 4 && d > 2) return; const tid = el.getAttribute('data-testid'); const cls = (el.className && el.className.baseVal === undefined ? el.className : '').toString().split(' ').filter(c => /dframe|titlebar|header|drag|pane|^top|^h-|^pt-|^mt-/i.test(c)).join('.'); out.push('  '.repeat(d) + el.tagName.toLowerCase() + (tid ? '[' + tid + ']' : '') + (cls ? '.' + cls : '') + ' ' + Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + (getComputedStyle(el).webkitAppRegion || getComputedStyle(el).appRegion || '')); for (const c of el.children) walk(c, d + 1); }; walk(document.querySelector('main.dframe-content'), 0); return out.slice(0, 400).join('\\n'); })()",
+  "out": "main.txt"
+ },
+ {
+  "eval": "({title: document.title, path: location.pathname})"
+ },
+ {
+  "quit": true
+ }
+]

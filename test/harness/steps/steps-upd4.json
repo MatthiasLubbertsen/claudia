@@ -1,0 +1,12 @@
+[
+  {"wait": 2500},
+  {"settings": true},
+  {"wait": 1500},
+  {"click": "Updates", "window": "settings", "selector": "nav button"},
+  {"wait": 800},
+  {"eval": "document.querySelectorAll('.choice input')[2].click(); const i = document.querySelector('.prpick input'); i.value = '13'; i.dispatchEvent(new Event('input')); document.querySelector('.prpick button').click(); 'lookup 13'", "window": "settings"},
+  {"wait": 1500},
+  {"click": "Switch to PR #13", "window": "settings", "selector": "button"},
+  {"wait": 2500},
+  {"quit": true}
+]

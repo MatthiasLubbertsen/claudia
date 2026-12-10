@@ -1,0 +1,13 @@
+[
+  {"wait": 2500},
+  {"settings": true},
+  {"wait": 1500},
+  {"click": "Updates", "window": "settings", "selector": "nav button"},
+  {"wait": 800},
+  {"eval": "document.querySelector('main').innerText.slice(0, 600)", "window": "settings"},
+  {"click": "Back to stable", "window": "settings", "selector": "button"},
+  {"wait": 2500},
+  {"eval": "document.querySelector('main').innerText.slice(0, 600)", "window": "settings"},
+  {"shot": "u6-back-to-stable", "window": "settings"},
+  {"quit": true}
+]

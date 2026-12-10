@@ -1,0 +1,9 @@
+{
+  "name": "claudia",
+  "productName": "Claudia",
+  "version": "0.1.0",
+  "private": true,
+  "main": "boot.js",
+  "license": "GPL-3.0-only",
+  "claudiaUpdater": 1
+}

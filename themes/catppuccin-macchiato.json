@@ -1,0 +1,21 @@
+{
+  "name": "Catppuccin Macchiato",
+  "description": "Soothing pastel, medium dark",
+  "author": "Palette by Catppuccin (MIT), github.com/catppuccin",
+  "palette": {
+    "background": "#24273a",
+    "sidebar": "#1e2030",
+    "surface": "#1e2030",
+    "popover": "#363a4f",
+    "text": "#cad3f5",
+    "subtext": "#b8c0e0",
+    "muted": "#6e738d",
+    "border": "#363a4f",
+    "accent": "#c6a0f6",
+    "brand": "#f5a97f",
+    "userMessage": "#363a4f",
+    "danger": "#ed8796",
+    "success": "#a6da95",
+    "warning": "#eed49f"
+  }
+}

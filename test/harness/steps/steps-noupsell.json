@@ -1,0 +1,15 @@
+[
+  {"maximize": true},
+  {"waitText": "Continue"},
+  {"click": "Continue"},
+  {"wait": 4000},
+  {"eval": "(() => { const box = document.createElement('div'); box.id = 'nu-test'; box.innerHTML = '<a href=\"/upgrade?from=x\">Upgrade</a><a href=\"/new\">New</a><div data-testid=\"claude-code-nudge-line\">Try Claude Code</div><div data-testid=\"usage-credits-nudge-banner\">You are close to your limit</div>'; document.body.appendChild(box); return 'ok'; })()"},
+  {"plugin": "NoUpsell", "key": "enabled", "value": true},
+  {"wait": 1500},
+  {"eval": "[...document.querySelectorAll('#nu-test > *')].map(e => (e.getAttribute('href') || e.dataset.testid) + '=' + getComputedStyle(e).display)"},
+  {"plugin": "NoUpsell", "key": "productPromos", "value": false},
+  {"wait": 800},
+  {"eval": "[...document.querySelectorAll('#nu-test > *')].map(e => (e.getAttribute('href') || e.dataset.testid) + '=' + getComputedStyle(e).display)"},
+  {"shot": "nu-1"},
+  {"quit": true}
+]

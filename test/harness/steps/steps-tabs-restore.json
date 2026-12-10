@@ -1,0 +1,5 @@
+[
+  {"wait": 9000},
+  {"eval": "({url: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] .ct-tab')].map(t => t.textContent + (t.getAttribute('aria-selected') === 'true' ? ' *' : ''))})"},
+  {"quit": true}
+]

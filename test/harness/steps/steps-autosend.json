@@ -1,0 +1,77 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "({url: location.href, box: document.querySelector('[data-testid=chat-input]')?.innerText})"
+ },
+ {
+  "shot": "as1-cold"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "({url: location.href})"
+ },
+ {
+  "shot": "as2-cold-sent"
+ },
+ {
+  "spawn": [
+   "--",
+   "claude://claude.ai/new?q=Second%20link%3A%20tell%20me%20a%20joke"
+  ]
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "({url: location.href, box: document.querySelector('[data-testid=chat-input]')?.innerText})"
+ },
+ {
+  "shot": "as3-hot-countdown"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "({url: location.href})"
+ },
+ {
+  "shot": "as4-hot-sent"
+ },
+ {
+  "spawn": [
+   "--",
+   "claude://claude.ai/new?q=Third%20link%20should%20be%20cancelled"
+  ]
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "type": "!"
+ },
+ {
+  "wait": 4500
+ },
+ {
+  "eval": "({url: location.href, box: document.querySelector('[data-testid=chat-input]')?.innerText})"
+ },
+ {
+  "shot": "as5-cancelled"
+ },
+ {
+  "quit": true
+ }
+]

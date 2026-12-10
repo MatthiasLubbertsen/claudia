@@ -1,0 +1,21 @@
+{
+  "name": "Gruvbox Dark",
+  "description": "Warm retro colors",
+  "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox",
+  "palette": {
+    "background": "#282828",
+    "sidebar": "#1d2021",
+    "surface": "#32302f",
+    "popover": "#3c3836",
+    "text": "#ebdbb2",
+    "subtext": "#d5c4a1",
+    "muted": "#928374",
+    "border": "#504945",
+    "accent": "#fabd2f",
+    "brand": "#fe8019",
+    "userMessage": "#3c3836",
+    "danger": "#fb4934",
+    "success": "#b8bb26",
+    "warning": "#fabd2f"
+  }
+}

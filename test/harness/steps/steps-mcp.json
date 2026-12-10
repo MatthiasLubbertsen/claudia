@@ -1,0 +1,15 @@
+[
+  {"maximize": true},
+  {"waitText": "Continue"},
+  {"click": "Continue"},
+  {"wait": 6000},
+  {"click": "", "selector": "[data-testid=chat-input]"},
+  {"type": "Use the echo tool"},
+  {"key": "Enter"},
+  {"wait": 6000},
+  {"click": "", "selector": "[data-testid=chat-input-attach]"},
+  {"wait": 1500},
+  {"eval": "[...document.querySelectorAll('[role=menu] [role=menuitem], [role=menuitem]')].map(e => e.innerText.trim()).filter(Boolean).slice(0, 30)"},
+  {"shot": "mcp1-plus-menu"},
+  {"quit": true}
+]

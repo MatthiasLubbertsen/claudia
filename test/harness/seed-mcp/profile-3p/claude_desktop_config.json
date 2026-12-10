@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "claudia-echo": {
+      "command": "node",
+      "args": [
+        "/home/user/claudia/test/harness/mcp-echo.mjs"
+      ]
+    }
+  }
+}

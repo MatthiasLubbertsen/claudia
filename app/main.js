@@ -1,0 +1,3239 @@
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target2, "default", { value: mod, enumerable: true }) : target2,
+  mod
+));
+
+// src/main/index.ts
+var import_node_fs16 = __toESM(require("node:fs"));
+var import_node_path18 = __toESM(require("node:path"));
+var import_electron12 = require("electron");
+
+// src/main/claudeFinder.ts
+var import_node_child_process = require("node:child_process");
+var import_node_fs = __toESM(require("node:fs"));
+var import_node_os2 = __toESM(require("node:os"));
+var import_node_path2 = __toESM(require("node:path"));
+
+// src/main/paths.ts
+var import_node_os = __toESM(require("node:os"));
+var import_node_path = __toESM(require("node:path"));
+function claudiaHome() {
+  if (process.env.CLAUDIA_HOME) return import_node_path.default.resolve(process.env.CLAUDIA_HOME);
+  switch (process.platform) {
+    case "win32":
+      return import_node_path.default.join(process.env.APPDATA || import_node_path.default.join(import_node_os.default.homedir(), "AppData", "Roaming"), "Claudia");
+    case "darwin":
+      return import_node_path.default.join(import_node_os.default.homedir(), "Library", "Application Support", "Claudia");
+    default:
+      return import_node_path.default.join(process.env.XDG_CONFIG_HOME || import_node_path.default.join(import_node_os.default.homedir(), ".config"), "Claudia");
+  }
+}
+var paths = {
+  get home() {
+    return claudiaHome();
+  },
+  /** Claude's userData while it runs inside Claudia. Never the official app's folder. */
+  get profile() {
+    return import_node_path.default.join(claudiaHome(), "profile");
+  },
+  get settings() {
+    return import_node_path.default.join(claudiaHome(), "settings.json");
+  },
+  get state() {
+    return import_node_path.default.join(claudiaHome(), "state.json");
+  },
+  get logs() {
+    return import_node_path.default.join(claudiaHome(), "logs");
+  },
+  get pluginData() {
+    return import_node_path.default.join(claudiaHome(), "plugin-data");
+  },
+  get userThemes() {
+    return import_node_path.default.join(claudiaHome(), "themes");
+  },
+  get natives() {
+    return import_node_path.default.join(claudiaHome(), "native");
+  },
+  /**
+   * Downloaded Claudia builds (see src/shared/updates.ts). Next to Claudia.exe on
+   * Windows, so uninstalling removes them and Repair keeps them.
+   */
+  get versions() {
+    if (process.env.CLAUDIA_VERSIONS_DIR) return import_node_path.default.resolve(process.env.CLAUDIA_VERSIONS_DIR);
+    if (process.platform === "win32") return import_node_path.default.join(import_node_path.default.dirname(process.execPath), "versions");
+    return import_node_path.default.join(claudiaHome(), "versions");
+  },
+  /** Exists while a background repair runs (install.ps1 removes it when done). */
+  get repairRunning() {
+    return import_node_path.default.join(claudiaHome(), "repair-running.json");
+  },
+  /** Result of the last background repair (install.ps1 -Background). */
+  get repairResult() {
+    return import_node_path.default.join(claudiaHome(), "repair-result.json");
+  },
+  /** Optional: a folder holding app.asar, to pin which Claude Claudia runs. */
+  get pin() {
+    return import_node_path.default.join(claudiaHome(), "claude-resources-path.txt");
+  }
+};
+function isInside(p, dir) {
+  const norm2 = (x) => {
+    const r = import_node_path.default.resolve(x);
+    return process.platform === "win32" ? r.toLowerCase() : r;
+  };
+  const a = norm2(p);
+  const b = norm2(dir);
+  return a === b || a.startsWith(b.endsWith(import_node_path.default.sep) ? b : b + import_node_path.default.sep);
+}
+
+// src/main/claudeFinder.ts
+var MSIX_FAMILY = "Claude_pzs8sxrjxfjjc";
+var hasAsar = (dir) => {
+  try {
+    return import_node_fs.default.existsSync(import_node_path2.default.join(dir, "app.asar"));
+  } catch {
+    return false;
+  }
+};
+function compareVersions(a, b) {
+  const x = a.split(/[.-]/).map((n) => Number.parseInt(n, 10) || 0);
+  const y = b.split(/[.-]/).map((n) => Number.parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+function readPackageVersion(asar) {
+  try {
+    return JSON.parse(import_node_fs.default.readFileSync(import_node_path2.default.join(asar, "package.json"), "utf8")).version || "";
+  } catch {
+    return "";
+  }
+}
+function regQuery(args) {
+  try {
+    return (0, import_node_child_process.execFileSync)("reg.exe", ["query", ...args], { encoding: "utf8", windowsHide: true, timeout: 5e3 });
+  } catch {
+    return "";
+  }
+}
+function msixRoots() {
+  const roots = [];
+  const bases = [
+    "HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages",
+    "HKLM\\SOFTWARE\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\PackageRepository\\Packages"
+  ];
+  const want = process.arch === "arm64" ? /_arm64__/i : /_x64__/i;
+  for (const base of bases) {
+    const keys = regQuery([base, "/f", "Claude_", "/k"]).split(/\r?\n/).map((l) => l.trim()).filter((l) => /\\Claude_[^\\]+__pzs8sxrjxfjjc$/i.test(l));
+    for (const key of keys) {
+      const out = regQuery([key, "/v", base.startsWith("HKCU") ? "PackageRootFolder" : "Path"]);
+      const m = /REG_\w+\s+(.+)$/m.exec(out);
+      const root = m?.[1]?.trim();
+      if (root && (want.test(key) || !/_(x64|arm64|x86)__/i.test(key))) roots.push(root);
+    }
+  }
+  const version = (r) => /Claude_([\d.]+)_/i.exec(r)?.[1] ?? "0";
+  return [...new Set(roots)].sort((a, b) => compareVersions(version(b), version(a)));
+}
+function findMsix() {
+  for (const root of msixRoots()) {
+    const resources = import_node_path2.default.join(root, "app", "resources");
+    if (!hasAsar(resources)) continue;
+    const asar = import_node_path2.default.join(resources, "app.asar");
+    return {
+      kind: "msix",
+      resources,
+      asar,
+      exe: import_node_path2.default.join(root, "app", "claude.exe"),
+      version: readPackageVersion(asar),
+      electron: readFileTrim(import_node_path2.default.join(root, "app", "version"))
+    };
+  }
+  return null;
+}
+function findSquirrel() {
+  const base = import_node_path2.default.join(process.env.LOCALAPPDATA || import_node_path2.default.join(import_node_os2.default.homedir(), "AppData", "Local"), "AnthropicClaude");
+  let dirs = [];
+  try {
+    dirs = import_node_fs.default.readdirSync(base).filter((d) => /^app-[\d.]+$/.test(d));
+  } catch {
+    return null;
+  }
+  dirs.sort((a, b) => compareVersions(b.slice(4), a.slice(4)));
+  for (const d of dirs) {
+    const resources = import_node_path2.default.join(base, d, "resources");
+    if (!hasAsar(resources)) continue;
+    const asar = import_node_path2.default.join(resources, "app.asar");
+    return {
+      kind: "squirrel",
+      resources,
+      asar,
+      // The stub at the install root always starts the newest app-* folder.
+      exe: import_node_fs.default.existsSync(import_node_path2.default.join(base, "claude.exe")) ? import_node_path2.default.join(base, "claude.exe") : import_node_path2.default.join(base, d, "claude.exe"),
+      version: readPackageVersion(asar),
+      electron: readFileTrim(import_node_path2.default.join(base, d, "version"))
+    };
+  }
+  return null;
+}
+function findMac() {
+  for (const app7 of ["/Applications/Claude.app", import_node_path2.default.join(import_node_os2.default.homedir(), "Applications", "Claude.app")]) {
+    const resources = import_node_path2.default.join(app7, "Contents", "Resources");
+    if (!hasAsar(resources)) continue;
+    const asar = import_node_path2.default.join(resources, "app.asar");
+    let electron2 = "";
+    try {
+      const plist = import_node_fs.default.readFileSync(
+        import_node_path2.default.join(app7, "Contents", "Frameworks", "Electron Framework.framework", "Resources", "Info.plist"),
+        "utf8"
+      );
+      electron2 = /<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1] ?? "";
+    } catch {
+    }
+    return { kind: "mac", resources, asar, exe: app7, version: readPackageVersion(asar), electron: electron2 };
+  }
+  return null;
+}
+function findLinux() {
+  for (const resources of ["/usr/lib/claude-desktop/resources", "/opt/Claude/resources", "/usr/lib/claude-desktop"]) {
+    if (!hasAsar(resources)) continue;
+    const asar = import_node_path2.default.join(resources, "app.asar");
+    return {
+      kind: "linux",
+      resources,
+      asar,
+      exe: import_node_path2.default.join(import_node_path2.default.dirname(resources), "claude-desktop"),
+      version: readPackageVersion(asar),
+      electron: readFileTrim(import_node_path2.default.join(import_node_path2.default.dirname(resources), "version"))
+    };
+  }
+  return null;
+}
+function readFileTrim(file2) {
+  try {
+    return import_node_fs.default.readFileSync(file2, "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+function pinnedResources() {
+  return process.env.CLAUDIA_CLAUDE_RESOURCES || readFileTrim(paths.pin);
+}
+function fromPinned(resources) {
+  if (!hasAsar(resources)) return null;
+  const asar = import_node_path2.default.join(resources, "app.asar");
+  const appDir2 = import_node_path2.default.dirname(resources);
+  const exe = process.platform === "win32" ? import_node_path2.default.join(appDir2, "claude.exe") : process.platform === "darwin" ? import_node_path2.default.dirname(import_node_path2.default.dirname(resources)) : import_node_path2.default.join(appDir2, "claude");
+  return {
+    kind: "override",
+    resources,
+    asar,
+    exe,
+    version: readPackageVersion(asar),
+    electron: readFileTrim(import_node_path2.default.join(appDir2, "version"))
+  };
+}
+function scanExeForElectron(exe) {
+  let fd;
+  try {
+    fd = import_node_fs.default.openSync(exe, "r");
+    const size = import_node_fs.default.fstatSync(fd).size;
+    const chunk = Buffer.alloc(8 * 1024 * 1024);
+    const needle = Buffer.from("Electron/");
+    for (let pos = 0; pos < size; pos += chunk.length - 64) {
+      const n = import_node_fs.default.readSync(fd, chunk, 0, chunk.length, pos);
+      if (n <= 0) break;
+      const view = chunk.subarray(0, n);
+      let i = view.indexOf(needle);
+      while (i !== -1) {
+        const m = /^Electron\/(\d+\.\d+\.\d+)/.exec(view.subarray(i, i + 40).toString("latin1"));
+        if (m) return m[1];
+        i = view.indexOf(needle, i + 1);
+      }
+    }
+  } catch {
+  } finally {
+    if (fd !== void 0) import_node_fs.default.closeSync(fd);
+  }
+  return "";
+}
+function findClaude() {
+  const pinned = pinnedResources();
+  let found = pinned ? fromPinned(pinned) : null;
+  if (!found) {
+    if (process.platform === "win32") {
+      const msix = findMsix();
+      const squirrel = findSquirrel();
+      found = msix && squirrel ? compareVersions(squirrel.version, msix.version) > 0 ? squirrel : msix : msix ?? squirrel;
+    } else if (process.platform === "darwin") {
+      found = findMac();
+    } else {
+      found = findLinux();
+    }
+  }
+  if (found && !found.electron && process.platform !== "darwin" && import_node_fs.default.existsSync(found.exe)) {
+    found.electron = scanExeForElectron(found.exe);
+  }
+  return found;
+}
+
+// src/main/failsafe.ts
+var import_node_child_process2 = require("node:child_process");
+var import_node_fs3 = __toESM(require("node:fs"));
+var import_node_os3 = __toESM(require("node:os"));
+var import_node_path4 = __toESM(require("node:path"));
+var import_electron = require("electron");
+
+// src/main/log.ts
+var import_node_fs2 = __toESM(require("node:fs"));
+var import_node_path3 = __toESM(require("node:path"));
+var file = null;
+function target() {
+  if (file) return file;
+  try {
+    import_node_fs2.default.mkdirSync(paths.logs, { recursive: true });
+    const f = import_node_path3.default.join(paths.logs, "claudia.log");
+    try {
+      if (import_node_fs2.default.statSync(f).size > 2e6) import_node_fs2.default.renameSync(f, f + ".old");
+    } catch {
+    }
+    file = f;
+  } catch {
+    file = null;
+  }
+  return file;
+}
+function write(level, args) {
+  const text = args.map((a) => a instanceof Error ? `${a.message}
+${a.stack ?? ""}` : typeof a === "string" ? a : safeJson(a)).join(" ");
+  (level === "error" ? console.error : console.log)(`[claudia] ${text}`);
+  const f = target();
+  if (!f) return;
+  try {
+    import_node_fs2.default.appendFileSync(f, `${(/* @__PURE__ */ new Date()).toISOString()} [${level}] ${text}
+`);
+  } catch {
+  }
+}
+function safeJson(v) {
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
+  }
+}
+var log = {
+  info: (...a) => write("info", a),
+  warn: (...a) => write("warn", a),
+  error: (...a) => write("error", a)
+};
+
+// src/main/failsafe.ts
+function claudeLinksIn(argv) {
+  return argv.filter((a) => /^claude:\/\//i.test(a));
+}
+function recordFailure(reason, detail) {
+  try {
+    const prev = JSON.parse(import_node_fs3.default.readFileSync(paths.state, "utf8"));
+    import_node_fs3.default.writeFileSync(paths.state, JSON.stringify({ ...prev, lastFailSafe: { at: Date.now(), reason, detail } }, null, 2));
+  } catch {
+    try {
+      import_node_fs3.default.mkdirSync(paths.home, { recursive: true });
+      import_node_fs3.default.writeFileSync(paths.state, JSON.stringify({ lastFailSafe: { at: Date.now(), reason, detail } }, null, 2));
+    } catch {
+    }
+  }
+}
+function launchOfficialClaude(claude, links = []) {
+  const link = links[0];
+  const run = (cmd, args) => {
+    const child = (0, import_node_child_process2.spawn)(cmd, args, { detached: true, stdio: "ignore", windowsHide: false });
+    child.on("error", (e) => log.error("fail-safe launch failed:", cmd, e));
+    child.unref();
+  };
+  try {
+    if (process.platform === "win32") {
+      const alias = import_node_path4.default.join(
+        process.env.LOCALAPPDATA || import_node_path4.default.join(import_node_os3.default.homedir(), "AppData", "Local"),
+        "Microsoft",
+        "WindowsApps",
+        "claude-desktop.exe"
+      );
+      if ((!claude || claude.kind === "msix") && import_node_fs3.default.existsSync(alias)) {
+        run(alias, link ? ["--", link] : []);
+        return true;
+      }
+      if (claude && claude.kind !== "msix" && import_node_fs3.default.existsSync(claude.exe)) {
+        run(claude.exe, link ? [link] : []);
+        return true;
+      }
+      if (!link) {
+        run("explorer.exe", [`shell:AppsFolder\\${MSIX_FAMILY}!Claude`]);
+        return true;
+      }
+      return false;
+    }
+    if (process.platform === "darwin") {
+      const bundle = claude?.exe ?? "/Applications/Claude.app";
+      run("/usr/bin/open", ["-a", bundle, ...link ? [link] : []]);
+      return true;
+    }
+    if (claude && import_node_fs3.default.existsSync(claude.exe)) {
+      run(claude.exe, link ? [link] : []);
+      return true;
+    }
+  } catch (e) {
+    log.error("fail-safe launch threw:", e);
+  }
+  return false;
+}
+var stepping = false;
+function repairScript() {
+  if (process.platform !== "win32") return null;
+  const script = import_node_path4.default.join(import_node_path4.default.dirname(process.execPath), "install.ps1");
+  return import_node_fs3.default.existsSync(script) ? script : null;
+}
+function canRepairInBackground(script) {
+  try {
+    return /\[switch\]\$Background/.test(import_node_fs3.default.readFileSync(script, "utf8"));
+  } catch {
+    return false;
+  }
+}
+function repairInProgress() {
+  try {
+    const at = JSON.parse(import_node_fs3.default.readFileSync(paths.repairRunning, "utf8")).at;
+    return typeof at === "number" && Date.now() - at < 20 * 6e4;
+  } catch {
+    return false;
+  }
+}
+function runRepair(script, background) {
+  const ps = import_node_path4.default.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", ...background ? ["-NonInteractive"] : [], "-File", script, "-Repair"];
+  let stdio = "ignore";
+  if (background) {
+    args.push("-Background");
+    try {
+      import_node_fs3.default.mkdirSync(paths.logs, { recursive: true });
+      import_node_fs3.default.rmSync(paths.repairResult, { force: true });
+      import_node_fs3.default.writeFileSync(paths.repairRunning, JSON.stringify({ at: Date.now(), pid: process.pid }));
+      const fd = import_node_fs3.default.openSync(import_node_path4.default.join(paths.logs, "repair.log"), "w");
+      stdio = ["ignore", fd, fd];
+    } catch (e) {
+      log.warn("could not prepare the repair log:", e);
+    }
+  }
+  const child = (0, import_node_child_process2.spawn)(ps, args, { detached: true, stdio, windowsHide: background });
+  child.on("error", (e) => log.error("could not start the repair:", e));
+  child.unref();
+}
+function offerRepair(detail, claude, argv, script) {
+  void import_electron.app.whenReady().then(() => {
+    const links = claudeLinksIn(argv);
+    const openClaude = () => {
+      const launched = launchOfficialClaude(claude, links);
+      import_electron.app.exit(launched ? 0 : 1);
+    };
+    if (repairInProgress()) {
+      log.info("a background repair is still running; opening the official Claude meanwhile");
+      return openClaude();
+    }
+    const background = canRepairInBackground(script);
+    const intro = `${detail}
+
+Claudia needs the Electron that matches (about 110 MB) before it can run Claude again.`;
+    let choice;
+    if (background) {
+      choice = import_electron.dialog.showMessageBoxSync({
+        type: "info",
+        title: "Claudia",
+        message: "Claude was updated",
+        detail: intro,
+        buttons: [
+          "Use Claude now\nOpens the official Claude right away and fixes Claudia in the background. A notification tells you when it's ready.",
+          "Repair now\nFixes Claudia while you wait (about a minute), then opens it.",
+          "Just open Claude\nOpens the official Claude and leaves Claudia as it is for now."
+        ],
+        defaultId: 0,
+        cancelId: 2
+      });
+    } else {
+      const old = import_electron.dialog.showMessageBoxSync({
+        type: "info",
+        title: "Claudia",
+        message: "Claude was updated",
+        detail: `${intro}
+
+Repair takes about a minute and restarts Claudia. Until then, Claude opens without Claudia.`,
+        buttons: ["Repair now", "Open Claude without Claudia"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true
+      });
+      choice = old === 0 ? 1 : 2;
+    }
+    if (choice === 0) {
+      log.info("repairing in the background; the official Claude opens meanwhile");
+      runRepair(script, true);
+      return openClaude();
+    }
+    if (choice === 1) {
+      log.info("starting the repair");
+      runRepair(script, false);
+      import_electron.app.exit(0);
+      return;
+    }
+    openClaude();
+  });
+}
+function failSafe(reason, detail, claude, argv = process.argv) {
+  if (stepping) return;
+  stepping = true;
+  log.error(`fail-safe (${reason}): ${detail}`);
+  recordFailure(reason, detail);
+  const script = reason === "electron-mismatch" && process.env.CLAUDIA_NO_FAILSAFE_LAUNCH !== "1" ? repairScript() : null;
+  if (script) return offerRepair(detail, claude, argv, script);
+  const launched = process.env.CLAUDIA_NO_FAILSAFE_LAUNCH === "1" ? false : launchOfficialClaude(claude, claudeLinksIn(argv));
+  if (!launched) log.error("could not start the official Claude either");
+  import_electron.app.exit(launched ? 0 : 1);
+}
+
+// src/main/mcpSync.ts
+var import_node_fs4 = __toESM(require("node:fs"));
+var import_node_os4 = __toESM(require("node:os"));
+var import_node_path5 = __toESM(require("node:path"));
+var CONFIG_NAME = "claude_desktop_config.json";
+function officialConfigCandidates() {
+  const home = import_node_os4.default.homedir();
+  let list;
+  if (process.platform === "win32") {
+    const roaming = process.env.APPDATA || import_node_path5.default.join(home, "AppData", "Roaming");
+    const local = process.env.LOCALAPPDATA || import_node_path5.default.join(home, "AppData", "Local");
+    list = [
+      import_node_path5.default.join(roaming, "Claude", CONFIG_NAME),
+      import_node_path5.default.join(local, "Claude-Data", CONFIG_NAME),
+      import_node_path5.default.join(local, "Packages", MSIX_FAMILY, "LocalCache", "Roaming", "Claude", CONFIG_NAME)
+    ];
+  } else if (process.platform === "darwin") {
+    list = [import_node_path5.default.join(home, "Library", "Application Support", "Claude", CONFIG_NAME)];
+  } else {
+    list = [import_node_path5.default.join(process.env.XDG_CONFIG_HOME || import_node_path5.default.join(home, ".config"), "Claude", CONFIG_NAME)];
+  }
+  const mtime = (f) => {
+    try {
+      return import_node_fs4.default.statSync(f).mtimeMs;
+    } catch {
+      return -1;
+    }
+  };
+  const existing = list.filter((f) => mtime(f) >= 0).sort((a, b) => mtime(b) - mtime(a));
+  return existing.length ? existing : [list[0]];
+}
+function readJson(file2) {
+  let text;
+  try {
+    text = import_node_fs4.default.readFileSync(file2, "utf8");
+  } catch {
+    return null;
+  }
+  try {
+    const v = JSON.parse(text.replace(/^\uFEFF/, ""));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : "broken";
+  } catch {
+    return "broken";
+  }
+}
+function canon(v) {
+  if (v === void 0) return "";
+  const sort = (x) => Array.isArray(x) ? x.map(sort) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sort(x[k])])) : x;
+  return JSON.stringify(sort(v));
+}
+function writeServers(file2, current2, servers) {
+  const next = { ...current2 ?? {} };
+  if (servers === void 0) delete next.mcpServers;
+  else next.mcpServers = servers;
+  import_node_fs4.default.mkdirSync(import_node_path5.default.dirname(file2), { recursive: true });
+  const tmp = `${file2}.claudia-${process.pid}.tmp`;
+  import_node_fs4.default.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
+  import_node_fs4.default.renameSync(tmp, file2);
+}
+function startMcpSync(officialOverride) {
+  const official = officialOverride || officialConfigCandidates()[0];
+  const local = import_node_path5.default.join(paths.profile, CONFIG_NAME);
+  let last = null;
+  const sync = (why) => {
+    const o = readJson(official);
+    const l = readJson(local);
+    if (o === "broken" || l === "broken") return;
+    const os5 = o?.mcpServers;
+    const ls = l?.mcpServers;
+    const co = canon(os5);
+    const cl = canon(ls);
+    if (co === cl) {
+      last = co;
+      return;
+    }
+    if (o === null) {
+      last = cl;
+      return;
+    }
+    try {
+      if (last === null || co !== last) {
+        writeServers(local, l, os5);
+        last = co;
+        log.info(`MCP servers synced official → Claudia (${why})`);
+      } else {
+        writeServers(official, o, ls);
+        last = cl;
+        log.info(`MCP servers synced Claudia → official (${why})`);
+      }
+    } catch (e) {
+      log.warn("MCP config sync failed:", e);
+    }
+  };
+  try {
+    import_node_fs4.default.mkdirSync(paths.profile, { recursive: true });
+    sync("launch");
+  } catch (e) {
+    log.warn("MCP config sync failed at launch:", e);
+  }
+  const listener = () => sync("changed");
+  import_node_fs4.default.watchFile(official, { interval: 2e3 }, listener);
+  import_node_fs4.default.watchFile(local, { interval: 2e3 }, listener);
+  return {
+    official,
+    local,
+    stop() {
+      import_node_fs4.default.unwatchFile(official, listener);
+      import_node_fs4.default.unwatchFile(local, listener);
+    }
+  };
+}
+
+// src/main/natives.ts
+var import_node_child_process3 = __toESM(require("node:child_process"));
+var import_node_crypto = __toESM(require("node:crypto"));
+var import_node_fs5 = __toESM(require("node:fs"));
+var import_node_path6 = __toESM(require("node:path"));
+var norm = (p) => import_node_path6.default.resolve(p).toLowerCase();
+function mirrorId(claude) {
+  const hash = import_node_crypto.default.createHash("sha256").update(norm(claude.resources)).digest("hex").slice(0, 10);
+  return `${claude.version || "unknown"}-${hash}`;
+}
+function prune(root, keep) {
+  for (const name of safeReaddir(root)) {
+    if (name === keep) continue;
+    try {
+      import_node_fs5.default.rmSync(import_node_path6.default.join(root, name), { recursive: true, force: true });
+    } catch {
+    }
+  }
+}
+function safeReaddir(dir) {
+  try {
+    return import_node_fs5.default.readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+function prepareNatives(claude) {
+  if (process.platform !== "win32" || claude.kind !== "msix") return;
+  const unpacked = import_node_path6.default.join(claude.resources, "app.asar.unpacked");
+  const root = paths.natives;
+  const id = mirrorId(claude);
+  const mirror = import_node_path6.default.join(root, id);
+  if (!import_node_fs5.default.existsSync(import_node_path6.default.join(mirror, ".complete"))) {
+    const staging = `${mirror}.tmp-${process.pid}`;
+    import_node_fs5.default.rmSync(staging, { recursive: true, force: true });
+    import_node_fs5.default.mkdirSync(staging, { recursive: true });
+    if (import_node_fs5.default.existsSync(unpacked)) import_node_fs5.default.cpSync(unpacked, import_node_path6.default.join(staging, "app.asar.unpacked"), { recursive: true });
+    for (const name of safeReaddir(claude.resources)) {
+      if (/\.(exe|dll)$/i.test(name)) import_node_fs5.default.copyFileSync(import_node_path6.default.join(claude.resources, name), import_node_path6.default.join(staging, name));
+    }
+    import_node_fs5.default.writeFileSync(import_node_path6.default.join(staging, ".complete"), "");
+    import_node_fs5.default.rmSync(mirror, { recursive: true, force: true });
+    import_node_fs5.default.renameSync(staging, mirror);
+    prune(root, id);
+    log.info("mirrored Claude native modules to", mirror);
+  }
+  const source = norm(claude.resources) + import_node_path6.default.sep;
+  const map = (file2) => {
+    if (typeof file2 !== "string") return file2;
+    const resolved = norm(import_node_path6.default.toNamespacedPath(file2).replace(/^\\\\\?\\/, ""));
+    if (!resolved.startsWith(source)) return file2;
+    const candidate = import_node_path6.default.join(mirror, import_node_path6.default.resolve(file2).slice(source.length));
+    return import_node_fs5.default.existsSync(candidate) ? candidate : file2;
+  };
+  const dlopen = process.dlopen;
+  process.dlopen = function claudiaDlopen(module2, filename, flags2) {
+    const mapped = map(filename);
+    return flags2 === void 0 ? dlopen.call(this, module2, mapped) : dlopen.call(this, module2, mapped, flags2);
+  };
+  const cp = import_node_child_process3.default;
+  for (const fn of ["spawn", "spawnSync", "execFile", "execFileSync"]) {
+    const orig = cp[fn];
+    cp[fn] = function(file2, ...rest) {
+      return orig.call(this, typeof file2 === "string" ? map(file2) : file2, ...rest);
+    };
+  }
+}
+
+// src/main/readyMode.ts
+var import_node_fs6 = __toESM(require("node:fs"));
+var import_node_path9 = __toESM(require("node:path"));
+var import_electron3 = require("electron");
+
+// src/main/officialClaude.ts
+var import_node_child_process4 = require("node:child_process");
+var import_node_path7 = __toESM(require("node:path"));
+var psQuote = (s) => `'${s.replace(/'/g, "''")}'`;
+function officialExes(claude) {
+  if (!claude?.exe || process.platform !== "win32") return [];
+  return [import_node_path7.default.resolve(claude.exe)];
+}
+var FIND_MAIN = (exes) => `
+$exes = @(${exes.map(psQuote).join(", ")})
+$main = @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" -ErrorAction SilentlyContinue | Where-Object {
+  $_.ExecutablePath -and ($exes -contains $_.ExecutablePath) -and ($_.CommandLine -notmatch '--type=')
+})
+`;
+var RESTART_MANAGER_CS = `
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class ClaudiaRm {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RM_UNIQUE_PROCESS { public int dwProcessId; public System.Runtime.InteropServices.ComTypes.FILETIME ProcessStartTime; }
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint handle, int flags, StringBuilder key);
+  [DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint handle);
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+  static extern int RmRegisterResources(uint handle, uint nFiles, string[] files, uint nApps, [In] RM_UNIQUE_PROCESS[] apps, uint nServices, string[] services);
+  [DllImport("rstrtmgr.dll")] static extern int RmShutdown(uint handle, uint flags, IntPtr status);
+  public static int Close(int[] pids) {
+    var apps = new RM_UNIQUE_PROCESS[pids.Length];
+    for (int i = 0; i < pids.Length; i++) {
+      long ft = Process.GetProcessById(pids[i]).StartTime.ToFileTime();
+      apps[i].dwProcessId = pids[i];
+      apps[i].ProcessStartTime.dwLowDateTime = (int)(ft & 0xFFFFFFFF);
+      apps[i].ProcessStartTime.dwHighDateTime = (int)(ft >> 32);
+    }
+    uint h; var key = new StringBuilder(64);
+    int r = RmStartSession(out h, 0, key);
+    if (r != 0) return r;
+    try {
+      r = RmRegisterResources(h, 0, null, (uint)apps.Length, apps, 0, null);
+      if (r != 0) return r;
+      return RmShutdown(h, 0, IntPtr.Zero); // 0 = ask nicely; RmForceShutdown is never used
+    } finally { RmEndSession(h); }
+  }
+}
+`;
+function powershell(script, timeoutMs) {
+  return new Promise((resolve) => {
+    const ps = import_node_path7.default.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    const encoded = Buffer.from(`$ErrorActionPreference = 'Stop'
+${script}`, "utf16le").toString("base64");
+    let out = "";
+    let child;
+    try {
+      child = (0, import_node_child_process4.spawn)(ps, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded], { windowsHide: true });
+    } catch (e) {
+      log.warn("could not run PowerShell:", e);
+      return resolve("");
+    }
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    child.stdout?.on("data", (d) => out += d);
+    child.stderr?.on("data", (d) => log.warn("PowerShell:", String(d).trim().slice(0, 500)));
+    child.on("error", (e) => log.warn("PowerShell failed:", e));
+    child.on("close", () => {
+      clearTimeout(timer);
+      resolve(out.trim());
+    });
+  });
+}
+async function officialRunning(exes) {
+  if (process.platform !== "win32" || !exes.length) return false;
+  const out = await powershell(`${FIND_MAIN(exes)}
+$main.Count`, 3e4);
+  return Number(out) > 0;
+}
+async function closeOfficial(exes, waitMs = 3e4) {
+  if (process.platform !== "win32" || !exes.length) return true;
+  const out = await powershell(
+    `${FIND_MAIN(exes)}
+if ($main.Count -eq 0) { 'none'; return }
+Add-Type -TypeDefinition @'
+${RESTART_MANAGER_CS}
+'@
+[ClaudiaRm]::Close([int[]]@($main | ForEach-Object { [int]$_.ProcessId }))`,
+    6e4
+  );
+  log.info(`asked the official Claude to close (Restart Manager: ${out || "no answer"})`);
+  if (out === "none") return true;
+  const end = Date.now() + waitMs;
+  while (Date.now() < end) {
+    if (!await officialRunning(exes)) return true;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return false;
+}
+
+// src/main/patch.ts
+var import_node_events = require("node:events");
+var import_node_module = __toESM(require("node:module"));
+var import_node_path8 = __toESM(require("node:path"));
+var import_electron2 = __toESM(require("electron"));
+var CLAUDIA_AUMID = "Claudia.Claudia";
+var electronCjs = import_electron2.default;
+var overrides = {};
+function installSchemeMerger() {
+  const proto = electronCjs.protocol;
+  const reg2 = proto.registerSchemesAsPrivileged.bind(proto);
+  const map = /* @__PURE__ */ new Map();
+  proto.registerSchemesAsPrivileged = (list = []) => {
+    for (const s of list) {
+      if (!s?.scheme) continue;
+      map.set(s.scheme, { scheme: s.scheme, privileges: { ...map.get(s.scheme)?.privileges, ...s.privileges } });
+    }
+    reg2([...map.values()]);
+  };
+}
+var NoopAutoUpdater = class extends import_node_events.EventEmitter {
+  setFeedURL() {
+  }
+  getFeedURL() {
+    return "";
+  }
+  checkForUpdates() {
+    this.emit("checking-for-update");
+    process.nextTick(() => this.emit("update-not-available"));
+  }
+  quitAndInstall() {
+    import_electron2.app.quit();
+  }
+};
+var noopCrashReporter = {
+  start() {
+  },
+  getLastCrashReport: () => null,
+  getUploadedReports: () => [],
+  getUploadToServer: () => false,
+  setUploadToServer() {
+  },
+  addExtraParameter() {
+  },
+  removeExtraParameter() {
+  },
+  getParameters: () => ({})
+};
+function redirectedPath(name, requested) {
+  if (isInside(requested, paths.home)) return requested;
+  if (name === "userData") {
+    const base = import_node_path8.default.basename(requested);
+    if (/^claude$/i.test(base)) return paths.profile;
+    const suffix = base.replace(/^claude/i, "").replace(/[^\w.-]+/g, "_") || "other";
+    return import_node_path8.default.join(paths.home, `profile${suffix.startsWith("-") ? suffix : `-${suffix}`}`);
+  }
+  if (name === "logs") return import_node_path8.default.join(paths.logs, "claude");
+  if (name === "crashDumps") return import_node_path8.default.join(paths.profile, "Crashpad");
+  if (name === "sessionData") return redirectedPath("userData", requested);
+  return requested;
+}
+var handlers = null;
+var contextHooks = [];
+function setMenuHandlers(h) {
+  handlers = h;
+}
+function addContextMenuHook(hook) {
+  contextHooks.push(hook);
+  return () => {
+    const i = contextHooks.indexOf(hook);
+    if (i >= 0) contextHooks.splice(i, 1);
+  };
+}
+function claudiaMenu() {
+  return {
+    label: "Claudia",
+    submenu: [
+      { label: "Claudia Settings…", accelerator: "CmdOrCtrl+Shift+,", click: () => handlers?.openSettings() },
+      { type: "separator" },
+      { label: "Reload Page", click: () => handlers?.reload() },
+      { label: "Toggle Developer Tools", accelerator: "CmdOrCtrl+Alt+I", click: () => handlers?.toggleDevTools() },
+      { label: "Open Claudia Logs", click: () => handlers?.openLogs() },
+      { type: "separator" },
+      { label: "Restart Without Plugins", click: () => handlers?.safeMode() },
+      { label: "Open Official Claude (updates it)", click: () => handlers?.openOfficial() }
+    ]
+  };
+}
+var plain = (item) => (item.label ?? "").replace(/&/g, "").trim().toLowerCase();
+var isHelp = (item) => item.role === "help" || plain(item) === "help";
+var isAppMenu = (items) => items.some((i) => plain(i) === "file" || i.role === "fileMenu" || i.role === "appMenu") && items.some(isHelp);
+function withClaudiaMenu(menu) {
+  const items = menu.items;
+  if (!isAppMenu(items) || items.some((i) => i.label === "Claudia")) return menu;
+  const helpIndex = items.findIndex(isHelp);
+  menu.insert(helpIndex === -1 ? items.length : helpIndex, new import_electron2.MenuItem(claudiaMenu()));
+  return menu;
+}
+var lastContext = /* @__PURE__ */ new WeakMap();
+var lastContextContents = null;
+var lastPopupAt = 0;
+function contextItemsFor() {
+  const contents = lastContextContents;
+  if (!contents || contents.isDestroyed()) return [];
+  const entry = lastContext.get(contents);
+  if (!entry || Date.now() - entry.at > 2e3) return [];
+  const out = [];
+  for (const hook of contextHooks) {
+    try {
+      out.push(...hook(entry.params, contents));
+    } catch (e) {
+      log.warn("context menu hook failed:", e);
+    }
+  }
+  return out;
+}
+function applyPatches(claude, opts) {
+  installSchemeMerger();
+  overrides.autoUpdater = new NoopAutoUpdater();
+  overrides.crashReporter = noopCrashReporter;
+  Object.defineProperty(process, "resourcesPath", { configurable: true, value: claude.resources });
+  import_electron2.app.setName("Claude");
+  const setVersion = import_electron2.app.setVersion;
+  if (typeof setVersion === "function" && claude.version) setVersion.call(import_electron2.app, claude.version);
+  const appOverrides = {
+    isPackaged: true,
+    getAppPath: () => claude.asar,
+    getVersion: () => claude.version,
+    setPath: (name, value) => {
+      const to = redirectedPath(name, value);
+      if (to !== value) log.info(`kept ${name} inside Claudia: ${value} → ${to}`);
+      return import_electron2.app.setPath(name, to);
+    },
+    setAppLogsPath: (p) => import_electron2.app.setAppLogsPath(p ? redirectedPath("logs", p) : import_node_path8.default.join(paths.logs, "claude")),
+    setAppUserModelId: (id) => {
+      if (id !== CLAUDIA_AUMID) log.info("kept Claudia app id instead of", id);
+      return import_electron2.app.setAppUserModelId(CLAUDIA_AUMID);
+    },
+    setAsDefaultProtocolClient: (scheme, ...rest) => {
+      if (scheme === "claude" && !opts.ownClaudeLinks()) return false;
+      return import_electron2.app.setAsDefaultProtocolClient(scheme, ...rest);
+    },
+    removeAsDefaultProtocolClient: (scheme, ...rest) => {
+      if (scheme === "claude" && opts.ownClaudeLinks()) return true;
+      return import_electron2.app.removeAsDefaultProtocolClient(scheme, ...rest);
+    }
+  };
+  overrides.app = new Proxy(import_electron2.app, {
+    get(target2, prop) {
+      if (typeof prop === "string" && prop in appOverrides) return appOverrides[prop];
+      const value = Reflect.get(target2, prop, target2);
+      return typeof value === "function" ? value.bind(target2) : value;
+    },
+    set(target2, prop, value) {
+      return Reflect.set(target2, prop, value, target2);
+    }
+  });
+  const proxy = new Proxy(electronCjs, {
+    get(target2, prop) {
+      return prop in overrides ? overrides[prop] : target2[prop];
+    }
+  });
+  const M = import_node_module.default;
+  const origLoad = M._load;
+  M._load = function(request, ...args) {
+    if (request === "electron" || request === "electron/main") return proxy;
+    return origLoad.call(this, request, ...args);
+  };
+  const origSetApplicationMenu = import_electron2.Menu.setApplicationMenu.bind(import_electron2.Menu);
+  import_electron2.Menu.setApplicationMenu = (menu) => origSetApplicationMenu(menu ? withClaudiaMenu(menu) : menu);
+  const BW = electronCjs.BrowserWindow;
+  const origSetMenu = BW.prototype.setMenu;
+  BW.prototype.setMenu = function(menu) {
+    return origSetMenu.call(this, menu ? withClaudiaMenu(menu) : menu);
+  };
+  import_electron2.app.on("web-contents-created", (_e, contents) => {
+    contents.on("context-menu", (_ev, params) => {
+      const at = Date.now();
+      lastContext.set(contents, { params, at });
+      lastContextContents = contents;
+      setTimeout(() => {
+        if (lastPopupAt >= at || contents.isDestroyed()) return;
+        const extra = contextItemsFor();
+        if (!extra.length) return;
+        const menu = import_electron2.Menu.buildFromTemplate(extra);
+        menu.__claudiaExtended = true;
+        const win2 = electronCjs.BrowserWindow.fromWebContents(contents) ?? void 0;
+        menu.popup(win2 ? { window: win2 } : {});
+      }, 350);
+    });
+  });
+  const origPopup = import_electron2.Menu.prototype.popup;
+  import_electron2.Menu.prototype.popup = function(options) {
+    lastPopupAt = Date.now();
+    try {
+      if (isAppMenu(this.items)) withClaudiaMenu(this);
+      else if (!this.__claudiaExtended) {
+        const extra = contextItemsFor();
+        if (extra.length) {
+          this.__claudiaExtended = true;
+          const at = this.items.findIndex((i) => /copy link/i.test(plain(i)));
+          const pos = at >= 0 ? at + 1 : this.items.length;
+          const items = [new import_electron2.MenuItem({ type: "separator" }), ...extra.map((o) => new import_electron2.MenuItem(o))];
+          items.forEach((item, i) => this.insert(pos + i, item));
+        }
+      }
+    } catch (e) {
+      log.warn("menu patch failed:", e);
+    }
+    return origPopup.call(this, options);
+  };
+}
+
+// src/main/readyMode.ts
+var POLL_MS = 6e4;
+var LINGER_MS = 10 * 6e4;
+var MAX_MS = 12 * 36e5;
+function readRepairResult() {
+  try {
+    const r = JSON.parse(import_node_fs6.default.readFileSync(paths.repairResult, "utf8").replace(/^﻿/, ""));
+    if (typeof r?.ok !== "boolean") return null;
+    return { ok: r.ok, message: String(r.message ?? ""), at: Number(r.at) || 0 };
+  } catch {
+    return null;
+  }
+}
+function claudiaStartedSince(since) {
+  try {
+    const boot = JSON.parse(import_node_fs6.default.readFileSync(paths.state, "utf8")).boot;
+    return typeof boot?.at === "number" && boot.at > since && boot.attempts === 0;
+  } catch {
+    return false;
+  }
+}
+function readyMode(claude) {
+  import_electron3.app.setPath("userData", import_node_path9.default.join(paths.home, "helper"));
+  if (process.platform === "win32") import_electron3.app.setAppUserModelId(CLAUDIA_AUMID);
+  if (!import_electron3.app.requestSingleInstanceLock()) {
+    import_electron3.app.exit(0);
+    return;
+  }
+  const started = Date.now();
+  const result = readRepairResult() ?? { ok: false, message: "The repair didn't say how it went.", at: 0 };
+  const exes = officialExes(claude);
+  const testing = process.env.CLAUDIA_NO_FAILSAFE_LAUNCH === "1";
+  const iconFile = import_node_path9.default.join(import_node_path9.default.dirname(process.execPath), "claudia.ico");
+  const icon = import_node_fs6.default.existsSync(iconFile) ? import_electron3.nativeImage.createFromPath(iconFile) : void 0;
+  let tray = null;
+  let note = null;
+  let switching = false;
+  const quit = (why) => {
+    log.info(`ready helper: done (${why})`);
+    tray?.destroy();
+    import_electron3.app.exit(0);
+  };
+  const openClaudia = () => {
+    if (testing) return quit("would start Claudia now");
+    import_electron3.app.relaunch({ args: [] });
+    quit("starting Claudia");
+  };
+  const act = async () => {
+    if (!result.ok) {
+      void import_electron3.shell.openPath(import_node_path9.default.join(paths.logs, "repair.log"));
+      return quit("opened the repair log");
+    }
+    if (switching) return;
+    switching = true;
+    tray?.setToolTip("Claudia: closing Claude…");
+    const closed = await closeOfficial(exes);
+    if (!closed) {
+      log.warn("ready helper: the official Claude is still open");
+      new import_electron3.Notification({
+        title: "Claude is still open",
+        body: "It didn't close by itself (it may be busy). Claudia opens anyway; close Claude when you're done.",
+        icon
+      }).show();
+    }
+    openClaudia();
+  };
+  import_electron3.app.whenReady().then(async () => {
+    const claudeOpen = await officialRunning(exes);
+    const title = result.ok ? "Claudia is fixed" : "Claudia couldn't fix itself";
+    const body = result.ok ? claudeOpen ? "Click to close Claude and switch to Claudia. Your tabs come back; drafts you haven't sent stay in Claude." : "Click to open Claudia." : `${result.message || "Something went wrong."} Click to see what happened.`;
+    log.info(`ready helper: ${title} (official Claude ${claudeOpen ? "open" : "closed"})`);
+    try {
+      tray = new import_electron3.Tray(icon ?? import_electron3.nativeImage.createEmpty());
+      tray.setToolTip(`Claudia: ${title.toLowerCase()}`);
+      tray.on("click", () => void act());
+      tray.setContextMenu(
+        import_electron3.Menu.buildFromTemplate([
+          { label: result.ok ? "Switch to Claudia now" : "Show what went wrong", click: () => void act() },
+          { label: "Not now", click: () => quit("not now") }
+        ])
+      );
+    } catch (e) {
+      log.warn("ready helper: no tray icon:", e);
+    }
+    if (import_electron3.Notification.isSupported()) {
+      note = new import_electron3.Notification({ title, body, icon, timeoutType: "never" });
+      note.on("click", () => void act());
+      note.show();
+    }
+    if (process.env.CLAUDIA_READY_TEST_CLICK === "1") setTimeout(() => void act(), 1500);
+    const poll = async () => {
+      if (switching) return;
+      const age = Date.now() - started;
+      if (age > MAX_MS) return quit("waited long enough");
+      if (claudiaStartedSince(started)) return quit("Claudia was started");
+      if (age > LINGER_MS && !(result.ok && await officialRunning(exes))) return quit("nothing left to switch");
+    };
+    setInterval(() => void poll(), Number(process.env.CLAUDIA_READY_POLL_MS) || POLL_MS);
+  });
+}
+
+// src/main/pluginHost.ts
+var import_node_fs8 = __toESM(require("node:fs"));
+var import_node_path11 = __toESM(require("node:path"));
+
+// src/main/settingsStore.ts
+var import_node_fs7 = __toESM(require("node:fs"));
+var import_node_path10 = __toESM(require("node:path"));
+
+// src/shared/updates.ts
+var REPO = { owner: "MatthiasLubbertsen", name: "claudia" };
+var UPDATER_PROTOCOL = 1;
+var CHANNELS = ["stable", "main", "pr"];
+var DEFAULT_UPDATES = { channel: "stable", pr: 0, auto: true };
+var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+function normalizeUpdates(v) {
+  const src = record(v) ? v : {};
+  const channel2 = CHANNELS.includes(src.channel) ? src.channel : DEFAULT_UPDATES.channel;
+  const pr = typeof src.pr === "number" && Number.isInteger(src.pr) && src.pr > 0 && src.pr < 1e7 ? src.pr : 0;
+  return {
+    channel: channel2 === "pr" && !pr ? "stable" : channel2,
+    pr,
+    auto: typeof src.auto === "boolean" ? src.auto : DEFAULT_UPDATES.auto
+  };
+}
+var EMPTY_STATE = { active: null, previous: null, trial: null, bad: [], reverted: null };
+var SHA = /^[0-9a-f]{40}$/;
+var buildId = (sha) => sha.slice(0, 12);
+var shortSha = (sha) => sha.slice(0, 7);
+function parseBuild(v) {
+  if (!record(v)) return null;
+  const { sha, channel: channel2 } = v;
+  if (typeof sha !== "string" || !SHA.test(sha) || !CHANNELS.includes(channel2)) return null;
+  const str = (x) => typeof x === "string" ? x.slice(0, 500) : void 0;
+  return {
+    id: buildId(sha),
+    sha,
+    channel: channel2,
+    version: str(v.version) ?? "0.0.0",
+    label: str(v.label) ?? shortSha(sha),
+    pr: typeof v.pr === "number" ? v.pr : void 0,
+    title: str(v.title),
+    author: str(v.author),
+    url: str(v.url),
+    installedAt: typeof v.installedAt === "number" ? v.installedAt : 0
+  };
+}
+function parseState(text) {
+  let raw;
+  try {
+    raw = text ? JSON.parse(text) : null;
+  } catch {
+    raw = null;
+  }
+  if (!record(raw)) return structuredClone(EMPTY_STATE);
+  const active = parseBuild(raw.active);
+  const trial = record(raw.trial) && typeof raw.trial.id === "string" && typeof raw.trial.attempts === "number" ? { id: raw.trial.id, attempts: Math.max(0, Math.floor(raw.trial.attempts)) } : null;
+  const reverted = record(raw.reverted) && typeof raw.reverted.id === "string" && typeof raw.reverted.at === "number" ? { id: raw.reverted.id, label: String(raw.reverted.label ?? raw.reverted.id), at: raw.reverted.at } : null;
+  return {
+    active,
+    previous: parseBuild(raw.previous),
+    trial: trial && active && trial.id === active.id ? trial : null,
+    bad: Array.isArray(raw.bad) ? raw.bad.filter((x) => typeof x === "string").slice(-50) : [],
+    reverted
+  };
+}
+function confirmStarted(read2, runningId) {
+  if (!read2.trial || !runningId || read2.trial.id !== runningId) return null;
+  return { ...structuredClone(read2), trial: null };
+}
+function activate(read2, build) {
+  const state = structuredClone(read2);
+  const lastGood = state.trial ? state.previous : state.active;
+  state.active = build;
+  state.previous = build ? lastGood : null;
+  state.trial = build ? { id: build.id, attempts: 0 } : null;
+  state.bad = state.bad.filter((id) => id !== build?.id);
+  return state;
+}
+function removable(names, state, runningId) {
+  const keep = new Set([state.active?.id, state.previous?.id, runningId].filter(Boolean));
+  return names.filter((n) => {
+    if (n === "state.json") return false;
+    if (n.endsWith(".part") || n.endsWith(".tmp")) return true;
+    return !keep.has(n);
+  });
+}
+function compareVersions2(a, b) {
+  const parse = (v) => {
+    const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/.exec(v.trim());
+    return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ?? "" } : null;
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return x ? 1 : y ? -1 : 0;
+  for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return x.n[i] > y.n[i] ? 1 : -1;
+  if (x.pre === y.pre) return 0;
+  if (!x.pre) return 1;
+  if (!y.pre) return -1;
+  return x.pre > y.pre ? 1 : -1;
+}
+function decide(sel, cur, remote) {
+  const { active } = cur;
+  if (sel.channel === "stable") {
+    if (!remote || compareVersions2(remote.version, cur.builtinVersion) <= 0) {
+      if (!active) return { action: "none", reason: `You're on the newest stable version (${cur.builtinVersion}).` };
+      return { action: "builtin", reason: `Going back to the installed copy (${cur.builtinVersion}).` };
+    }
+  } else if (!remote) {
+    return { action: "none", reason: "Nothing found." };
+  }
+  const r = remote;
+  if (active && active.sha === r.sha) {
+    if (active.channel !== r.channel || active.pr !== r.pr) return { action: "relabel", remote: r, reason: `${r.label} is already downloaded.` };
+    if (r.state && r.state !== "open") return { action: "none", reason: `PR #${r.pr} was ${r.state}. Switch back to stable when you're done testing.` };
+    return { action: "none", reason: `You're up to date (${r.label}).` };
+  }
+  if (r.state && r.state !== "open" && active?.pr !== r.pr) {
+    return { action: "none", reason: `PR #${r.pr} was ${r.state}; there's nothing to test anymore.` };
+  }
+  if (!r.version) return { action: "none", reason: `${r.label} has no Claudia build in it (no app folder).` };
+  if (r.updater < UPDATER_PROTOCOL) {
+    return { action: "none", reason: `${r.label} is from before Claudia could update itself, so it couldn't switch back. Not installing it.` };
+  }
+  if (cur.bad.includes(buildId(r.sha))) return { action: "none", reason: `${r.label} failed to start before, so Claudia won't install it by itself.` };
+  return { action: "install", remote: r, reason: `${r.label} is available.` };
+}
+function buildFrom(remote, now = Date.now()) {
+  return {
+    id: buildId(remote.sha),
+    sha: remote.sha,
+    channel: remote.channel,
+    version: remote.version,
+    label: remote.label,
+    pr: remote.pr,
+    title: remote.title,
+    author: remote.author,
+    url: remote.url,
+    installedAt: now
+  };
+}
+function safeAppPath(p) {
+  if (typeof p !== "string" || p.length > 240 || !p.startsWith("app/")) return null;
+  const parts = p.split("/");
+  if (parts.length < 2 || parts.length > 12) return null;
+  for (const s of parts) {
+    if (!s || s === "." || s === ".." || !/^[A-Za-z0-9._@+ -]+$/.test(s) || s.endsWith(".") || s.endsWith(" ")) return null;
+  }
+  return p;
+}
+
+// src/shared/settings.ts
+var DEFAULT_SETTINGS = {
+  plugins: {},
+  loader: { ownClaudeLinks: true, updates: { ...DEFAULT_UPDATES } }
+};
+var record2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+function normalizeValue(setting, value) {
+  switch (setting.type) {
+    case "boolean":
+      return typeof value === "boolean" ? value : setting.default;
+    case "number": {
+      let n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+      if (!Number.isFinite(n)) return setting.default;
+      if (setting.min !== void 0) n = Math.max(setting.min, n);
+      if (setting.max !== void 0) n = Math.min(setting.max, n);
+      return n;
+    }
+    case "select":
+      if (typeof value !== "string") return setting.default;
+      if (setting.dynamicOptions) return value.slice(0, 200);
+      return setting.options.some((o) => o.value === value) ? value : setting.default;
+    case "color":
+      return typeof value === "string" && /^#[0-9a-f]{3,8}$/i.test(value) ? value : setting.default;
+    case "text":
+      return typeof value === "string" ? value.slice(0, setting.maxLength ?? 1e4) : setting.default;
+    default:
+      return typeof value === "string" ? value : setting.default;
+  }
+}
+function pluginConfig(schema, defaultEnabled, stored) {
+  const src = record2(stored) ? stored : {};
+  const out = { enabled: typeof src.enabled === "boolean" ? src.enabled : defaultEnabled };
+  for (const [key, setting] of Object.entries(schema)) out[key] = normalizeValue(setting, src[key]);
+  return out;
+}
+function parseSettings(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!record2(raw)) return null;
+  const plugins = record2(raw.plugins) ? raw.plugins : {};
+  const loader = record2(raw.loader) ? raw.loader : {};
+  return {
+    plugins,
+    loader: {
+      ownClaudeLinks: typeof loader.ownClaudeLinks === "boolean" ? loader.ownClaudeLinks : DEFAULT_SETTINGS.loader.ownClaudeLinks,
+      updates: normalizeUpdates(loader.updates)
+    }
+  };
+}
+
+// src/main/settingsStore.ts
+var current = structuredClone(DEFAULT_SETTINGS);
+var lastWritten = "";
+var listeners = /* @__PURE__ */ new Set();
+function read() {
+  let text;
+  try {
+    text = import_node_fs7.default.readFileSync(paths.settings, "utf8");
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+  const parsed = parseSettings(text.replace(/^﻿/, ""));
+  if (!parsed) log.warn("settings.json does not parse; keeping the previous settings");
+  return parsed;
+}
+function write2(next) {
+  const text = JSON.stringify(next, null, 2) + "\n";
+  import_node_fs7.default.mkdirSync(import_node_path10.default.dirname(paths.settings), { recursive: true });
+  const tmp = `${paths.settings}.${process.pid}.tmp`;
+  import_node_fs7.default.writeFileSync(tmp, text);
+  import_node_fs7.default.renameSync(tmp, paths.settings);
+  lastWritten = text;
+}
+function emit(next, prev) {
+  for (const l of listeners) {
+    try {
+      l(next, prev);
+    } catch (e) {
+      log.warn("settings listener failed:", e);
+    }
+  }
+}
+var settingsStore = {
+  load() {
+    current = read() ?? current;
+    import_node_fs7.default.watchFile(paths.settings, { interval: 1500 }, () => {
+      let text = "";
+      try {
+        text = import_node_fs7.default.readFileSync(paths.settings, "utf8");
+      } catch {
+      }
+      if (text === lastWritten) return;
+      const next = read();
+      if (!next) return;
+      const prev = current;
+      current = next;
+      emit(next, prev);
+    });
+    return current;
+  },
+  get() {
+    return current;
+  },
+  update(mutate) {
+    const prev = current;
+    const draft = structuredClone(current);
+    mutate(draft);
+    current = draft;
+    try {
+      write2(draft);
+    } catch (e) {
+      log.error("could not save settings:", e);
+    }
+    emit(draft, prev);
+  },
+  setPlugin(id, key, value) {
+    settingsStore.update((d) => {
+      d.plugins[id] = { ...d.plugins[id], [key]: value };
+    });
+  },
+  onChange(l) {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }
+};
+
+// src/main/pluginHost.ts
+var pages = /* @__PURE__ */ new Set();
+var metas = [];
+var mains = /* @__PURE__ */ new Map();
+var ctxs = /* @__PURE__ */ new Map();
+var disposers = /* @__PURE__ */ new Map();
+var seenContents = /* @__PURE__ */ new WeakSet();
+var safeMode = false;
+var isAllowed = () => false;
+function configFor(id) {
+  const meta = metas.find((m) => m.id === id);
+  if (!meta) return { enabled: false };
+  const cfg = pluginConfig(meta.settings, meta.defaultEnabled, settingsStore.get().plugins[id]);
+  if (safeMode) cfg.enabled = false;
+  return cfg;
+}
+var isEnabled = (id) => configFor(id).enabled;
+function send(contents, message) {
+  if (!contents.isDestroyed()) contents.send("claudia:event", message);
+}
+function broadcast(message) {
+  for (const c of pages) send(c, message);
+}
+function ctxFor(id) {
+  let ctx = ctxs.get(id);
+  if (ctx) return ctx;
+  ctx = {
+    id,
+    settings: () => configFor(id),
+    emit: (event, payload) => broadcast({ kind: "plugin", plugin: id, event, payload }),
+    emitTo: (contents, event, payload) => send(contents, { kind: "plugin", plugin: id, event, payload }),
+    isClaudePage: (contents) => pages.has(contents),
+    log: (...a) => log.info(`[${id}]`, ...a)
+  };
+  ctxs.set(id, ctx);
+  return ctx;
+}
+function guard(id, what, fn) {
+  try {
+    return fn();
+  } catch (e) {
+    log.error(`plugin ${id} ${what} failed:`, e);
+    return void 0;
+  }
+}
+function startMain(id) {
+  const plugin2 = mains.get(id);
+  if (!plugin2 || disposers.has(id)) return;
+  const dispose = guard(id, "ready", () => plugin2.ready?.(ctxFor(id)));
+  disposers.set(id, typeof dispose === "function" ? dispose : () => {
+  });
+  for (const c of pages) guard(id, "contents", () => plugin2.contents?.(ctxFor(id), c));
+}
+function stopMain(id) {
+  const dispose = disposers.get(id);
+  if (!dispose) return;
+  disposers.delete(id);
+  guard(id, "stop", dispose);
+}
+var pluginHost = {
+  init(opts) {
+    metas = opts.metas;
+    safeMode = opts.safeMode;
+    isAllowed = opts.isAllowed;
+    for (const m of opts.mains) mains.set(m.id, m);
+    addContextMenuHook((params, contents) => {
+      const items = [];
+      if (!pages.has(contents)) return items;
+      for (const [id, plugin2] of mains) {
+        if (!plugin2.contextMenu || !disposers.has(id)) continue;
+        items.push(...guard(id, "contextMenu", () => plugin2.contextMenu(ctxFor(id), params, contents)) ?? []);
+      }
+      return items;
+    });
+  },
+  /** Before app-ready. */
+  boot() {
+    for (const [id, plugin2] of mains) if (isEnabled(id)) guard(id, "boot", () => plugin2.boot?.(ctxFor(id)));
+  },
+  /** After app-ready. */
+  ready() {
+    for (const id of mains.keys()) if (isEnabled(id)) startMain(id);
+    settingsStore.onChange((next, prev) => {
+      for (const id of mains.keys()) {
+        const was = metas.find((m) => m.id === id);
+        if (!was) continue;
+        const before = pluginConfig(was.settings, was.defaultEnabled, prev.plugins[id]).enabled && !safeMode;
+        const after = isEnabled(id);
+        if (before && !after) stopMain(id);
+        if (!before && after) startMain(id);
+      }
+      broadcast({ kind: "settings", settings: next });
+    });
+  },
+  /** A page ran claudia:boot: it shows claude.ai with Claudia's runtime. */
+  addPage(contents) {
+    pages.add(contents);
+    if (seenContents.has(contents)) return;
+    seenContents.add(contents);
+    contents.once("destroyed", () => pages.delete(contents));
+    contents.on("did-navigate", (_e, url) => {
+      if (!isAllowed(url)) pages.delete(contents);
+    });
+    for (const [id, plugin2] of mains) if (disposers.has(id)) guard(id, "contents", () => plugin2.contents?.(ctxFor(id), contents));
+  },
+  isPage: (contents) => pages.has(contents),
+  pages: () => [...pages],
+  metas: () => metas,
+  hasMain: (id) => mains.has(id),
+  async rpc(id, method, args, sender) {
+    const plugin2 = mains.get(id);
+    const fn = plugin2?.rpc?.[method];
+    if (!fn || !Object.hasOwn(plugin2.rpc, method)) throw new Error(`no such call: ${id}.${method}`);
+    if (!isEnabled(id)) throw new Error(`${id} is turned off`);
+    return await fn(ctxFor(id), Array.isArray(args) ? args : [], sender);
+  }
+};
+var safeId = (id) => id.replace(/[^\w-]/g, "_");
+var storeCache = /* @__PURE__ */ new Map();
+function storeFile(id) {
+  return import_node_path11.default.join(paths.pluginData, `${safeId(id)}.json`);
+}
+function loadStore(id) {
+  let s = storeCache.get(id);
+  if (s) return s;
+  try {
+    s = JSON.parse(import_node_fs8.default.readFileSync(storeFile(id), "utf8"));
+    if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
+  } catch {
+    s = {};
+  }
+  storeCache.set(id, s);
+  return s;
+}
+var pluginStorage = {
+  get(id, key) {
+    return loadStore(id)[key];
+  },
+  set(id, key, value) {
+    const text = JSON.stringify(value ?? null);
+    if (text.length > 1e6) return false;
+    const s = loadStore(id);
+    if (value === void 0 || value === null) delete s[key];
+    else s[key] = JSON.parse(text);
+    try {
+      import_node_fs8.default.mkdirSync(paths.pluginData, { recursive: true });
+      const file2 = storeFile(id);
+      import_node_fs8.default.writeFileSync(`${file2}.tmp`, JSON.stringify(s));
+      import_node_fs8.default.renameSync(`${file2}.tmp`, file2);
+      return true;
+    } catch (e) {
+      log.warn(`storage write for ${id} failed:`, e);
+      return false;
+    }
+  }
+};
+
+// src/main/popouts.ts
+var set = /* @__PURE__ */ new WeakSet();
+var popouts = {
+  add(contents) {
+    set.add(contents);
+  },
+  has(contents) {
+    return set.has(contents);
+  }
+};
+
+// src/main/session.ts
+var import_node_fs10 = __toESM(require("node:fs"));
+var import_node_path13 = __toESM(require("node:path"));
+var import_electron4 = require("electron");
+var import_node_url = require("node:url");
+
+// src/main/themesStore.ts
+var import_node_fs9 = __toESM(require("node:fs"));
+var import_node_path12 = __toESM(require("node:path"));
+var builtins = [];
+function setBuiltinThemes(list) {
+  builtins = Object.entries(list).map(([id, theme]) => ({ id, source: "builtin", theme }));
+}
+function loadThemes() {
+  const byId = new Map(builtins.map((t) => [t.id, t]));
+  let names = [];
+  try {
+    names = import_node_fs9.default.readdirSync(paths.userThemes).filter((n) => n.toLowerCase().endsWith(".json"));
+  } catch {
+  }
+  for (const name of names) {
+    const id = name.slice(0, -5).toLowerCase().replace(/[^\w-]+/g, "-");
+    try {
+      const text = import_node_fs9.default.readFileSync(import_node_path12.default.join(paths.userThemes, name), "utf8").replace(/^﻿/, "");
+      if (text.length > 512e3) throw new Error("too big");
+      const theme = JSON.parse(text);
+      if (!theme || typeof theme !== "object" || Array.isArray(theme)) throw new Error("not an object");
+      byId.set(id, { id, source: "user", theme });
+    } catch (e) {
+      log.warn(`theme ${name} skipped:`, e instanceof Error ? e.message : e);
+    }
+  }
+  return [...byId.values()].sort((a, b) => String(a.theme.name ?? a.id).localeCompare(String(b.theme.name ?? b.id)));
+}
+
+// src/main/session.ts
+var SCHEME = "claudia";
+function allowedOrigin(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol === "https:" && u.hostname === "claude.ai") return true;
+  if (u.protocol === "app:" && u.hostname === "localhost") return true;
+  const extra = process.env.CLAUDIA_EXTRA_ORIGIN;
+  return !!extra && u.origin === extra;
+}
+function registerScheme() {
+  import_electron4.protocol.registerSchemesAsPrivileged([
+    {
+      scheme: SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true, stream: true }
+    }
+  ]);
+}
+var userFiles = /* @__PURE__ */ new Map();
+function shareUserFile(file2) {
+  const key = Buffer.from(import_node_path13.default.resolve(file2)).toString("base64url").slice(-40) + import_node_path13.default.extname(file2).toLowerCase();
+  userFiles.set(key, import_node_path13.default.resolve(file2));
+  return `${SCHEME}://user/${encodeURIComponent(key)}`;
+}
+function serve(appDir2) {
+  const assets = import_node_path13.default.join(appDir2, "assets");
+  import_electron4.protocol.handle(SCHEME, (req) => {
+    const u = new URL(req.url);
+    let file2;
+    if (u.hostname === "app") {
+      file2 = import_node_path13.default.join(assets, decodeURIComponent(u.pathname));
+      if (!file2.startsWith(assets + import_node_path13.default.sep)) file2 = void 0;
+    } else if (u.hostname === "user") {
+      file2 = userFiles.get(decodeURIComponent(u.pathname.slice(1)));
+    }
+    if (!file2 || !import_node_fs10.default.existsSync(file2)) return new Response("not found", { status: 404 });
+    return import_electron4.net.fetch((0, import_node_url.pathToFileURL)(file2).toString());
+  });
+}
+function setupSession(opts) {
+  serve(opts.appDir);
+  const preload = import_node_path13.default.join(opts.appDir, "preload.js");
+  const ses = import_electron4.session.defaultSession;
+  ses.registerPreloadScript({ type: "frame", id: "claudia", filePath: preload });
+  let cachedCode = "";
+  const rendererCode = () => {
+    if (!cachedCode || process.env.CLAUDIA_DEV === "1") {
+      cachedCode = import_node_fs10.default.readFileSync(import_node_path13.default.join(opts.appDir, "renderer.js"), "utf8");
+    }
+    return cachedCode;
+  };
+  const fromClaudePage = (e) => {
+    const frame = e.senderFrame;
+    if (!frame || frame !== e.sender.mainFrame || !allowedOrigin(frame.url)) return false;
+    const origin = frame.origin;
+    return typeof origin !== "string" || origin !== "null" && allowedOrigin(origin);
+  };
+  import_electron4.ipcMain.on("claudia:boot", (e) => {
+    if (!fromClaudePage(e)) {
+      e.returnValue = null;
+      return;
+    }
+    try {
+      const payload = {
+        code: rendererCode(),
+        data: {
+          settings: settingsStore.get(),
+          metas: pluginHost.metas().map((m) => ({ ...m, hasMain: pluginHost.hasMain(m.id) })),
+          themes: loadThemes(),
+          platform: process.platform,
+          claudeVersion: opts.claudeVersion,
+          claudiaVersion: opts.claudiaVersion,
+          safeMode: opts.safeMode,
+          assetBase: `${SCHEME}://app/`,
+          popout: popouts.has(e.sender)
+        }
+      };
+      pluginHost.addPage(e.sender);
+      opts.onPageBoot(e.sender);
+      e.returnValue = payload;
+    } catch (err) {
+      log.error("boot payload failed:", err);
+      e.returnValue = null;
+    }
+  });
+  import_electron4.ipcMain.handle("claudia:rpc", async (e, id, method, args) => {
+    if (!fromClaudePage(e) || typeof id !== "string" || typeof method !== "string") throw new Error("refused");
+    return pluginHost.rpc(id, method, Array.isArray(args) ? args : [], e.sender);
+  });
+  import_electron4.ipcMain.handle("claudia:storage-get", (e, id, key) => {
+    if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return void 0;
+    return pluginStorage.get(id, key);
+  });
+  import_electron4.ipcMain.handle("claudia:storage-set", (e, id, key, value) => {
+    if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return false;
+    return pluginStorage.set(id, key, value);
+  });
+  import_electron4.ipcMain.handle("claudia:setting-set", (e, id, key, value) => {
+    if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return;
+    const meta = pluginHost.metas().find((m) => m.id === id);
+    if (!meta || !Object.hasOwn(meta.settings, key)) return;
+    settingsStore.setPlugin(id, key, value);
+  });
+  import_electron4.ipcMain.on("claudia:open-settings", (e) => {
+    if (fromClaudePage(e)) opts.openSettings();
+  });
+  import_electron4.ipcMain.on("claudia:log", (e, level, text) => {
+    if (!fromClaudePage(e)) return;
+    const line = `[page] ${String(text).slice(0, 2e3)}`;
+    if (level === "error") log.error(line);
+    else if (level === "warn") log.warn(line);
+    else log.info(line);
+  });
+  import_electron4.ipcMain.handle("claudia:user-file", (e, id, key) => {
+    if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return null;
+    const meta = pluginHost.metas().find((m) => m.id === id);
+    if (meta?.settings[key]?.type !== "file") return null;
+    const file2 = configFor(id)[key];
+    return typeof file2 === "string" && file2 && import_node_fs10.default.existsSync(file2) ? shareUserFile(file2) : null;
+  });
+}
+
+// src/main/settingsWindow.ts
+var import_node_fs12 = __toESM(require("node:fs"));
+var import_node_path14 = __toESM(require("node:path"));
+var import_electron6 = require("electron");
+
+// src/main/protocolOwner.ts
+var import_node_child_process5 = require("node:child_process");
+var import_node_fs11 = __toESM(require("node:fs"));
+var import_electron5 = require("electron");
+var KEY = "HKCU\\Software\\Classes\\claude";
+function reg(args) {
+  (0, import_node_child_process5.execFileSync)("reg.exe", args, { stdio: "ignore", windowsHide: true });
+}
+function writeHandler(exe, label) {
+  reg(["add", KEY, "/ve", "/d", `URL:${label}`, "/f"]);
+  reg(["add", KEY, "/v", "URL Protocol", "/d", "", "/f"]);
+  reg(["add", `${KEY}\\DefaultIcon`, "/ve", "/d", `"${exe}",0`, "/f"]);
+  reg(["add", `${KEY}\\shell\\open\\command`, "/ve", "/d", `"${exe}" "--" "%1"`, "/f"]);
+}
+function claimClaudeLinks() {
+  if (process.platform !== "win32") return import_electron5.app.setAsDefaultProtocolClient("claude", process.execPath, ["--"]);
+  try {
+    writeHandler(process.execPath, "Claude (Claudia)");
+    return true;
+  } catch (e) {
+    log.warn("could not claim claude:// links:", e);
+    return false;
+  }
+}
+function releaseClaudeLinks(claude) {
+  if (process.platform !== "win32") return import_electron5.app.removeAsDefaultProtocolClient("claude", process.execPath, ["--"]);
+  try {
+    try {
+      reg(["delete", KEY, "/f"]);
+    } catch {
+    }
+    if (claude?.kind === "squirrel" && import_node_fs11.default.existsSync(claude.exe)) writeHandler(claude.exe, "Claude");
+    return true;
+  } catch (e) {
+    log.warn("could not release claude:// links:", e);
+    return false;
+  }
+}
+
+// src/main/settingsWindow.ts
+var win = null;
+function swatches(theme) {
+  const obj = (v) => v && typeof v === "object" ? v : void 0;
+  const pal = obj(theme.palette) ?? obj(obj(theme.dark)?.palette) ?? obj(obj(theme.light)?.palette);
+  if (!pal) return [];
+  return ["background", "sidebar", "surface", "text", "accent"].map((k) => pal[k]).filter((c) => typeof c === "string");
+}
+function setupSettingsWindow(opts) {
+  const fromUi = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents;
+  const readState2 = () => {
+    let lastFailSafe = null;
+    try {
+      lastFailSafe = JSON.parse(import_node_fs12.default.readFileSync(paths.state, "utf8")).lastFailSafe ?? null;
+    } catch {
+    }
+    return lastFailSafe;
+  };
+  import_electron6.ipcMain.handle("claudia-ui:get", (e) => {
+    if (!fromUi(e)) return null;
+    return {
+      settings: settingsStore.get(),
+      metas: pluginHost.metas().map((m) => ({ ...m, hasMain: pluginHost.hasMain(m.id) })),
+      themes: loadThemes().map((t) => ({
+        id: t.id,
+        source: t.source,
+        name: String(t.theme.name ?? t.id),
+        description: String(t.theme.description ?? ""),
+        swatches: swatches(t.theme)
+      })),
+      info: {
+        claudiaVersion: opts.claudiaVersion,
+        claudeVersion: opts.claude.version,
+        claudeKind: opts.claude.kind,
+        claudePath: opts.claude.resources,
+        electron: process.versions.electron,
+        platform: process.platform,
+        safeMode: opts.safeMode,
+        home: paths.home,
+        lastFailSafe: readState2()
+      }
+    };
+  });
+  import_electron6.ipcMain.handle("claudia-ui:set-plugin", (e, id, key, value) => {
+    if (!fromUi(e) || typeof id !== "string" || typeof key !== "string") return false;
+    const meta = pluginHost.metas().find((m) => m.id === id);
+    if (!meta || key !== "enabled" && !Object.hasOwn(meta.settings, key)) return false;
+    settingsStore.setPlugin(id, key, value);
+    return true;
+  });
+  import_electron6.ipcMain.handle("claudia-ui:pick-file", async (e, accept) => {
+    if (!fromUi(e) || !win) return null;
+    const exts = Array.isArray(accept) ? accept.filter((x) => typeof x === "string").map((x) => x.replace(/^\./, "")) : [];
+    const r = await import_electron6.dialog.showOpenDialog(win, {
+      properties: ["openFile"],
+      filters: exts.length ? [{ name: "Files", extensions: exts }] : []
+    });
+    return r.canceled ? null : r.filePaths[0] ?? null;
+  });
+  import_electron6.ipcMain.handle("claudia-ui:set-loader", (e, key, value) => {
+    if (!fromUi(e)) return false;
+    if (key === "ownClaudeLinks" && typeof value === "boolean") {
+      const ok = value ? claimClaudeLinks() : releaseClaudeLinks(opts.claude);
+      if (ok) settingsStore.update((d) => void (d.loader.ownClaudeLinks = value));
+      return ok;
+    }
+    return false;
+  });
+  import_electron6.ipcMain.handle("claudia-ui:action", async (e, name) => {
+    if (!fromUi(e)) return false;
+    switch (name) {
+      case "open-themes-folder":
+        import_node_fs12.default.mkdirSync(paths.userThemes, { recursive: true });
+        return await import_electron6.shell.openPath(paths.userThemes) === "";
+      case "open-logs":
+        import_node_fs12.default.mkdirSync(paths.logs, { recursive: true });
+        return await import_electron6.shell.openPath(paths.logs) === "";
+      case "open-home":
+        return await import_electron6.shell.openPath(paths.home) === "";
+      case "reload-pages":
+        opts.actions.reloadPages();
+        return true;
+      case "restart":
+        opts.actions.restart(false);
+        return true;
+      case "restart-safe":
+        opts.actions.restart(true);
+        return true;
+      case "open-official":
+        opts.actions.openOfficial();
+        return true;
+      default:
+        return false;
+    }
+  });
+  settingsStore.onChange((next) => {
+    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:changed", next);
+  });
+  const updater2 = opts.updater;
+  import_electron6.ipcMain.handle("claudia-ui:updates", (e) => fromUi(e) ? updater2.status() : null);
+  import_electron6.ipcMain.handle("claudia-ui:update", async (e, action, arg) => {
+    if (!fromUi(e)) return null;
+    switch (action) {
+      case "check":
+        void updater2.check();
+        return true;
+      case "install":
+        void updater2.check({ install: true });
+        return true;
+      case "auto":
+        if (typeof arg !== "boolean") return false;
+        updater2.setAuto(arg);
+        return true;
+      case "switch": {
+        const a = arg && typeof arg === "object" ? arg : {};
+        if (!CHANNELS.includes(a.channel)) return false;
+        const pr = typeof a.pr === "number" && Number.isInteger(a.pr) && a.pr > 0 ? a.pr : 0;
+        if (a.channel === "pr" && !pr) return false;
+        log.info(`updates: switching to ${a.channel}${pr ? ` #${pr}` : ""} (from Settings)`);
+        void updater2.switchTo({ channel: a.channel, pr });
+        return true;
+      }
+      case "lookup-pr": {
+        if (typeof arg !== "number" || !Number.isInteger(arg) || arg <= 0) return { error: "Type a pull request number." };
+        try {
+          const p = await updater2.lookupPull(arg);
+          return p ?? { error: `There's no pull request #${arg}.` };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+      case "restart":
+        opts.actions.restart(false);
+        return true;
+      default:
+        return false;
+    }
+  });
+  updater2.onStatus((s) => {
+    if (win && !win.isDestroyed()) win.webContents.send("claudia-ui:updates-changed", s);
+  });
+}
+function openSettingsWindow(appDir2) {
+  if (win && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    return;
+  }
+  win = new import_electron6.BrowserWindow({
+    width: 860,
+    height: 680,
+    minWidth: 560,
+    minHeight: 420,
+    title: "Claudia Settings",
+    autoHideMenuBar: true,
+    backgroundColor: import_electron6.nativeTheme.shouldUseDarkColors ? "#1f1e1d" : "#faf9f5",
+    icon: import_node_fs12.default.existsSync(import_node_path14.default.join(appDir2, "assets", "icon.png")) ? import_node_path14.default.join(appDir2, "assets", "icon.png") : void 0,
+    webPreferences: {
+      partition: "claudia-settings",
+      preload: import_node_path14.default.join(appDir2, "settingsPreload.js"),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false
+    }
+  });
+  win.setMenu(null);
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void import_electron6.shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (ev) => ev.preventDefault());
+  win.loadFile(import_node_path14.default.join(appDir2, "settings.html")).catch((e) => log.error("settings window failed to load:", e));
+  win.on("closed", () => {
+    win = null;
+  });
+}
+
+// src/main/updaterApp.ts
+var import_node_fs14 = __toESM(require("node:fs"));
+var import_node_path16 = __toESM(require("node:path"));
+var import_electron7 = require("electron");
+
+// src/main/github.ts
+var import_node_crypto2 = __toESM(require("node:crypto"));
+var GITHUB = { api: "https://api.github.com", raw: "https://raw.githubusercontent.com", owner: REPO.owner, repo: REPO.name };
+var LIMITS = { files: 400, bytes: 40 * 1024 * 1024 };
+var UpdateError = class extends Error {
+};
+function gitBlobSha(data) {
+  return import_node_crypto2.default.createHash("sha1").update(`blob ${data.byteLength}\0`).update(data).digest("hex");
+}
+var SHA2 = /^[0-9a-f]{40}$/;
+function githubClient(fetcher2, ep = GITHUB, timeoutMs = 3e4) {
+  const repoPath = `/repos/${encodeURIComponent(ep.owner)}/${encodeURIComponent(ep.repo)}`;
+  async function get(url, accept) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      return await fetcher2(url, {
+        headers: { Accept: accept, "User-Agent": "Claudia-updater", "X-GitHub-Api-Version": "2022-11-28" },
+        signal: ctl.signal
+      });
+    } catch (e) {
+      throw new UpdateError(`Couldn't reach GitHub (${e instanceof Error ? e.message : String(e)}).`);
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  async function api(pathname, allow404 = false) {
+    const res = await get(ep.api + repoPath + pathname, "application/vnd.github+json");
+    if (res.status === 404 && allow404) return null;
+    if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0") {
+      const reset = Number(res.headers.get("x-ratelimit-reset")) * 1e3;
+      const mins = reset ? Math.max(1, Math.round((reset - Date.now()) / 6e4)) : 60;
+      throw new UpdateError(`GitHub's limit for checks without a login is used up; try again in about ${mins} min.`);
+    }
+    if (!res.ok) throw new UpdateError(`GitHub answered ${res.status} for ${pathname}.`);
+    return res.json();
+  }
+  async function raw(sha, file2) {
+    if (!SHA2.test(sha)) throw new UpdateError("bad commit id");
+    const url = `${ep.raw}/${encodeURIComponent(ep.owner)}/${encodeURIComponent(ep.repo)}/${sha}/${file2.split("/").map(encodeURIComponent).join("/")}`;
+    const res = await get(url, "*/*");
+    if (res.status === 404) return null;
+    if (!res.ok) throw new UpdateError(`GitHub answered ${res.status} for ${file2}.`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const client = {
+    /** The latest published release, or null when there is none yet. */
+    async latestRelease() {
+      const r = await api("/releases/latest", true);
+      if (!r || typeof r.tag_name !== "string") return null;
+      return { tag: r.tag_name, url: String(r.html_url ?? "") };
+    },
+    async commit(ref) {
+      const c = await api(`/commits/${encodeURIComponent(ref)}`);
+      if (!c || typeof c.sha !== "string" || !SHA2.test(c.sha)) throw new UpdateError(`GitHub gave no commit for ${ref}.`);
+      return { sha: c.sha, message: String(c.commit?.message ?? "").split("\n")[0].slice(0, 200), date: String(c.commit?.committer?.date ?? "") };
+    },
+    async pull(n) {
+      if (!Number.isInteger(n) || n <= 0) return null;
+      const p = await api(`/pulls/${n}`, true);
+      if (!p || typeof p.head?.sha !== "string" || !SHA2.test(p.head.sha)) return null;
+      return {
+        number: n,
+        title: String(p.title ?? "").slice(0, 300),
+        author: String(p.user?.login ?? "?"),
+        state: p.merged_at ? "merged" : p.state === "open" ? "open" : "closed",
+        sha: p.head.sha,
+        url: String(p.html_url ?? "")
+      };
+    },
+    /** app/package.json at a commit: its version and whether it can update itself. */
+    async manifest(sha) {
+      const data = await raw(sha, "app/package.json");
+      if (!data) return null;
+      try {
+        const pkg = JSON.parse(new TextDecoder().decode(data));
+        return { version: typeof pkg.version === "string" ? pkg.version : "0.0.0", updater: typeof pkg.claudiaUpdater === "number" ? pkg.claudiaUpdater : 0 };
+      } catch {
+        return null;
+      }
+    },
+    /** Every file under app/ at a commit, with its git blob id. */
+    async appFiles(sha) {
+      const t = await api(`/git/trees/${sha}?recursive=1`);
+      if (!t || !Array.isArray(t.tree)) throw new UpdateError("GitHub gave no file list.");
+      if (t.truncated) throw new UpdateError("GitHub cut the file list short.");
+      const files = [];
+      let bytes = 0;
+      for (const e of t.tree) {
+        if (e?.type !== "blob" || typeof e.path !== "string" || !e.path.startsWith("app/")) continue;
+        const p = safeAppPath(e.path);
+        if (!p) throw new UpdateError(`Refusing a file with an unexpected name: ${String(e.path).slice(0, 100)}`);
+        if (typeof e.sha !== "string" || !SHA2.test(e.sha)) throw new UpdateError(`No checksum for ${p}.`);
+        if (e.mode === "120000") throw new UpdateError(`Refusing a symlink: ${p}`);
+        bytes += Number(e.size) || 0;
+        files.push({ path: p, sha: e.sha, size: Number(e.size) || 0 });
+      }
+      if (!files.some((f) => f.path === "app/main.js")) throw new UpdateError("That commit has no app/main.js.");
+      if (files.length > LIMITS.files || bytes > LIMITS.bytes) throw new UpdateError("That build is suspiciously large; not downloading it.");
+      return files;
+    },
+    /** One file, checked against its blob id. */
+    async file(sha, f) {
+      const data = await raw(sha, f.path);
+      if (!data) throw new UpdateError(`GitHub has no ${f.path} at ${shortSha(sha)}.`);
+      if (gitBlobSha(data) !== f.sha) throw new UpdateError(`${f.path} doesn't match GitHub's checksum; not using this download.`);
+      return data;
+    }
+  };
+  return client;
+}
+async function resolveChannel(gh, sel) {
+  const withManifest = async (base) => {
+    const m = await gh.manifest(base.sha);
+    return { ...base, version: m?.version ?? "", updater: m?.updater ?? 0 };
+  };
+  const channel2 = sel.channel;
+  if (channel2 === "stable") {
+    const rel = await gh.latestRelease();
+    if (!rel) return null;
+    const c = await gh.commit(rel.tag);
+    return withManifest({ channel: channel2, sha: c.sha, label: rel.tag, url: rel.url, title: c.message });
+  }
+  if (channel2 === "main") {
+    const c = await gh.commit("main");
+    return withManifest({ channel: channel2, sha: c.sha, label: `main · ${shortSha(c.sha)}`, title: c.message });
+  }
+  const p = await gh.pull(sel.pr);
+  if (!p) throw new UpdateError(`There's no pull request #${sel.pr}.`);
+  return withManifest({
+    channel: channel2,
+    sha: p.sha,
+    label: `PR #${p.number} · ${shortSha(p.sha)}`,
+    pr: p.number,
+    title: p.title,
+    author: p.author,
+    url: p.url,
+    state: p.state
+  });
+}
+
+// src/main/updater.ts
+var import_node_fs13 = __toESM(require("node:fs"));
+var import_node_path15 = __toESM(require("node:path"));
+async function pool(items, size, fn) {
+  let i = 0;
+  const workers = Array.from({ length: Math.min(size, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  });
+  await Promise.all(workers);
+}
+function createUpdater(deps) {
+  const now = deps.now ?? Date.now;
+  const stateFile = import_node_path15.default.join(deps.versionsDir, "state.json");
+  const listeners2 = /* @__PURE__ */ new Set();
+  let busy = null;
+  const readState2 = () => {
+    let text = null;
+    try {
+      text = import_node_fs13.default.readFileSync(stateFile, "utf8");
+    } catch {
+    }
+    return parseState(text);
+  };
+  const writeState2 = (s) => {
+    import_node_fs13.default.mkdirSync(deps.versionsDir, { recursive: true });
+    const tmp = `${stateFile}.${process.pid}.tmp`;
+    import_node_fs13.default.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
+    import_node_fs13.default.renameSync(tmp, stateFile);
+  };
+  const complete = (id) => import_node_fs13.default.existsSync(import_node_path15.default.join(deps.versionsDir, id, "build.json")) && import_node_fs13.default.existsSync(import_node_path15.default.join(deps.versionsDir, id, "app", "main.js"));
+  const status = {
+    supported: deps.supported,
+    builtinVersion: deps.builtinVersion,
+    running: deps.running,
+    phase: "idle",
+    progress: 0,
+    message: deps.supported ? "" : "This Claudia was installed before it could update itself. Run install.cmd once more to turn updates on.",
+    error: false,
+    available: null,
+    lastCheck: 0
+  };
+  function snapshot() {
+    const st = readState2();
+    const next = st.active;
+    return {
+      ...status,
+      settings: deps.settings(),
+      next,
+      pendingRestart: deps.supported && (next?.id ?? null) !== (deps.running?.id ?? null),
+      reverted: st.reverted
+    };
+  }
+  const emit2 = () => {
+    const s = snapshot();
+    for (const l of listeners2) {
+      try {
+        l(s);
+      } catch {
+      }
+    }
+  };
+  const say = (message, error = false) => {
+    status.message = message;
+    status.error = error;
+    if (error) deps.log.warn("updates:", message);
+    else deps.log.info("updates:", message);
+    emit2();
+  };
+  async function download(remote) {
+    const build = buildFrom(remote, now());
+    const dir = import_node_path15.default.join(deps.versionsDir, build.id);
+    if (!complete(build.id)) {
+      status.phase = "downloading";
+      status.progress = 0;
+      say(`Downloading ${build.label}…`);
+      const files = await deps.gh.appFiles(remote.sha);
+      const part = `${dir}.part`;
+      import_node_fs13.default.rmSync(part, { recursive: true, force: true });
+      import_node_fs13.default.mkdirSync(part, { recursive: true });
+      let done = 0;
+      await pool(files, 6, async (f) => {
+        const data = await deps.gh.file(remote.sha, f);
+        const out = import_node_path15.default.join(part, ...f.path.split("/"));
+        await import_node_fs13.default.promises.mkdir(import_node_path15.default.dirname(out), { recursive: true });
+        await import_node_fs13.default.promises.writeFile(out, data);
+        status.progress = ++done / files.length;
+        if (done % 4 === 0) emit2();
+      });
+      import_node_fs13.default.writeFileSync(import_node_path15.default.join(part, "build.json"), JSON.stringify({ ...build, files: files.length }, null, 2) + "\n");
+      import_node_fs13.default.rmSync(dir, { recursive: true, force: true });
+      import_node_fs13.default.renameSync(part, dir);
+    }
+    writeState2(activate(readState2(), build));
+    status.available = null;
+    say(
+      deps.running?.id === build.id ? `${build.label} is running.` : `${build.label} is downloaded. Claudia uses it from the next start.`
+    );
+    deps.onReady?.(build);
+  }
+  async function run(install) {
+    status.phase = "checking";
+    status.error = false;
+    emit2();
+    try {
+      const sel = deps.settings();
+      const remote = await resolveChannel(deps.gh, sel);
+      const st = readState2();
+      const d = decide(sel, { active: st.active, builtinVersion: deps.builtinVersion, bad: st.bad }, remote);
+      if (!deps.supported) {
+        status.available = d.action === "install" ? d.remote : null;
+        say(d.action === "install" ? `${d.remote.label} is out, but this Claudia can't update itself. Run install.cmd once more to turn updates on.` : d.reason);
+        return;
+      }
+      switch (d.action) {
+        case "none":
+          status.available = null;
+          say(d.reason);
+          break;
+        case "relabel": {
+          const r = d.remote;
+          writeState2({ ...st, active: st.active && { ...st.active, channel: r.channel, label: r.label, pr: r.pr, title: r.title, author: r.author, url: r.url } });
+          status.available = null;
+          say(d.reason);
+          break;
+        }
+        case "builtin":
+          writeState2(activate(st, null));
+          status.available = null;
+          say(deps.running ? `${d.reason} It's used from the next start.` : d.reason);
+          if (deps.running) deps.onReady?.(null);
+          break;
+        case "install":
+          if (!install && !sel.auto) {
+            status.available = d.remote;
+            say(`${d.remote.label} is available.`);
+          } else {
+            await download(d.remote);
+          }
+          break;
+      }
+    } catch (e) {
+      say(e instanceof UpdateError ? e.message : `Update failed: ${e instanceof Error ? e.message : String(e)}`, true);
+    } finally {
+      status.phase = "idle";
+      status.progress = 0;
+      status.lastCheck = now();
+      emit2();
+    }
+  }
+  const updater2 = {
+    status: snapshot,
+    onStatus(cb) {
+      listeners2.add(cb);
+      return () => listeners2.delete(cb);
+    },
+    /** install: download even when automatic updates are off (someone clicked a button). */
+    check(opts = {}) {
+      busy ??= run(!!opts.install).finally(() => busy = null);
+      return busy;
+    },
+    /** Change channel (from Settings) and get that build right away. */
+    async switchTo(next) {
+      await busy;
+      deps.saveSettings({ ...deps.settings(), channel: next.channel, pr: next.channel === "pr" ? next.pr : 0 });
+      return updater2.check({ install: true });
+    },
+    setAuto(auto) {
+      deps.saveSettings({ ...deps.settings(), auto });
+      emit2();
+    },
+    async lookupPull(n) {
+      const p = await deps.gh.pull(n);
+      if (!p) return null;
+      const m = await deps.gh.manifest(p.sha);
+      const problem = !m ? "This pull request has no Claudia build in it (no app folder)." : m.updater < 1 ? "This pull request is from before Claudia could update itself; once on it, you couldn't switch back from Settings." : p.state !== "open" ? `This pull request was ${p.state}.` : "";
+      return { ...p, version: m?.version ?? "", installable: !problem, problem };
+    },
+    /** The running build reached claude.ai. */
+    confirmStarted() {
+      try {
+        const next = confirmStarted(readState2(), deps.running?.id ?? null);
+        if (next) {
+          writeState2(next);
+          deps.log.info("updates: this build started fine; keeping it");
+        }
+      } catch (e) {
+        deps.log.warn("updates: could not record the good start:", e);
+      }
+    },
+    /** Deletes downloaded builds nothing points at anymore. */
+    cleanup() {
+      if (busy) return;
+      let names = [];
+      try {
+        names = import_node_fs13.default.readdirSync(deps.versionsDir);
+      } catch {
+        return;
+      }
+      for (const n of removable(names, readState2(), deps.running?.id ?? null)) {
+        try {
+          import_node_fs13.default.rmSync(import_node_path15.default.join(deps.versionsDir, n), { recursive: true, force: true });
+          deps.log.info("updates: removed old build", n);
+        } catch (e) {
+          deps.log.warn("updates: could not remove", n, e);
+        }
+      }
+    }
+  };
+  return updater2;
+}
+
+// src/main/updaterApp.ts
+var FIRST_CHECK_MS = 2e4;
+var CHECK_EVERY_MS = 6 * 36e5;
+function endpoints() {
+  const local = (v) => v && /^http:\/\/127\.0\.0\.1:\d+(\/[\w-]+)*$/.test(v) ? v : void 0;
+  const api = local(process.env.CLAUDIA_UPDATE_API);
+  const raw = local(process.env.CLAUDIA_UPDATE_RAW);
+  return api && raw ? { ...GITHUB, api, raw } : GITHUB;
+}
+var fetcher = (url, init) => import_electron7.session.fromPartition("claudia-updates").fetch(url, { ...init, cache: "no-store", credentials: "omit" });
+function readVersion(dir, fallback) {
+  if (!dir) return fallback;
+  try {
+    const v = JSON.parse(import_node_fs14.default.readFileSync(import_node_path16.default.join(dir, "package.json"), "utf8")).version;
+    return typeof v === "string" ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+var updater = null;
+function initUpdater(opts) {
+  const boot = globalThis.__claudiaBoot;
+  if (boot?.note) log.warn("boot:", boot.note);
+  const running = boot?.build ?? null;
+  log.info(`running ${running ? `downloaded build ${running.label}` : boot ? "the installed copy" : "without boot.js (no updates)"}`);
+  updater = createUpdater({
+    gh: githubClient(fetcher, endpoints()),
+    versionsDir: boot?.versionsDir ?? paths.versions,
+    builtinVersion: readVersion(boot?.builtinDir, opts.claudiaVersion),
+    running,
+    supported: !!boot && boot.protocol >= 1,
+    settings: () => settingsStore.get().loader.updates,
+    saveSettings: (next) => settingsStore.update((d) => void (d.loader.updates = next)),
+    log,
+    onReady: (next) => {
+      const what = next ? next.label : "the installed copy";
+      const c = opts.page();
+      if (c && !c.isDestroyed()) {
+        c.send("claudia:event", {
+          kind: "toast",
+          text: `Claudia update ready: ${what}. It's used the next time Claudia starts.`,
+          action: { label: "Restart now", id: "restart-for-update" },
+          timeoutMs: 2e4
+        });
+      }
+    }
+  });
+  import_electron7.ipcMain.on("claudia:toast-action", (e, id) => {
+    if (!opts.isClaudePage(e.sender)) return;
+    if (id === "restart-for-update") {
+      log.info("restarting for the update");
+      opts.restart();
+    }
+  });
+  return updater;
+}
+function startUpdateChecks() {
+  const u = updater;
+  if (!u) return;
+  u.confirmStarted();
+  setTimeout(() => {
+    u.cleanup();
+    void u.check();
+  }, FIRST_CHECK_MS).unref();
+  setInterval(() => void u.check(), CHECK_EVERY_MS).unref();
+}
+
+// src/plugins/Themes/meta.ts
+var meta_default = {
+  id: "Themes",
+  pluginName: "Themes",
+  description: "Recolor Claude with a theme (Catppuccin, Nord, Gruvbox, AMOLED, or your own JSON files).",
+  defaultEnabled: true,
+  settings: {
+    theme: {
+      type: "select",
+      label: "Theme",
+      description: "Pick one here or on the Themes page.",
+      default: "none",
+      options: [{ value: "none", label: "None (Claude default)" }],
+      dynamicOptions: "themes"
+    },
+    matchMode: {
+      type: "boolean",
+      label: "Switch Claude to the theme’s light/dark mode",
+      description: "For themes with one palette, so code colors and the window frame match. Turning the theme off puts your setting back.",
+      default: true
+    },
+    customCss: {
+      type: "textarea",
+      label: "Your own CSS",
+      description: "Applied after the theme. Use claude.ai variables like --cds-surface-1.",
+      default: "",
+      placeholder: ":root { --cds-fill-brand: hotpink !important; }"
+    }
+  },
+  liveSettings: ["theme", "customCss", "matchMode"]
+};
+
+// src/plugins/Themes/main.ts
+var import_electron8 = require("electron");
+var held = null;
+var saved = null;
+var native;
+function rawSet(v) {
+  if (native?.set) native.set.call(import_electron8.nativeTheme, v);
+  else import_electron8.nativeTheme.themeSource = v;
+}
+function rawGet() {
+  return native?.get ? native.get.call(import_electron8.nativeTheme) : import_electron8.nativeTheme.themeSource;
+}
+function intercept() {
+  if (native) return;
+  const d = Object.getOwnPropertyDescriptor(import_electron8.nativeTheme, "themeSource");
+  if (!d?.get || !d.set || !d.configurable) return;
+  native = d;
+  Object.defineProperty(import_electron8.nativeTheme, "themeSource", {
+    configurable: true,
+    enumerable: d.enumerable,
+    get: () => rawGet(),
+    set: (v) => {
+      if (held) saved = v;
+      else rawSet(v);
+    }
+  });
+}
+function release() {
+  if (held === null) return;
+  held = null;
+  if (saved !== null) rawSet(saved);
+  saved = null;
+}
+function unintercept() {
+  release();
+  if (native) {
+    Object.defineProperty(import_electron8.nativeTheme, "themeSource", native);
+    native = void 0;
+  }
+}
+var main_default = {
+  id: "Themes",
+  ready() {
+    intercept();
+    return unintercept;
+  },
+  rpc: {
+    setMode(_ctx, [mode]) {
+      if (mode !== "light" && mode !== "dark") {
+        release();
+        return import_electron8.nativeTheme.shouldUseDarkColors;
+      }
+      if (held === null) saved = rawGet();
+      held = mode;
+      if (rawGet() !== mode) rawSet(mode);
+      return import_electron8.nativeTheme.shouldUseDarkColors;
+    }
+  }
+};
+
+// src/plugins/CustomFonts/meta.ts
+var meta_default2 = {
+  id: "CustomFonts",
+  pluginName: "Custom Fonts",
+  description: "Use any installed font (or a font file) for the interface, Claude’s replies and code.",
+  defaultEnabled: false,
+  settings: {
+    sans: { type: "text", label: "Interface font", description: "Name of an installed font, e.g. Inter or Segoe UI.", default: "" },
+    serif: { type: "text", label: "Reply font", description: "Font for Claude’s answers (Claude uses a serif by default).", default: "" },
+    mono: { type: "text", label: "Code font", description: "e.g. JetBrains Mono, Cascadia Code, Consolas.", default: "" },
+    sansFile: {
+      type: "file",
+      label: "Interface font file",
+      description: "A .ttf/.otf/.woff/.woff2 file. Wins over the name above.",
+      default: "",
+      accept: ["ttf", "otf", "woff", "woff2"]
+    },
+    scale: { type: "number", label: "Text size (%)", description: "100 = Claude’s normal size.", default: 100, min: 75, max: 150, step: 5 }
+  },
+  liveSettings: ["sans", "serif", "mono", "sansFile", "scale"]
+};
+
+// src/plugins/AutoSend/meta.ts
+var meta_default3 = {
+  id: "AutoSend",
+  pluginName: "Auto Send",
+  description: "When you open a claude:// link that starts a new chat with a prompt (claude://claude.ai/new?q=…), send that prompt for you after a short countdown you can cancel. Only prompts from links you opened, never anything else.",
+  defaultEnabled: false,
+  mainWindowOnly: true,
+  settings: {
+    delay: {
+      type: "number",
+      label: "Countdown (seconds)",
+      description: "Time to read the prompt and cancel. Typing or clicking in the box also cancels.",
+      default: 3,
+      min: 0,
+      max: 30,
+      step: 1
+    }
+  },
+  liveSettings: ["delay"],
+  note: 'Links have to open in Claudia (Claudia Settings → Claudia → "Open claude:// links in Claudia"). A link from a web page can carry any prompt, so keep a delay you can react to.'
+};
+
+// src/plugins/AutoSend/main.ts
+var import_electron9 = require("electron");
+var CLAUDE_Q_LIMIT = 14336;
+var FRESH_MS = 6e4;
+var pending = null;
+var armed = null;
+var log2 = () => {
+};
+function normalize(text) {
+  return text.replace(/\s+/g, " ").trim();
+}
+function linkPrompt(arg) {
+  if (!/^claude:/i.test(arg)) return null;
+  let url;
+  try {
+    url = new URL(arg);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "claude:" || url.host !== "claude.ai" || url.pathname !== "/new") return null;
+  const q = url.searchParams.get("q");
+  if (!q || !normalize(q)) return null;
+  return q.slice(0, CLAUDE_Q_LIMIT);
+}
+function scan(argv) {
+  for (const arg of argv) {
+    const prompt = linkPrompt(arg);
+    if (prompt !== null) {
+      pending = { prompt, at: Date.now() };
+      log2(`link prompt received (${prompt.length} chars)`);
+    }
+  }
+}
+function fresh() {
+  if (pending && Date.now() - pending.at > FRESH_MS) pending = null;
+  return pending;
+}
+var onSecondInstance = (_e, argv) => scan(argv);
+var onOpenUrl = (_e, url) => scan([url]);
+var listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  import_electron9.app.on("second-instance", onSecondInstance);
+  import_electron9.app.on("open-url", onOpenUrl);
+}
+var main_default2 = {
+  id: "AutoSend",
+  boot(ctx) {
+    log2 = ctx.log;
+    scan(process.argv);
+    listen();
+  },
+  ready(ctx) {
+    log2 = ctx.log;
+    listen();
+    return () => {
+      import_electron9.app.off("second-instance", onSecondInstance);
+      import_electron9.app.off("open-url", onOpenUrl);
+      listening = false;
+      pending = null;
+      armed = null;
+    };
+  },
+  rpc: {
+    /** Is a link prompt waiting? (No text: the page has to show it first.) */
+    pending() {
+      return !!fresh();
+    },
+    /** The page's composer holds `text`. If it's the link's prompt, it may be sent once. */
+    claim(ctx, [text], sender) {
+      const p = fresh();
+      if (!p || typeof text !== "string") return null;
+      if (normalize(text) !== normalize(p.prompt)) return null;
+      pending = null;
+      const delay = Number(ctx.settings().delay);
+      const delayMs = Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1e3;
+      armed = { contentsId: sender.id, until: Date.now() + delayMs + 15e3 };
+      return { delayMs };
+    },
+    /** Presses Enter in the page, as the keyboard would. Fallback when there's no send button. */
+    enter(_ctx, _args, sender) {
+      const ok = !!armed && armed.contentsId === sender.id && Date.now() < armed.until;
+      armed = null;
+      if (!ok) return false;
+      for (const type of ["keyDown", "char", "keyUp"]) sender.sendInputEvent({ type, keyCode: type === "char" ? "\r" : "Enter" });
+      return true;
+    }
+  }
+};
+
+// src/plugins/Tabs/meta.ts
+var meta_default4 = {
+  id: "Tabs",
+  pluginName: "Tabs",
+  description: "A tab bar for chats. Middle-click a chat in the sidebar, or right-click it → Open in New Tab (Ctrl/Cmd-click works on chat links). Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.",
+  defaultEnabled: true,
+  mainWindowOnly: true,
+  settings: {
+    chatNavigation: {
+      type: "select",
+      label: "Clicking a chat in the sidebar",
+      default: "current-tab",
+      options: [
+        { value: "current-tab", label: "Opens it in the current tab (like a browser)" },
+        { value: "new-tab", label: "Opens it in a new tab" }
+      ]
+    },
+    showSingleTab: {
+      type: "boolean",
+      label: "Show the tab bar with only one tab",
+      default: true
+    },
+    middleClickCloses: {
+      type: "boolean",
+      label: "Middle-click closes a tab",
+      default: true
+    }
+  },
+  liveSettings: ["chatNavigation", "showSingleTab", "middleClickCloses"]
+};
+
+// src/plugins/Tabs/main.ts
+var import_node_fs15 = __toESM(require("node:fs"));
+var import_node_path17 = __toESM(require("node:path"));
+
+// src/plugins/Tabs/tabs.ts
+var ID = "[A-Za-z0-9_-]{6,}";
+var TABBABLE = new RegExp(`^/(?:(?:chat|project|cowork|code)/${ID}|new)$`);
+function tabPath(pathname) {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return TABBABLE.test(p) ? p : null;
+}
+
+// src/plugins/Tabs/main.ts
+var channel;
+function findNavigateChannel(src) {
+  const use = /([A-Za-z_$][\w$]*)\+"Navigation_\$_navigate"/.exec(src);
+  const prefixes = [...src.matchAll(/([A-Za-z_$][\w$]*)="(\$eipc_message\$_[0-9a-f-]{36}_\$_claude\.web_\$_)"/g)];
+  const named = use ? prefixes.find((m) => m[1] === use[1]) : void 0;
+  const prefix = (named ?? prefixes[0])?.[2];
+  return prefix && use ? `${prefix}Navigation_$_navigate` : null;
+}
+function navigateChannel(ctx) {
+  if (channel !== void 0) return channel;
+  try {
+    const file2 = import_node_path17.default.join(process.resourcesPath, "app.asar", ".vite", "build", "mainView.js");
+    channel = findNavigateChannel(import_node_fs15.default.readFileSync(file2, "utf8"));
+  } catch (e) {
+    ctx.log("could not read Claude’s preload:", e);
+    channel = null;
+  }
+  ctx.log(channel ? "in-page navigation found" : "in-page navigation not found; tabs will reload the page");
+  return channel;
+}
+function linkTab(link, contents) {
+  try {
+    const url = new URL(link);
+    if (url.origin !== new URL(contents.getURL()).origin) return null;
+    return tabPath(url.pathname);
+  } catch {
+    return null;
+  }
+}
+var closeKeys = /* @__PURE__ */ new Map();
+function stopCloseKey(contents) {
+  closeKeys.get(contents)?.();
+  closeKeys.delete(contents);
+}
+var main_default3 = {
+  id: "Tabs",
+  ready() {
+    return () => {
+      for (const c of [...closeKeys.keys()]) stopCloseKey(c);
+    };
+  },
+  contextMenu(ctx, params, contents) {
+    if (!ctx.isClaudePage(contents) || !params.linkURL) return [];
+    const p = linkTab(params.linkURL, contents);
+    if (!p) return [];
+    const title = (params.linkText || "").trim().slice(0, 200);
+    return [
+      { label: "Open in New Tab", click: () => ctx.emitTo(contents, "open-tab", { path: p, title, focus: false }) }
+    ];
+  },
+  rpc: {
+    /** Go to `path` in the sending page without reloading. False if that isn't possible. */
+    navigate(ctx, [target2], sender) {
+      if (typeof target2 !== "string" || !target2.startsWith("/") || target2.startsWith("//") || target2.length > 600) return false;
+      const ch = navigateChannel(ctx);
+      if (!ch) return false;
+      sender.send(ch, target2);
+      return true;
+    },
+    /** Ctrl/Cmd+W closes the selected tab instead of the window while `on`. */
+    closeShortcut(ctx, [on2], sender) {
+      if (on2 !== true) return stopCloseKey(sender);
+      if (closeKeys.has(sender)) return;
+      const onInput = (event, input) => {
+        if (input.type !== "keyDown" || input.key.toLowerCase() !== "w") return;
+        const mod = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
+        if (!mod || input.alt || input.shift) return;
+        event.preventDefault();
+        if (!input.isAutoRepeat) ctx.emitTo(sender, "close-tab");
+      };
+      const gone = () => stopCloseKey(sender);
+      sender.on("before-input-event", onInput);
+      sender.once("destroyed", gone);
+      closeKeys.set(sender, () => {
+        sender.removeListener("before-input-event", onInput);
+        sender.removeListener("destroyed", gone);
+      });
+    }
+  }
+};
+
+// src/plugins/OpenInNewWindow/meta.ts
+var meta_default5 = {
+  id: "OpenInNewWindow",
+  pluginName: "Open in New Window",
+  description: "Right-click a chat in the sidebar (or any claude.ai chat link) → Open in New Window, to keep two chats side by side.",
+  defaultEnabled: true,
+  settings: {},
+  note: "Extra windows show claude.ai with your login, themes and plugins, but local MCP servers and other desktop-only tools only work in the main window. Not available for Claude’s local (Cowork/gateway) chats."
+};
+
+// src/plugins/OpenInNewWindow/main.ts
+var import_electron10 = require("electron");
+var CLAUDE = "https://claude.ai";
+var windows = /* @__PURE__ */ new Set();
+function chatPath(link) {
+  try {
+    const u = new URL(link);
+    if (u.origin !== CLAUDE) return null;
+    return /^\/(?:chat|project)\/[A-Za-z0-9-]{8,}\/?$/.test(u.pathname) ? u.pathname.replace(/\/$/, "") : null;
+  } catch {
+    return null;
+  }
+}
+function openExternal(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "https:" || u.protocol === "http:" || u.protocol === "mailto:") void import_electron10.shell.openExternal(u.toString());
+  } catch {
+  }
+}
+function openChatWindow(ctx, path19, from) {
+  const parent = from ? import_electron10.BrowserWindow.fromWebContents(from) : null;
+  const [x, y] = parent ? parent.getPosition() : [void 0, void 0];
+  const win2 = new import_electron10.BrowserWindow({
+    width: 960,
+    height: 820,
+    ...x !== void 0 && y !== void 0 ? { x: x + 40, y: y + 40 } : {},
+    title: "Claude",
+    autoHideMenuBar: true,
+    backgroundColor: import_electron10.nativeTheme.shouldUseDarkColors ? "#262624" : "#faf9f5",
+    webPreferences: {
+      // Claude's default session: same login, and Claudia's page runtime loads here too.
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: true
+    }
+  });
+  win2.setMenu(null);
+  windows.add(win2);
+  win2.on("closed", () => windows.delete(win2));
+  const wc = win2.webContents;
+  popouts.add(wc);
+  wc.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: "deny" };
+  });
+  wc.on("will-navigate", (e, url) => {
+    try {
+      if (new URL(url).origin === CLAUDE) return;
+    } catch {
+    }
+    e.preventDefault();
+    openExternal(url);
+  });
+  wc.on("page-title-updated", (e, title) => {
+    e.preventDefault();
+    win2.setTitle(title || "Claude");
+  });
+  void win2.loadURL(CLAUDE + path19).catch((err) => ctx.log("could not load", err));
+  return win2;
+}
+var main_default4 = {
+  id: "OpenInNewWindow",
+  ready() {
+    return () => {
+      windows.clear();
+    };
+  },
+  contextMenu(ctx, params, contents) {
+    if (!ctx.isClaudePage(contents)) return [];
+    const path19 = chatPath(params.linkURL || "");
+    if (!path19) return [];
+    return [{ label: "Open in New Window", click: () => openChatWindow(ctx, path19, contents) }];
+  },
+  rpc: {
+    open(ctx, [path19], sender) {
+      if (typeof path19 !== "string") return false;
+      const p = chatPath(CLAUDE + path19);
+      if (!p) return false;
+      openChatWindow(ctx, p, sender);
+      return true;
+    }
+  }
+};
+
+// src/plugins/SlimComposer/meta.ts
+var meta_default6 = {
+  id: "SlimComposer",
+  pluginName: "Slim Composer",
+  description: "Hides the “Claude is AI and can make mistakes” line under the message box and can make the chat column wider.",
+  defaultEnabled: false,
+  settings: {
+    hideDisclaimer: {
+      type: "boolean",
+      label: "Hide the “Claude can make mistakes” line",
+      description: "It still applies. You just don’t have to read it every time.",
+      default: true
+    },
+    chatWidth: {
+      type: "select",
+      label: "Chat width",
+      description: "How wide the conversation and the message box can get.",
+      default: "default",
+      options: [
+        { value: "default", label: "Claude’s default" },
+        { value: "wide", label: "Wide" },
+        { value: "wider", label: "Wider" },
+        { value: "full", label: "Full window" }
+      ]
+    },
+    composerMaxHeight: {
+      type: "number",
+      label: "Message box max height (% of window)",
+      description: "How tall the message box grows while you type before it scrolls. 0 = Claude’s default.",
+      default: 0,
+      min: 0,
+      max: 80,
+      step: 5
+    }
+  },
+  liveSettings: ["hideDisclaimer", "chatWidth", "composerMaxHeight"]
+};
+
+// src/plugins/StreamerMode/meta.ts
+var meta_default7 = {
+  id: "StreamerMode",
+  pluginName: "Streamer Mode",
+  description: "Blurs chat titles, your name and (optionally) the conversation while people can see your screen.",
+  defaultEnabled: false,
+  note: "Windows can’t tell an app that it’s being shared, so turn it on yourself: always on, or with the shortcut (it works even while Zoom or Teams is in front).",
+  settings: {
+    activation: {
+      type: "select",
+      label: "When",
+      description: "The shortcut flips it either way.",
+      default: "always",
+      options: [
+        { value: "always", label: "On whenever this plugin is enabled" },
+        { value: "shortcut", label: "Off until I press the shortcut" }
+      ]
+    },
+    shortcut: {
+      type: "text",
+      label: "Shortcut",
+      description: "Works system-wide. Electron format, e.g. CommandOrControl+Shift+Alt+H. Empty = no shortcut.",
+      default: "CommandOrControl+Shift+Alt+H",
+      maxLength: 60
+    },
+    titles: { type: "boolean", label: "Hide chat titles", description: "Sidebar, tabs, header, search, the chats list and the window title.", default: true },
+    account: { type: "boolean", label: "Hide your name", description: "The account button in the sidebar.", default: true },
+    messages: { type: "boolean", label: "Hide the conversation", description: "Blurs every message. You can still type.", default: false },
+    notifications: {
+      type: "boolean",
+      label: "Hide notification text",
+      description: "Desktop notifications just say “Claude” while it’s on.",
+      default: true
+    },
+    blur: { type: "number", label: "Blur strength (px)", description: "6 shows the shape without being readable.", default: 6, min: 2, max: 20 }
+  },
+  liveSettings: ["activation", "shortcut", "titles", "account", "messages", "notifications", "blur"]
+};
+
+// src/plugins/StreamerMode/main.ts
+var import_electron11 = require("electron");
+var HIDDEN_TITLE = "Claude";
+var on = false;
+var accel = "";
+var accelOk = true;
+var pages2 = /* @__PURE__ */ new Map();
+var unpatch = null;
+function windowOf(wc) {
+  if (wc.isDestroyed()) return null;
+  const w = import_electron11.BrowserWindow.fromWebContents(wc);
+  return w && !w.isDestroyed() ? w : null;
+}
+function applyTitle(wc) {
+  const w = windowOf(wc);
+  if (w) w.setTitle(on ? HIDDEN_TITLE : wc.getTitle() || HIDDEN_TITLE);
+}
+function setOn(ctx, next) {
+  if (next === on) return;
+  on = next;
+  for (const wc of pages2.keys()) applyTitle(wc);
+  ctx.emit("state", on);
+  ctx.log(`streamer mode ${on ? "on" : "off"}`);
+}
+function registerShortcut(ctx) {
+  const want = String(ctx.settings().shortcut ?? "").trim();
+  if (want === accel && accelOk) return { ok: true, accelerator: want };
+  if (accel && accelOk) import_electron11.globalShortcut.unregister(accel);
+  accel = want;
+  accelOk = true;
+  if (!want) return { ok: true, accelerator: "" };
+  try {
+    accelOk = import_electron11.globalShortcut.register(want, () => setOn(ctx, !on));
+  } catch {
+    accelOk = false;
+  }
+  if (!accelOk) ctx.log(`could not register shortcut ${want}`);
+  return { ok: accelOk, accelerator: want };
+}
+function patchNotifications(ctx) {
+  const proto = import_electron11.Notification.prototype;
+  const original = proto.show;
+  if (typeof original !== "function") return null;
+  const patched = function() {
+    if (on && ctx.settings().notifications) {
+      try {
+        this.title = HIDDEN_TITLE;
+        this.subtitle = "";
+        this.body = "New notification (hidden by Streamer Mode)";
+        if (this.toastXml) this.toastXml = "";
+      } catch {
+        return;
+      }
+    }
+    return original.call(this);
+  };
+  proto.show = patched;
+  return () => {
+    if (proto.show === patched) proto.show = original;
+  };
+}
+var plugin = {
+  id: "StreamerMode",
+  ready(ctx) {
+    on = ctx.settings().activation === "always";
+    registerShortcut(ctx);
+    unpatch = patchNotifications(ctx);
+    return () => {
+      if (accel && accelOk) import_electron11.globalShortcut.unregister(accel);
+      accel = "";
+      accelOk = true;
+      unpatch?.();
+      unpatch = null;
+      on = false;
+      for (const [wc, off] of pages2) {
+        off();
+        applyTitle(wc);
+      }
+      pages2.clear();
+    };
+  },
+  contents(_ctx, wc) {
+    if (pages2.has(wc)) return;
+    const onTitle = () => {
+      if (on) setImmediate(() => applyTitle(wc));
+    };
+    wc.on("page-title-updated", onTitle);
+    const forget = () => pages2.delete(wc);
+    wc.once("destroyed", forget);
+    pages2.set(wc, () => {
+      wc.removeListener("page-title-updated", onTitle);
+      wc.removeListener("destroyed", forget);
+    });
+    if (on) applyTitle(wc);
+  },
+  rpc: {
+    sync(ctx) {
+      return { on, shortcut: registerShortcut(ctx) };
+    },
+    set(ctx, [value]) {
+      if (typeof value !== "boolean") throw new Error("bad argument");
+      setOn(ctx, value);
+      return on;
+    }
+  }
+};
+var main_default5 = plugin;
+
+// src/plugins/NoUpsell/meta.ts
+var meta_default8 = {
+  id: "NoUpsell",
+  pluginName: "No Upsell",
+  description: "Hides upgrade buttons and promos for other Anthropic products. Usage-limit warnings stay.",
+  defaultEnabled: false,
+  note: "Settings › Billing keeps its Upgrade button, so you can still upgrade on purpose.",
+  settings: {
+    paidPlans: {
+      type: "boolean",
+      label: "Hide upgrade prompts",
+      description: "“Upgrade” buttons, links and plan cards outside Settings.",
+      default: true
+    },
+    productPromos: {
+      type: "boolean",
+      label: "Hide product promos",
+      description: "Nudges for Claude Code, Claude for Science, Code Review and similar.",
+      default: true
+    }
+  },
+  liveSettings: ["paidPlans", "productPromos"]
+};
+
+// src/plugins/Oneko/meta.ts
+var meta_default9 = {
+  id: "Oneko",
+  pluginName: "oneko",
+  description: "A little cat that chases your mouse around the window. From oneko.js by adryd (MIT), via Slick.",
+  defaultEnabled: false,
+  settings: {
+    speed: { type: "number", label: "Speed", description: "Pixels the cat moves per frame.", default: 10, min: 1, max: 40 }
+  },
+  liveSettings: ["speed"]
+};
+
+// claudia:claudia:plugins/main
+var metas2 = [meta_default, meta_default2, meta_default3, meta_default4, meta_default5, meta_default6, meta_default7, meta_default8, meta_default9];
+var mains2 = [main_default, main_default2, main_default3, main_default4, main_default5];
+
+// claudia:claudia:themes
+var claudia_themes_default = { "amoled": { "name": "AMOLED", "description": "True black, for OLED screens", "author": "Claudia", "palette": { "background": "#000000", "sidebar": "#000000", "surface": "#0a0a0a", "popover": "#121212", "text": "#ececec", "subtext": "#b4b4b4", "muted": "#7d7d7d", "border": "#222222", "accent": "#d97757", "brand": "#d97757", "userMessage": "#161616", "danger": "#ff6b6b", "success": "#5fd38d", "warning": "#f5c451" } }, "catppuccin-frappe": { "name": "Catppuccin Frappé", "description": "Soothing pastel, muted dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#303446", "sidebar": "#292c3c", "surface": "#292c3c", "popover": "#414559", "text": "#c6d0f5", "subtext": "#b5bfe2", "muted": "#737994", "border": "#414559", "accent": "#ca9ee6", "brand": "#ef9f76", "userMessage": "#414559", "danger": "#e78284", "success": "#a6d189", "warning": "#e5c890" } }, "catppuccin-latte": { "name": "Catppuccin Latte", "description": "Soothing pastel, light", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "catppuccin-macchiato": { "name": "Catppuccin Macchiato", "description": "Soothing pastel, medium dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#24273a", "sidebar": "#1e2030", "surface": "#1e2030", "popover": "#363a4f", "text": "#cad3f5", "subtext": "#b8c0e0", "muted": "#6e738d", "border": "#363a4f", "accent": "#c6a0f6", "brand": "#f5a97f", "userMessage": "#363a4f", "danger": "#ed8796", "success": "#a6da95", "warning": "#eed49f" } }, "catppuccin-mocha": { "name": "Catppuccin Mocha", "description": "Soothing pastel, darkest", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } }, "catppuccin": { "name": "Catppuccin (follows light/dark)", "description": "Latte in light mode, Mocha in dark mode", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "light": { "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "dark": { "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } } }, "gruvbox-dark": { "name": "Gruvbox Dark", "description": "Warm retro colors", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#282828", "sidebar": "#1d2021", "surface": "#32302f", "popover": "#3c3836", "text": "#ebdbb2", "subtext": "#d5c4a1", "muted": "#928374", "border": "#504945", "accent": "#fabd2f", "brand": "#fe8019", "userMessage": "#3c3836", "danger": "#fb4934", "success": "#b8bb26", "warning": "#fabd2f" } }, "gruvbox-light": { "name": "Gruvbox Light", "description": "Warm retro colors, light", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#fbf1c7", "sidebar": "#f2e5bc", "surface": "#f9f5d7", "popover": "#fbf1c7", "text": "#3c3836", "subtext": "#504945", "muted": "#7c6f64", "border": "#d5c4a1", "accent": "#076678", "brand": "#af3a03", "userMessage": "#ebdbb2", "danger": "#9d0006", "success": "#79740e", "warning": "#b57614" } }, "nord-light": { "name": "Nord Light", "description": "Snow Storm with Frost accents", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#eceff4", "sidebar": "#e5e9f0", "surface": "#f2f4f8", "popover": "#ffffff", "text": "#2e3440", "subtext": "#3b4252", "muted": "#6c7a92", "border": "#d8dee9", "accent": "#5e81ac", "brand": "#d08770", "userMessage": "#e5e9f0", "danger": "#bf616a", "success": "#6b8f4e", "warning": "#c08a2e" } }, "nord": { "name": "Nord", "description": "Arctic, north-bluish (dark)", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#2e3440", "sidebar": "#272c36", "surface": "#3b4252", "popover": "#3b4252", "text": "#eceff4", "subtext": "#d8dee9", "muted": "#8a93a6", "border": "#434c5e", "accent": "#88c0d0", "brand": "#d08770", "userMessage": "#3b4252", "danger": "#bf616a", "success": "#a3be8c", "warning": "#ebcb8b" } } };
+
+// src/main/index.ts
+var CLAUDIA_VERSION = true ? "0.1.0" : "dev";
+var appDir = __dirname;
+var OWN_FLAGS = ["--claudia-safe", "--claudia-official", "--claudia-retry", "--claudia-builtin", "--claudia-ready"];
+var flags = new Set(process.argv.filter((a) => OWN_FLAGS.includes(a)));
+process.argv = process.argv.filter((a) => !OWN_FLAGS.includes(a));
+var safeMode2 = flags.has("--claudia-safe") || process.env.CLAUDIA_SAFE_MODE === "1";
+function readState() {
+  try {
+    return JSON.parse(import_node_fs16.default.readFileSync(paths.state, "utf8"));
+  } catch {
+    return {};
+  }
+}
+function writeState(patch) {
+  try {
+    import_node_fs16.default.mkdirSync(paths.home, { recursive: true });
+    import_node_fs16.default.writeFileSync(paths.state, JSON.stringify({ ...readState(), ...patch }, null, 2));
+  } catch (e) {
+    log.warn("could not write state.json:", e);
+  }
+}
+function useClaudeIcon() {
+  if (process.platform !== "win32") return;
+  const file2 = import_node_path18.default.join(import_node_path18.default.dirname(process.execPath), "claudia.ico");
+  if (!import_node_fs16.default.existsSync(file2)) return;
+  let icon = null;
+  import_electron12.app.on("browser-window-created", (_e, win2) => {
+    try {
+      icon ??= import_electron12.nativeImage.createFromPath(file2);
+      if (!icon.isEmpty()) win2.setIcon(icon);
+    } catch (e) {
+      log.warn("could not set the window icon:", e);
+    }
+  });
+}
+var major = (v) => Number.parseInt(v.split(".")[0] ?? "", 10);
+function preflight(claude) {
+  const ours = process.versions.electron;
+  if (!claude.electron) {
+    log.warn("couldn't read Claude's Electron version; trying anyway");
+    return null;
+  }
+  if (major(claude.electron) !== major(ours)) {
+    return `Claude ${claude.version} now runs on Electron ${claude.electron}; this Claudia has Electron ${ours}.`;
+  }
+  if (claude.electron !== ours) log.warn(`Electron ${ours} differs from Claude's ${claude.electron} (same major, should be fine)`);
+  return null;
+}
+function crashLoop(claude) {
+  if (flags.has("--claudia-retry")) return false;
+  const boot = readState().boot;
+  return !!boot && boot.claudeVersion === claude.version && boot.claudiaVersion === CLAUDIA_VERSION && boot.attempts >= 3 && Date.now() - boot.at < 6 * 36e5;
+}
+function main() {
+  log.info(`Claudia ${CLAUDIA_VERSION} on Electron ${process.versions.electron}${safeMode2 ? " (safe mode)" : ""}`);
+  const claude = findClaude();
+  if (flags.has("--claudia-ready")) return readyMode(claude);
+  if (flags.has("--claudia-official")) {
+    launchOfficialClaude(claude, claudeLinksIn(process.argv));
+    import_electron12.app.exit(0);
+    return;
+  }
+  if (!claude) return failSafe("not-found", "Claude Desktop is not installed (or not where Claudia looks).", null);
+  log.info(`Claude ${claude.version} (${claude.kind}, Electron ${claude.electron || "?"}) at ${claude.resources}`);
+  const mismatch = preflight(claude);
+  if (mismatch) return failSafe("electron-mismatch", mismatch, claude);
+  if (crashLoop(claude)) {
+    return failSafe("crash-loop", `Claude ${claude.version} failed to start in Claudia 3 times in a row.`, claude);
+  }
+  import_node_fs16.default.mkdirSync(paths.profile, { recursive: true });
+  import_electron12.app.setPath("userData", paths.profile);
+  import_electron12.app.setAppLogsPath(import_node_path18.default.join(paths.logs, "claude"));
+  if (process.platform === "win32") import_electron12.app.setAppUserModelId(CLAUDIA_AUMID);
+  const settings = settingsStore.load();
+  try {
+    prepareNatives(claude);
+  } catch (e) {
+    return failSafe("natives", `Could not copy Claude's native modules: ${String(e)}`, claude);
+  }
+  try {
+    startMcpSync();
+  } catch (e) {
+    log.warn("MCP config sync did not start:", e);
+  }
+  setBuiltinThemes(claudia_themes_default);
+  pluginHost.init({ metas: metas2, mains: mains2, safeMode: safeMode2, isAllowed: allowedOrigin });
+  applyPatches(claude, { ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
+  registerScheme();
+  let succeeded = false;
+  const succeed = (why) => {
+    if (succeeded) return;
+    succeeded = true;
+    writeState({ boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: 0, at: Date.now() } });
+    log.info("started fine:", why);
+    startUpdateChecks();
+  };
+  let earlyError = null;
+  process.on("uncaughtException", (e) => {
+    if (!succeeded) earlyError ??= e;
+    log.error("uncaught exception:", e);
+  });
+  process.on("unhandledRejection", (e) => {
+    if (!succeeded) earlyError ??= e;
+    log.warn("unhandled rejection:", e);
+  });
+  const openSettings = () => openSettingsWindow(appDir);
+  const focusedClaudePage = () => {
+    const pages3 = pluginHost.pages();
+    const focused = import_electron12.webContents.getFocusedWebContents();
+    return focused && pages3.includes(focused) ? focused : pages3[0];
+  };
+  const restart = (safe = false) => {
+    const args = process.argv.slice(1).filter((a) => !/^claude:\/\//i.test(a));
+    import_electron12.app.relaunch({ args: safe ? [...args, "--claudia-safe"] : args });
+    import_electron12.app.exit(0);
+  };
+  const openOfficial = () => launchOfficialClaude(claude);
+  const updater2 = initUpdater({
+    claudiaVersion: CLAUDIA_VERSION,
+    page: focusedClaudePage,
+    isClaudePage: (c) => pluginHost.pages().includes(c),
+    restart: () => restart(false)
+  });
+  setMenuHandlers({
+    openSettings,
+    reload: () => focusedClaudePage()?.reload(),
+    toggleDevTools: () => {
+      const c = import_electron12.webContents.getFocusedWebContents() ?? focusedClaudePage();
+      c?.toggleDevTools();
+    },
+    openOfficial,
+    openLogs: () => void import_electron12.shell.openPath(paths.logs),
+    safeMode: () => restart(true)
+  });
+  pluginHost.boot();
+  import_electron12.app.once("ready", () => {
+    if (import_electron12.app.hasSingleInstanceLock()) {
+      const prev = readState().boot;
+      const same = prev && prev.claudeVersion === claude.version && prev.claudiaVersion === CLAUDIA_VERSION;
+      writeState({
+        boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: (same ? prev.attempts : 0) + 1, at: Date.now() }
+      });
+      setTimeout(() => succeed("still running after a minute"), 6e4).unref();
+      setTimeout(() => {
+        if (!succeeded && earlyError && import_electron12.BrowserWindow.getAllWindows().length === 0) {
+          failSafe("no-window", `Claude did not open a window and threw: ${String(earlyError)}`, claude);
+        }
+      }, 45e3).unref();
+    }
+    try {
+      setupSession({
+        appDir,
+        claudeVersion: claude.version,
+        claudiaVersion: CLAUDIA_VERSION,
+        safeMode: safeMode2,
+        openSettings,
+        onPageBoot: () => succeed("claude.ai loaded")
+      });
+      setupSettingsWindow({
+        appDir,
+        claude,
+        claudiaVersion: CLAUDIA_VERSION,
+        safeMode: safeMode2,
+        updater: updater2,
+        actions: {
+          reloadPages: () => pluginHost.pages().forEach((p) => p.reload()),
+          restart,
+          openOfficial
+        }
+      });
+      pluginHost.ready();
+      const hook = process.env.CLAUDIA_TEST_HOOK;
+      if (hook) require(hook)({ app: import_electron12.app, BrowserWindow: import_electron12.BrowserWindow, webContents: import_electron12.webContents, pluginHost, settingsStore, paths, log, openSettings });
+    } catch (e) {
+      log.error("Claudia setup after ready failed; continuing without plugins:", e);
+    }
+  });
+  if (settings.loader.ownClaudeLinks === false) log.info("claude:// links stay with the official app");
+  useClaudeIcon();
+  try {
+    require(claude.asar);
+  } catch (e) {
+    return failSafe("claude-threw", `Claude failed to load: ${e instanceof Error ? e.stack || e.message : String(e)}`, claude);
+  }
+}
+try {
+  main();
+} catch (e) {
+  failSafe("claudia-threw", e instanceof Error ? e.stack || e.message : String(e), null);
+}

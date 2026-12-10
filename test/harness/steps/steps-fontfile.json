@@ -1,0 +1,11 @@
+[
+  {"maximize": true},
+  {"waitText": "Continue"},
+  {"click": "Continue"},
+  {"wait": 3000},
+  {"plugin": "CustomFonts", "key": "sansFile", "value": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"},
+  {"plugin": "CustomFonts", "key": "enabled", "value": true},
+  {"wait": 3000},
+  {"eval": "(async () => { await document.fonts.ready; const f = [...document.fonts].filter(x => x.family.includes('ClaudiaCustomFont')).map(x => x.status); return { faces: f, body: getComputedStyle(document.body).fontFamily.slice(0, 60) }; })()"},
+  {"quit": true}
+]

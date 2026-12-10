@@ -1,0 +1,33 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "hi"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "eval": "(() => { const pre = document.querySelector('pre'); const spans = pre ? [...pre.querySelectorAll('span')].slice(0,6) : []; return { pre: pre && pre.outerHTML.slice(0, 1500), anc: (() => { let e = pre, out=[]; while (e && out.length < 6) { out.push(e.tagName + ' ' + [...e.attributes].map(a => a.name + '=' + a.value.slice(0,60)).join(' ')); e = e.parentElement; } return out; })(), styles: spans.map(s => s.getAttribute('style') + ' | ' + getComputedStyle(s).color) }; })()"
+ },
+ {
+  "quit": true
+ }
+]

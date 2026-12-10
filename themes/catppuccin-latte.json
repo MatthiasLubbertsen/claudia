@@ -1,0 +1,21 @@
+{
+  "name": "Catppuccin Latte",
+  "description": "Soothing pastel, light",
+  "author": "Palette by Catppuccin (MIT), github.com/catppuccin",
+  "palette": {
+    "background": "#eff1f5",
+    "sidebar": "#e6e9ef",
+    "surface": "#f5f6f9",
+    "popover": "#ffffff",
+    "text": "#4c4f69",
+    "subtext": "#5c5f77",
+    "muted": "#9ca0b0",
+    "border": "#ccd0da",
+    "accent": "#8839ef",
+    "brand": "#fe640b",
+    "userMessage": "#ccd0da",
+    "danger": "#d20f39",
+    "success": "#40a02b",
+    "warning": "#df8e1d"
+  }
+}

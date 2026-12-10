@@ -1,0 +1,23 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "eval": "({url: location.href, title: document.title})"
+ },
+ {
+  "shot": "3p-chat"
+ },
+ {
+  "quit": true
+ }
+]

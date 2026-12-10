@@ -1,0 +1,20 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "eval": "(() => { const cs = (el) => el ? getComputedStyle(el).backgroundColor : null; const root = getComputedStyle(document.documentElement); const v = {}; for (const k of ['surface-0','surface-1','surface-2','surface-3','surface-popover','page-bg','surface-panel','surface-sidebar','bg-user-message','text-primary','fill-brand']) v[k] = root.getPropertyValue('--cds-' + k).trim(); const chain = (el) => { const out = []; while (el && out.length < 12) { const b = getComputedStyle(el).backgroundColor; if (b !== 'rgba(0, 0, 0, 0)') out.push((el.dataset.testid || el.dataset.cds || el.tagName) + ' ' + (el.className + '').slice(0, 80) + ' => ' + b); el = el.parentElement; } return out; }; return { v, pane: chain(document.querySelector('[data-testid=primary-pane]')), side: chain(document.querySelector('[data-testid=sidebar]')), composer: chain(document.querySelector('[data-cds=ChatComposer]')), body: cs(document.body) }; })()"
+ },
+ {
+  "quit": true
+ }
+]
