@@ -12,10 +12,11 @@ const MARK = 'data-claudia-entry';
 const STYLE = `
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
+[${MARK}$="-heading"] { padding: 8px 12px 4px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
 `;
 
 /** A small puzzle piece: Claudia's "mods" mark, drawn in the current text color. */
-function icon(d = 'M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z'): SVGSVGElement {
+function icon(d = 'M3 6h4.5a3 3 0 1 1 6 0H18v4.5a3 3 0 1 1 0 6V21h-4.5a3 3 0 1 0-6 0H3z'): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -106,13 +107,14 @@ function accountItem(menu: Element, open: (tab?: string) => void) {
 }
 
 /** `icon`: SVG path data (24x24, stroked) for the entry's glyph; default is Claudia's puzzle piece. */
+export type NavSection = { heading?: string };
 export type NavEntry = { id?: string; label: string; title?: string; icon?: string; run(): void };
 
 /**
  * Adds a section of entries at the bottom of Claude's Settings dialog nav,
  * cloned from Claude's own buttons so they look native. `mark` names the section.
  */
-export function addSettingsNavSection(nav: Element, mark: string, entries: NavEntry[]) {
+export function addSettingsNavSection(nav: Element, mark: string, entries: NavEntry[], opts: NavSection = {}) {
   if (!entries.length || nav.querySelector(`[${MARK}="${mark}"]`)) return;
   const lists = [...nav.querySelectorAll('ul')].filter((u) => !u.hasAttribute(MARK));
   const lastList = lists[lists.length - 1];
@@ -147,6 +149,12 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
     d.setAttribute(MARK, `${mark}-divider`);
     parts.push(d);
   }
+  if (opts.heading) {
+    const head = document.createElement('div');
+    head.setAttribute(MARK, `${mark}-heading`);
+    head.textContent = opts.heading;
+    parts.push(head);
+  }
   parts.push(list);
   // Claudia's own entry stays last.
   const claudia = nav.querySelector(`[${MARK}="settings-nav-divider"]`) ?? nav.querySelector(`[${MARK}="settings-nav"]`);
@@ -157,12 +165,12 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
 /** Claudia's own section at the very bottom of Claude's Settings nav, after a divider, like Slick's tabs in Slack's Preferences. */
 export const CLAUDIA_TABS = [
   { id: 'plugins', label: 'Claudia plugins', icon: undefined },
-  { id: 'themes', label: 'Themes', icon: 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z' },
+  { id: 'themes', label: 'Themes', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 0 1 0 10z' },
   { id: 'updates', label: 'Updates', icon: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5' },
 ] as const;
 
 function settingsNavEntry(nav: Element, open: (tab?: string) => void) {
-  addSettingsNavSection(nav, 'settings-nav', CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })));
+  addSettingsNavSection(nav, 'settings-nav', CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: 'Claudia' });
 }
 
 export function installEntryPoints(open: (tab?: string) => void) {

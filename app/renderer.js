@@ -1417,8 +1417,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var STYLE4 = `
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
+[${MARK}$="-heading"] { padding: 8px 12px 4px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
 `;
-  function icon(d = "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z") {
+  function icon(d = "M3 6h4.5a3 3 0 1 1 6 0H18v4.5a3 3 0 1 1 0 6V21h-4.5a3 3 0 1 0-6 0H3z") {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
@@ -1497,7 +1498,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     item.addEventListener("pointerleave", () => item.removeAttribute("data-highlighted"));
     settings.after(item);
   }
-  function addSettingsNavSection(nav, mark, entries) {
+  function addSettingsNavSection(nav, mark, entries, opts = {}) {
     if (!entries.length || nav.querySelector(`[${MARK}="${mark}"]`)) return;
     const lists = [...nav.querySelectorAll("ul")].filter((u) => !u.hasAttribute(MARK));
     const lastList = lists[lists.length - 1];
@@ -1531,6 +1532,12 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       d.setAttribute(MARK, `${mark}-divider`);
       parts.push(d);
     }
+    if (opts.heading) {
+      const head = document.createElement("div");
+      head.setAttribute(MARK, `${mark}-heading`);
+      head.textContent = opts.heading;
+      parts.push(head);
+    }
     parts.push(list);
     const claudia = nav.querySelector(`[${MARK}="settings-nav-divider"]`) ?? nav.querySelector(`[${MARK}="settings-nav"]`);
     if (claudia && mark !== "settings-nav") claudia.before(...parts);
@@ -1538,11 +1545,11 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   }
   var CLAUDIA_TABS = [
     { id: "plugins", label: "Claudia plugins", icon: void 0 },
-    { id: "themes", label: "Themes", icon: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" },
+    { id: "themes", label: "Themes", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 0 1 0 10z" },
     { id: "updates", label: "Updates", icon: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5" }
   ];
   function settingsNavEntry(nav, open) {
-    addSettingsNavSection(nav, "settings-nav", CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })));
+    addSettingsNavSection(nav, "settings-nav", CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: "Claudia" });
   }
   function installEntryPoints(open) {
     const sheet2 = new CSSStyleSheet();
