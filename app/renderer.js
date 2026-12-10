@@ -1260,38 +1260,14 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
 [${MENU}] hr { border: 0; border-top: 1px solid var(--cds-border, rgba(127,127,127,.25)); margin: 4px 2px; }
 [${MENU}] small { display: block; padding: 4px 10px 2px; color: var(--cds-text-muted, #888); font-size: 11px; }
 `;
+  var NAV = "[data-nav-item]";
+  var labelOf = (el) => (el.innerText || el.textContent || el.getAttribute("aria-label") || "").split("\n").map((l) => l.trim()).filter(Boolean).pop()?.slice(0, 60) ?? "";
+  var wrapperOf = (el) => el.closest("[data-row]") ?? el;
   function itemAt(target) {
-    const t = target;
-    const el = t?.closest?.("a[href], button");
-    if (!el) return null;
-    const nav = el.closest("nav");
-    if (!nav || nav.matches('[data-perf-region="settings_nav"]') || el.closest('[role="dialog"], [role="menu"]')) return null;
-    if (el.closest("[data-row-key], [data-row-controls]") || el.matches('[data-testid="user-menu-button"], [aria-haspopup="menu"]')) return null;
-    const label = (el.innerText || el.getAttribute("aria-label") || "").trim().split("\n")[0].slice(0, 60);
-    const href = el.getAttribute("href");
-    let key = null;
-    if (href) {
-      try {
-        const u = new URL(href, location.href);
-        if (u.origin === location.origin && !/^\/(chat|project)\/./.test(u.pathname)) key = `link:${u.pathname}`;
-      } catch {
-      }
-    } else if (label) {
-      key = `button:${el.getAttribute("aria-label") || label}`;
-    }
-    return key ? { key, label: label || key.slice(key.indexOf(":") + 1), el } : null;
-  }
-  function keyOf(el) {
-    const href = el.getAttribute("href");
-    if (href) {
-      try {
-        return `link:${new URL(href, location.href).pathname}`;
-      } catch {
-        return null;
-      }
-    }
-    const label = (el.getAttribute("aria-label") || el.innerText || "").trim().split("\n")[0];
-    return label ? `button:${label}` : null;
+    const el = target?.closest?.(NAV);
+    const id = el?.getAttribute("data-nav-item");
+    if (!el || !id || el.closest("[data-row-key]")) return null;
+    return { key: `nav:${id}`, label: labelOf(el) || id, el };
   }
   function parseHidden(raw) {
     try {
@@ -1341,17 +1317,13 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       this.apply();
       void this.api.settings.set("hidden", JSON.stringify(list));
     }
-    /** Marks the hidden items' wrappers (so the gap goes too). */
+    /** Marks the hidden items' rows (so the gap goes too). */
     apply() {
       const keys = new Set(this.hidden().map((h) => h.key));
       const want = /* @__PURE__ */ new Set();
       if (keys.size) {
-        for (const nav of document.querySelectorAll('nav:not([data-perf-region="settings_nav"])')) {
-          for (const el of nav.querySelectorAll("a[href], button")) {
-            if (el.closest('[data-row-key], [role="dialog"], [role="menu"]')) continue;
-            const k = keyOf(el);
-            if (k && keys.has(k)) want.add(el.closest("li") && el.closest("li").querySelectorAll("a[href], button").length === 1 ? el.closest("li") : el);
-          }
+        for (const el of document.querySelectorAll(NAV)) {
+          if (keys.has(`nav:${el.getAttribute("data-nav-item")}`)) want.add(wrapperOf(el));
         }
       }
       for (const el of document.querySelectorAll(`[${HIDE}]`)) if (!want.has(el)) el.removeAttribute(HIDE);
@@ -1406,7 +1378,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
 `;
-  function icon() {
+  function icon(d = "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z") {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("fill", "none");
@@ -1415,17 +1387,17 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     svg.setAttribute("stroke-linejoin", "round");
     svg.setAttribute("aria-hidden", "true");
     const p = document.createElementNS(SVG_NS, "path");
-    p.setAttribute("d", "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z");
+    p.setAttribute("d", d);
     svg.append(p);
     return svg;
   }
-  function swapIcon(el) {
+  function swapIcon(el, d) {
     const glyph = el.querySelector('[data-cds="Icon"]');
     if (!glyph) return;
     glyph.textContent = "";
-    glyph.append(icon());
+    glyph.append(icon(d));
   }
-  function labelOf(el) {
+  function labelOf2(el) {
     for (const c of el.querySelectorAll("span")) {
       if (c.querySelector("span, kbd, svg") || c.closest('[data-cds="Shortcut"], [data-cds="Icon"]')) continue;
       if (c.textContent?.trim()) return c;
@@ -1463,7 +1435,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     item.setAttribute(MARK, "account");
     item.setAttribute("aria-keyshortcuts", "Control+Shift+,");
     item.setAttribute("data-cds-shortcut", "Control+Shift+,");
-    const label = labelOf(item);
+    const label = labelOf2(item);
     if (label) label.textContent = "Claudia Settings";
     swapIcon(item);
     const shortcut = item.querySelector('[data-cds="Shortcut"]');
@@ -1501,9 +1473,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       const button = li.querySelector("button");
       if (!button) continue;
       strip(button, ["aria-current", "data-selected", "aria-controls"]);
-      const label = labelOf(button);
+      const label = labelOf2(button);
       if (label) label.textContent = entry.label;
-      if (entry.icon !== false) swapIcon(button);
+      swapIcon(button, entry.icon);
       if (entry.title) button.title = entry.title;
       button.addEventListener("click", (e) => {
         e.preventDefault();
@@ -1524,7 +1496,12 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
   }
   function settingsNavEntry(nav, open) {
-    addSettingsNavSection(nav, "settings-nav", [{ label: "Claudia", title: "Opens Claudia Settings", run: open }]);
+    const run = () => {
+      const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", esc));
+      open();
+    };
+    addSettingsNavSection(nav, "settings-nav", [{ label: "Claudia", title: "Opens Claudia Settings", run }]);
   }
   function installEntryPoints(open) {
     const sheet = new CSSStyleSheet();
@@ -1553,6 +1530,12 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   // src/plugins/TidyAccountMenu/index.ts
   var KINDS2 = ["language", "help", "plans", "apps"];
   var LABELS = { language: "Language", help: "Help", plans: "View all plans", apps: "Get apps and extensions" };
+  var ICONS = {
+    language: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z",
+    help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.1",
+    plans: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+    apps: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14"
+  };
   var ATTR = "data-claudia-tidy";
   var REVEAL = "data-claudia-tidy-reveal";
   var TEXT = {
@@ -1565,7 +1548,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     const id = (el.getAttribute("data-testid") ?? "").toLowerCase();
     const href = (el.getAttribute("href") ?? el.querySelector("a[href]")?.getAttribute("href") ?? "").toLowerCase();
     if (/language|locale/.test(id)) return "language";
-    if (/help/.test(id)) return "help";
+    if (/help|learn-more/.test(id)) return "help";
     if (/plan|upgrade|pricing/.test(id) || /\/(upgrade|pricing|plans)/.test(href)) return "plans";
     if (/download|apps|extension/.test(id) || /\/download/.test(href)) return "apps";
     const text = (el.innerText ?? el.textContent ?? "").trim().split("\n")[0].trim();
@@ -1608,7 +1591,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       }
       const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
       if (nav) {
-        const entries = KINDS2.filter((k) => this.enabled(k)).map((k) => ({ label: LABELS[k], icon: false, run: () => this.open(k) }));
+        const entries = KINDS2.filter((k) => this.enabled(k)).map((k) => ({ label: LABELS[k], icon: ICONS[k], run: () => this.open(k) }));
         addSettingsNavSection(nav, "tidy", entries);
       }
     }

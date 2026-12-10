@@ -1,6 +1,6 @@
-// Right-click a top-level sidebar item (New, Search, Projects, Artifacts...) to
-// hide it. Items are keyed by their link (language-independent) or, for
-// buttons, by their label. Chat rows (data-row-key) are left to Claude's menu.
+// Right-click a top-level sidebar item (Projects, Artifacts, Plugins...) to hide
+// it. Items are keyed by Claude's own data-nav-item id, so it works in any
+// language. Chat rows (data-row-key) are left to Claude's menu.
 
 import { ClaudiaPlugin } from '../../shared/Plugin.ts';
 
@@ -25,40 +25,23 @@ const STYLE = `
 
 type Item = { key: string; label: string; el: Element };
 
+/** Claude's sidebar entries are <button data-nav-item="projects"> inside a [data-row]. */
+const NAV = '[data-nav-item]';
+const labelOf = (el: Element) =>
+  ((el as HTMLElement).innerText || el.textContent || el.getAttribute('aria-label') || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .pop()
+    ?.slice(0, 60) ?? '';
+const wrapperOf = (el: Element) => el.closest('[data-row]') ?? el;
+
 /** The top-level sidebar item under target, if it is one. */
 function itemAt(target: EventTarget | null): Item | null {
-  const t = target as Element | null;
-  const el = t?.closest?.('a[href], button');
-  if (!el) return null;
-  const nav = el.closest('nav');
-  if (!nav || nav.matches('[data-perf-region="settings_nav"]') || el.closest('[role="dialog"], [role="menu"]')) return null;
-  if (el.closest('[data-row-key], [data-row-controls]') || el.matches('[data-testid="user-menu-button"], [aria-haspopup="menu"]')) return null;
-  const label = ((el as HTMLElement).innerText || el.getAttribute('aria-label') || '').trim().split('\n')[0]!.slice(0, 60);
-  const href = el.getAttribute('href');
-  let key: string | null = null;
-  if (href) {
-    try {
-      const u = new URL(href, location.href);
-      // A chat or project link isn't a sidebar section.
-      if (u.origin === location.origin && !/^\/(chat|project)\/./.test(u.pathname)) key = `link:${u.pathname}`;
-    } catch {}
-  } else if (label) {
-    key = `button:${el.getAttribute('aria-label') || label}`;
-  }
-  return key ? { key, label: label || key.slice(key.indexOf(':') + 1), el } : null;
-}
-
-function keyOf(el: Element): string | null {
-  const href = el.getAttribute('href');
-  if (href) {
-    try {
-      return `link:${new URL(href, location.href).pathname}`;
-    } catch {
-      return null;
-    }
-  }
-  const label = (el.getAttribute('aria-label') || (el as HTMLElement).innerText || '').trim().split('\n')[0];
-  return label ? `button:${label}` : null;
+  const el = (target as Element | null)?.closest?.(NAV);
+  const id = el?.getAttribute('data-nav-item');
+  if (!el || !id || el.closest('[data-row-key]')) return null;
+  return { key: `nav:${id}`, label: labelOf(el) || id, el };
 }
 
 export function parseHidden(raw: unknown): { key: string; label: string }[] {
@@ -116,17 +99,13 @@ export default class SidebarTrim extends ClaudiaPlugin {
     void this.api.settings.set('hidden', JSON.stringify(list));
   }
 
-  /** Marks the hidden items' wrappers (so the gap goes too). */
+  /** Marks the hidden items' rows (so the gap goes too). */
   private apply() {
     const keys = new Set(this.hidden().map((h) => h.key));
     const want = new Set<Element>();
     if (keys.size) {
-      for (const nav of document.querySelectorAll('nav:not([data-perf-region="settings_nav"])')) {
-        for (const el of nav.querySelectorAll('a[href], button')) {
-          if (el.closest('[data-row-key], [role="dialog"], [role="menu"]')) continue;
-          const k = keyOf(el);
-          if (k && keys.has(k)) want.add(el.closest('li') && el.closest('li')!.querySelectorAll('a[href], button').length === 1 ? el.closest('li')! : el);
-        }
+      for (const el of document.querySelectorAll(NAV)) {
+        if (keys.has(`nav:${el.getAttribute('data-nav-item')}`)) want.add(wrapperOf(el));
       }
     }
     for (const el of document.querySelectorAll(`[${HIDE}]`)) if (!want.has(el)) el.removeAttribute(HIDE);

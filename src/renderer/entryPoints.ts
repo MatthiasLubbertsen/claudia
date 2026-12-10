@@ -15,7 +15,7 @@ const STYLE = `
 `;
 
 /** A small puzzle piece: Claudia's "mods" mark, drawn in the current text color. */
-function icon(): SVGSVGElement {
+function icon(d = 'M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z'): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -24,16 +24,16 @@ function icon(): SVGSVGElement {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS(SVG_NS, 'path');
-  p.setAttribute('d', 'M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z');
+  p.setAttribute('d', d);
   svg.append(p);
   return svg;
 }
 
-function swapIcon(el: Element) {
+function swapIcon(el: Element, d?: string) {
   const glyph = el.querySelector('[data-cds="Icon"]');
   if (!glyph) return;
   glyph.textContent = '';
-  glyph.append(icon());
+  glyph.append(icon(d));
 }
 
 /** The child that holds an item's text (not its icon or its shortcut). */
@@ -105,7 +105,8 @@ function accountItem(menu: Element, open: () => void) {
   settings.after(item);
 }
 
-export type NavEntry = { label: string; title?: string; icon?: boolean; run(): void };
+/** `icon`: SVG path data (24x24, stroked) for the entry's glyph; default is Claudia's puzzle piece. */
+export type NavEntry = { label: string; title?: string; icon?: string; run(): void };
 
 /**
  * Adds a section of entries at the bottom of Claude's Settings dialog nav,
@@ -130,7 +131,7 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
     strip(button, ['aria-current', 'data-selected', 'aria-controls']);
     const label = labelOf(button);
     if (label) label.textContent = entry.label;
-    if (entry.icon !== false) swapIcon(button);
+    swapIcon(button, entry.icon);
     if (entry.title) button.title = entry.title;
     button.addEventListener('click', (e) => {
       e.preventDefault();
@@ -153,7 +154,13 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
 }
 
 function settingsNavEntry(nav: Element, open: () => void) {
-  addSettingsNavSection(nav, 'settings-nav', [{ label: 'Claudia', title: 'Opens Claudia Settings', run: open }]);
+  // Claudia Settings replaces Claude's dialog instead of stacking on top of it.
+  const run = () => {
+    const esc = { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
+    (document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', esc));
+    open();
+  };
+  addSettingsNavSection(nav, 'settings-nav', [{ label: 'Claudia', title: 'Opens Claudia Settings', run }]);
 }
 
 export function installEntryPoints(open: () => void) {

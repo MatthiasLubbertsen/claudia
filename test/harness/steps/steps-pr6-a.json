@@ -1,0 +1,17 @@
+[
+ {"maximize": true},
+ {"waitText": "Continue"},
+ {"click": "Continue"},
+ {"wait": 4000},
+ {"plugin": "Themes", "key": "theme", "value": "nord"},
+ {"mode": "dark"},
+ {"wait": 1500},
+ {"shot": "a0-home"},
+ {"eval": "[...document.querySelectorAll('nav a[href], nav button')].map(e => (e.getAttribute('href')||'') + ' | ' + (e.innerText||'').trim().split('\\n')[0]).slice(0,40)"},
+ {"click": "", "selector": "[data-testid=chat-input]"},
+ {"type": "Say something long enough to select"},
+ {"key": "Enter"},
+ {"wait": 6000},
+ {"shot": "a1-chat"},
+ {"quit": true}
+]
