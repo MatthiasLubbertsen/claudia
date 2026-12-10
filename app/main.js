@@ -392,11 +392,52 @@ function launchOfficialClaude(claude, links = []) {
   return false;
 }
 var stepping = false;
+function repairScript() {
+  if (process.platform !== "win32") return null;
+  const script = import_node_path4.default.join(import_node_path4.default.dirname(process.execPath), "install.ps1");
+  return import_node_fs3.default.existsSync(script) ? script : null;
+}
+function runRepair(script) {
+  const ps = import_node_path4.default.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const child = (0, import_node_child_process2.spawn)(ps, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Repair"], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: false
+  });
+  child.on("error", (e) => log.error("could not start the repair:", e));
+  child.unref();
+}
+function offerRepair(detail, claude, argv, script) {
+  void import_electron.app.whenReady().then(() => {
+    const choice = import_electron.dialog.showMessageBoxSync({
+      type: "info",
+      title: "Claudia",
+      message: "Claude was updated",
+      detail: `${detail}
+
+Repair downloads the matching Electron (about 110 MB) and restarts Claudia; it takes a minute. Until then, Claude opens without Claudia.`,
+      buttons: ["Repair now", "Open Claude without Claudia"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    });
+    if (choice === 0) {
+      log.info("starting the repair");
+      runRepair(script);
+      import_electron.app.exit(0);
+      return;
+    }
+    const launched = launchOfficialClaude(claude, claudeLinksIn(argv));
+    import_electron.app.exit(launched ? 0 : 1);
+  });
+}
 function failSafe(reason, detail, claude, argv = process.argv) {
   if (stepping) return;
   stepping = true;
   log.error(`fail-safe (${reason}): ${detail}`);
   recordFailure(reason, detail);
+  const script = reason === "electron-mismatch" && process.env.CLAUDIA_NO_FAILSAFE_LAUNCH !== "1" ? repairScript() : null;
+  if (script) return offerRepair(detail, claude, argv, script);
   const launched = process.env.CLAUDIA_NO_FAILSAFE_LAUNCH === "1" ? false : launchOfficialClaude(claude, claudeLinksIn(argv));
   if (!launched) log.error("could not start the official Claude either");
   import_electron.app.exit(launched ? 0 : 1);
@@ -1915,6 +1956,20 @@ function writeState(patch) {
     log.warn("could not write state.json:", e);
   }
 }
+function useClaudeIcon() {
+  if (process.platform !== "win32") return;
+  const file2 = import_node_path14.default.join(import_node_path14.default.dirname(process.execPath), "claudia.ico");
+  if (!import_node_fs13.default.existsSync(file2)) return;
+  let icon = null;
+  import_electron9.app.on("browser-window-created", (_e, win2) => {
+    try {
+      icon ??= import_electron9.nativeImage.createFromPath(file2);
+      if (!icon.isEmpty()) win2.setIcon(icon);
+    } catch (e) {
+      log.warn("could not set the window icon:", e);
+    }
+  });
+}
 var major = (v) => Number.parseInt(v.split(".")[0] ?? "", 10);
 function preflight(claude) {
   const ours = process.versions.electron;
@@ -1923,7 +1978,7 @@ function preflight(claude) {
     return null;
   }
   if (major(claude.electron) !== major(ours)) {
-    return `Claude ${claude.version} needs Electron ${claude.electron}, Claudia has ${ours}. Run install.ps1 again to fetch the matching one.`;
+    return `Claude ${claude.version} now runs on Electron ${claude.electron}; this Claudia has Electron ${ours}.`;
   }
   if (claude.electron !== ours) log.warn(`Electron ${ours} differs from Claude's ${claude.electron} (same major, should be fine)`);
   return null;
@@ -2049,6 +2104,7 @@ function main() {
     }
   });
   if (settings.loader.ownClaudeLinks === false) log.info("claude:// links stay with the official app");
+  useClaudeIcon();
   try {
     require(claude.asar);
   } catch (e) {

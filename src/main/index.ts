@@ -8,7 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, shell, webContents } from 'electron';
+import { app, BrowserWindow, nativeImage, shell, webContents } from 'electron';
 import { findClaude, type ClaudeInstall } from './claudeFinder.ts';
 import { failSafe, launchOfficialClaude, claudeLinksIn } from './failsafe.ts';
 import { log } from './log.ts';
@@ -52,6 +52,25 @@ function writeState(patch: Record<string, unknown>) {
   }
 }
 
+/**
+ * Claudia.exe is Electron's exe, with Electron's icon. install.ps1 saves Claude's icon
+ * next to it; Claude's windows get that one (Claude itself leaves their icon unset).
+ */
+function useClaudeIcon() {
+  if (process.platform !== 'win32') return;
+  const file = path.join(path.dirname(process.execPath), 'claudia.ico');
+  if (!fs.existsSync(file)) return;
+  let icon: Electron.NativeImage | null = null;
+  app.on('browser-window-created', (_e, win) => {
+    try {
+      icon ??= nativeImage.createFromPath(file);
+      if (!icon.isEmpty()) win.setIcon(icon);
+    } catch (e) {
+      log.warn('could not set the window icon:', e);
+    }
+  });
+}
+
 const major = (v: string) => Number.parseInt(v.split('.')[0] ?? '', 10);
 
 function preflight(claude: ClaudeInstall): string | null {
@@ -61,7 +80,7 @@ function preflight(claude: ClaudeInstall): string | null {
     return null;
   }
   if (major(claude.electron) !== major(ours)) {
-    return `Claude ${claude.version} needs Electron ${claude.electron}, Claudia has ${ours}. Run install.ps1 again to fetch the matching one.`;
+    return `Claude ${claude.version} now runs on Electron ${claude.electron}; this Claudia has Electron ${ours}.`;
   }
   if (claude.electron !== ours) log.warn(`Electron ${ours} differs from Claude's ${claude.electron} (same major, should be fine)`);
   return null;
@@ -213,6 +232,7 @@ function main() {
   });
 
   if (settings.loader.ownClaudeLinks === false) log.info('claude:// links stay with the official app');
+  useClaudeIcon();
 
   try {
     require(claude.asar);
