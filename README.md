@@ -14,10 +14,11 @@ Claude app keeps working, and keeps updating, right next to it.
 1. Install Claude Desktop the normal way (`Claude_Setup.exe`). Start it once and let it
    finish updating.
 2. Download `Claudia-v<version>.zip` from the newest
-   [release](https://github.com/MatthiasLubbertsen/claudia/releases/latest) and unzip it
-   anywhere. (**Code → Download ZIP** works too: it has the same `app/` folder, plus the
-   sources.)
-3. Double-click **`install.cmd`**.
+   [release](https://github.com/MatthiasLubbertsen/claudia/releases/latest). Right-click
+   it, **Extract All**, and open the extracted folder. (**Code → Download ZIP** works too: it
+   has the same `app/` folder, plus the sources.)
+3. Double-click **`install.cmd`** in the extracted folder, not inside the zip.
+   - If something goes wrong, the window stays open with the reason. Send that along.
    - Or run this in PowerShell: `powershell -ExecutionPolicy Bypass -File install.ps1`
    - The first install downloads the matching Electron from GitHub (about 110 MB). The
      download is checked against Electron's published SHA-256 sums.

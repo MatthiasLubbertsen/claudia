@@ -62,7 +62,7 @@ function Get-File([string]$url, [string]$dest, [string]$label) {
   $resp = $null; $stream = $null; $out = $null
   $tmp = "$dest.part"
   try {
-    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req = [System.Net.HttpWebRequest][System.Net.WebRequest]::Create($url)
     $req.UserAgent = 'claudia-install'
     $req.AllowAutoRedirect = $true
     $resp = $req.GetResponse()
@@ -580,7 +580,9 @@ try {
     Write-RepairResult $false $_.Exception.Message
     Start-ClaudiaReady (Join-Path $Target 'Claudia.exe')
   }
-  if (Test-OwnWindow) { try { Read-Host 'Press Enter to close' | Out-Null } catch {} }
+  # Exit code 3 tells install.cmd that the error was shown and waited for; on any other
+  # failure it keeps the window open itself.
+  if (Test-OwnWindow) { try { Read-Host 'Press Enter to close' | Out-Null; if ($ScriptPath) { exit 3 } } catch {} }
   if ($ScriptPath) { exit 1 }
 }
 # Double-clicked (install.cmd / uninstall.cmd / the Repair shortcut): keep the window up when
