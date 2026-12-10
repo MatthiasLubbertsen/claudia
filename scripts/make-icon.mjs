@@ -4,9 +4,9 @@
 //   node scripts/make-icon.mjs [preview.png]
 // Needs Playwright's Chromium (not a dependency: only run this when changing the icons).
 //
-// The glyph is Claudia's own: a round C with a four-point sparkle in its opening (the icon
-// from Claudia's first version). Never Claude's spark or anything shaped like it: Claude's
-// own icon is never shipped, and Claudia reads it from the installed Claude when needed.
+// The glyph is Claude's spark made soft and bubbly, the way Slick turned Slack's logo into
+// a round #: the same twelve uneven rays, as round-ended bars with smooth corners where they
+// meet. Claude's own icon is never shipped; Claudia reads it from the installed Claude.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -19,6 +19,13 @@ const PNG_SIZE = 256;
 /** Drawn this many times bigger, then scaled down, so the edges come out smooth. */
 const SUPERSAMPLE = 4;
 
+/** Claude's spark: each ray's direction (degrees, clockwise from 3 o'clock) and length. */
+const RAYS = [
+  [20.5, 174.5], [43.5, 194], [60, 189], [94.5, 195.5], [121, 195.5], [145.5, 188],
+  [175.5, 184], [211, 194.5], [242, 205], [278.5, 179], [311, 185], [352, 182.5],
+];
+const LONGEST = Math.max(...RAYS.map(([, l]) => l));
+
 const PRIDE = ['#e40303', '#ff8c00', '#ffed00', '#008026', '#004dff', '#750787'];
 const TILES = {
   light: { from: '#ffffff', to: '#f0f0f0', edge: 'rgba(0,0,0,0.13)' },
@@ -27,8 +34,8 @@ const TILES = {
 const INK = { light: '#111111', dark: '#ffffff' };
 
 /**
- * Every file drawn: app icons (a tile with the glyph on it) and tray icons (the glyph
- * alone, in place of Claude's tray icon).
+ * Every file drawn: app icons (a tile with the spark on it) and tray icons (the spark
+ * alone, like Claude's own tray icon).
  */
 export const FILES = [
   { file: 'claudia-light', tile: 'light', glyph: INK.light },
@@ -43,7 +50,7 @@ export const FILES = [
 /**
  * The designs Claudia Settings offers, in order (the first is the default). Each names its
  * file for a light and a dark taskbar, and what Claude's tray icon becomes: "mono" is the
- * black or white glyph, whichever color Claude itself would show.
+ * black or white spark, whichever Claude itself would show.
  */
 export const DESIGNS = [
   { id: 'claudia', label: 'Claudia', light: 'claudia-light', dark: 'claudia-dark', tray: 'mono' },
@@ -52,28 +59,39 @@ export const DESIGNS = [
   { id: 'pride-inverted', label: 'Pride Inverted', light: 'pride-dark', dark: 'pride-light', tray: 'tray-pride' },
 ];
 
-/** The C and the sparkle, white, in a 256 grid; `scale` 1 spans x 47..230, y 47..209. */
-function glyph({ scale, stroke }) {
-  const c = `<path d="M 169.14 78.97 A 64 64 0 1 0 169.14 177.03" fill="none" stroke="#fff" stroke-width="${stroke}" stroke-linecap="round"/>`;
-  const sparkle = '<path d="M 194 92 Q 203 119 230 128 Q 203 137 194 164 Q 185 137 158 128 Q 185 119 194 92 Z" fill="#fff"/>';
-  // Centered: the glyph's middle is at x 138.5.
-  return `<g transform="translate(128 128) scale(${scale}) translate(-138.5 -128)">${c}${sparkle}</g>`;
+/** The spark's bars in a 256 grid, nudged up a little so it sits in the middle. */
+function rays({ radius, width, hub }) {
+  const [cx, cy] = [128, 128 - radius * 0.035];
+  const bars = RAYS.map(([deg, length]) => {
+    const t = (deg * Math.PI) / 180;
+    const reach = (length / LONGEST) * radius - width / 2; // the round end adds width/2
+    return `<line x1="${cx}" y1="${cy.toFixed(2)}" x2="${(cx + reach * Math.cos(t)).toFixed(2)}" y2="${(cy + reach * Math.sin(t)).toFixed(2)}"/>`;
+  });
+  return `<circle cx="${cx}" cy="${cy.toFixed(2)}" r="${hub}" stroke="none"/>${bars.join('')}`;
 }
 
 /** One file at `size` pixels. */
 export function iconSvg(size, spec = FILES[1]) {
   const small = size <= 24;
   const tray = !spec.tile;
-  // Small and tray icons get a bigger, bolder glyph so it still reads at 16 px.
-  const scale = tray ? (small ? 1.36 : 1.3) : small ? 0.96 : 0.82;
-  const stroke = small ? 42 : 34;
-  const defs = [`<mask id="glyph" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">${glyph({ scale, stroke })}</mask>`];
+  // Small and tray icons get a bigger, bolder spark so it still reads at 16 px.
+  const radius = tray ? (small ? 124 : 118) : small ? 96 : 84;
+  const width = radius * (small ? 0.21 : 0.18);
+  const hub = radius * 0.2;
+  const soft = (small ? 1.6 : 2.6) * (radius / 84);
+  const defs = [
+    // Blur, then cut the blur off sharply: the bars keep their shape and the corners where
+    // they meet fill in round (Slick's # has the same soft inside corners).
+    `<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${soft.toFixed(2)}"/>` +
+      '<feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 18 -8.5"/></filter>',
+    `<mask id="spark" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><g filter="url(#soft)" fill="#fff" stroke="#fff" stroke-width="${width.toFixed(2)}" stroke-linecap="round">${rays({ radius, width, hub })}</g></mask>`,
+  ];
   let ink = spec.glyph;
   if (spec.glyph === 'pride') {
     const n = PRIDE.length;
     const stops = PRIDE.flatMap((c, i) => [`<stop offset="${i / n}" stop-color="${c}"/>`, `<stop offset="${(i + 1) / n}" stop-color="${c}"/>`]);
-    const half = 98 * scale;
-    defs.push(`<linearGradient id="pride" gradientUnits="userSpaceOnUse" x1="0" y1="${128 - half}" x2="0" y2="${128 + half}">${stops.join('')}</linearGradient>`);
+    const [top, bottom] = [128 - radius, 128 + radius];
+    defs.push(`<linearGradient id="pride" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${bottom}">${stops.join('')}</linearGradient>`);
     ink = 'url(#pride)';
   }
   let tile = '';
@@ -89,7 +107,7 @@ export function iconSvg(size, spec = FILES[1]) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">
   <defs>${defs.join('')}</defs>
   ${tile}
-  <rect width="256" height="256" fill="${ink}" mask="url(#glyph)"/>
+  <rect width="256" height="256" fill="${ink}" mask="url(#spark)"/>
 </svg>`;
 }
 

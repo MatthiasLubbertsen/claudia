@@ -68,7 +68,7 @@ Claude app is never touched and gets `claude://` links back.
   Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
   **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. From there you
   can turn plugins on and off, pick a theme, and choose who opens `claude://` links.
-- **App Icon:** Claudia Settings → **App Icon**. Pick Claudia's C-and-sparkle icon (light, dark,
+- **App Icon:** Claudia Settings → **App Icon**. Pick Claudia's spark (light, dark,
   inverted or pride), Claude's own icon, or a picture of yours (right-click it to remove
   it). It changes the taskbar, Alt+Tab and, if you like, the tray. Light or dark can follow
   your taskbar.
@@ -83,7 +83,7 @@ Claude app is never touched and gets `claude://` links back.
 | Plugin | Default | What it does |
 | --- | --- | --- |
 | **Themes** | on | Recolors Claude. Ships Catppuccin (Latte, Frappé, Macchiato, Mocha, and one that follows light/dark), Nord, Nord Light, Gruvbox Dark/Light and AMOLED. Themes look the same in light and dark mode. |
-| **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's C-and-sparkle in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
+| **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's spark in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
 | **Tabs** | on | A tab bar above the chat, as soon as two chats are open (or always, in its settings). To open a chat in a new tab: middle-click it in the sidebar, or right-click it → **Open in New Tab**. Close with ×, middle-click or Ctrl+W. Drag to reorder, Ctrl+Tab to cycle. Open tabs are remembered. Switching tabs uses Claude's own navigation, so nothing reloads and local MCP servers stay connected. |
 | **Open in New Window** | on | Right-click a claude.ai chat in the sidebar (or use its **…** button) → **Open in New Window**, to keep two chats side by side. |
 | **Custom Fonts** | off | Any installed font, or a font file, for the interface, Claude's replies and code. Plus a text size. |
@@ -303,8 +303,8 @@ npm run typecheck
 - Built on the ideas and structure of [Slick](https://github.com/3kh0/slick) by
   [3kh0](https://github.com/3kh0) (GPL-3.0): the "bring your own Electron" loader, the
   plugin layout, the installer approach, ChatTabs (the base for Tabs), the oneko port, and
-  Custom App Icon (the idea and layout of the App Icon page). Claudia's icon (a C with a
-  sparkle) is its own; Anthropic's logo is never shipped.
+  Custom App Icon (the idea and layout of the App Icon page). Claudia's spark is a riff on
+  Claude's, the way Slick's icon riffs on Slack's.
 - [oneko.js](https://github.com/adryd325/oneko.js) by adryd (MIT). See
   `assets/oneko/LICENSE.txt`.
 - Theme palettes: [Catppuccin](https://catppuccin.com) (MIT),
