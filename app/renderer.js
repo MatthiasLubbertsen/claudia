@@ -1474,7 +1474,14 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   // claudia:claudia:plugins/renderer
   var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
 
+  // src/shared/updates.ts
+  var DEFAULT_UPDATES = { channel: "stable", pr: 0, auto: true };
+
   // src/shared/settings.ts
+  var DEFAULT_SETTINGS = {
+    plugins: {},
+    loader: { ownClaudeLinks: true, updates: { ...DEFAULT_UPDATES } }
+  };
   var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   function normalizeValue(setting, value) {
     switch (setting.type) {
@@ -1940,7 +1947,10 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
     bridge.onEvent((message) => {
       if (message?.kind === "settings") void onSettings(message.settings);
-      else if (message?.kind === "plugin") {
+      else if (message?.kind === "toast" && typeof message.text === "string") {
+        const action = message.action && typeof message.action.id === "string" ? { label: String(message.action.label), run: () => bridge.toastAction?.(message.action.id) } : void 0;
+        showToast(message.text, { timeoutMs: typeof message.timeoutMs === "number" ? message.timeoutMs : 8e3, action });
+      } else if (message?.kind === "plugin") {
         for (const cb of running.get(message.plugin)?.eventHandlers.get(message.event) ?? []) {
           try {
             cb(message.payload);

@@ -40,6 +40,19 @@ export const paths = {
   get natives() {
     return path.join(claudiaHome(), 'native');
   },
+  /**
+   * Downloaded Claudia builds (see src/shared/updates.ts). Next to Claudia.exe on
+   * Windows, so uninstalling removes them and Repair keeps them.
+   */
+  get versions() {
+    if (process.env.CLAUDIA_VERSIONS_DIR) return path.resolve(process.env.CLAUDIA_VERSIONS_DIR);
+    if (process.platform === 'win32') return path.join(path.dirname(process.execPath), 'versions');
+    return path.join(claudiaHome(), 'versions');
+  },
+  /** Result of the last background repair (install.ps1 -Background). */
+  get repairResult() {
+    return path.join(claudiaHome(), 'repair-result.json');
+  },
   /** Optional: a folder holding app.asar, to pin which Claude Claudia runs. */
   get pin() {
     return path.join(claudiaHome(), 'claude-resources-path.txt');

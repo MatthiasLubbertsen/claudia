@@ -11,6 +11,8 @@ import { pluginHost } from './pluginHost.ts';
 import { claimClaudeLinks, releaseClaudeLinks } from './protocolOwner.ts';
 import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
+import type { Updater } from './updater.ts';
+import { CHANNELS, type Channel } from '../shared/updates.ts';
 
 let win: BrowserWindow | null = null;
 
@@ -27,6 +29,7 @@ export type SettingsWindowOptions = {
   claude: ClaudeInstall;
   claudiaVersion: string;
   safeMode: boolean;
+  updater: Updater;
   actions: { reloadPages(): void; restart(safe?: boolean): void; openOfficial(): void };
 };
 
@@ -125,6 +128,50 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
 
   settingsStore.onChange((next) => {
     if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:changed', next);
+  });
+
+  const updater = opts.updater;
+  ipcMain.handle('claudia-ui:updates', (e) => (fromUi(e) ? updater.status() : null));
+  ipcMain.handle('claudia-ui:update', async (e, action: unknown, arg: unknown) => {
+    if (!fromUi(e)) return null;
+    switch (action) {
+      case 'check':
+        void updater.check();
+        return true;
+      case 'install':
+        void updater.check({ install: true });
+        return true;
+      case 'auto':
+        if (typeof arg !== 'boolean') return false;
+        updater.setAuto(arg);
+        return true;
+      case 'switch': {
+        const a = arg && typeof arg === 'object' ? (arg as { channel?: unknown; pr?: unknown }) : {};
+        if (!CHANNELS.includes(a.channel as Channel)) return false;
+        const pr = typeof a.pr === 'number' && Number.isInteger(a.pr) && a.pr > 0 ? a.pr : 0;
+        if (a.channel === 'pr' && !pr) return false;
+        log.info(`updates: switching to ${a.channel}${pr ? ` #${pr}` : ''} (from Settings)`);
+        void updater.switchTo({ channel: a.channel as Channel, pr });
+        return true;
+      }
+      case 'lookup-pr': {
+        if (typeof arg !== 'number' || !Number.isInteger(arg) || arg <= 0) return { error: 'Type a pull request number.' };
+        try {
+          const p = await updater.lookupPull(arg);
+          return p ?? { error: `There's no pull request #${arg}.` };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+      case 'restart':
+        opts.actions.restart(false);
+        return true;
+      default:
+        return false;
+    }
+  });
+  updater.onStatus((s) => {
+    if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:updates-changed', s);
   });
 }
 

@@ -76,3 +76,18 @@ dd { margin: 0; word-break: break-all; }
 .theme .swatches i { flex: 1; }
 .theme b { display: block; }
 .theme small { color: var(--muted); }
+a { color: var(--accent); }
+.desc { display: block; font-size: 12px; color: var(--muted); }
+.warn { color: var(--accent); font-size: 12px; margin: 6px 0 0; }
+.card p.next { color: var(--text); font-weight: 500; margin-top: 6px; }
+.choices { display: grid; gap: 10px; margin-top: 10px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.choice input { margin-top: 4px; accent-color: var(--accent); }
+.choice > div { flex: 1; min-width: 0; }
+.prpick { margin-top: 8px; display: grid; gap: 6px; }
+.pull { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
+.pull .actions { margin: 8px 0 0; }
+.status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.status .desc { display: inline; }
+progress { width: 160px; accent-color: var(--accent); }
+button.btn:disabled { opacity: .5; cursor: default; }

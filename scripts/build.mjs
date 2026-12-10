@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Keep in sync with UPDATER_PROTOCOL in src/shared/updates.ts (a unit test checks).
+const UPDATER_PROTOCOL = 1;
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'app');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -77,6 +80,8 @@ const common = {
 };
 
 const targets = [
+  // Never updated by the updater (it picks which build runs), so it only changes on reinstall.
+  { ...common, entryPoints: ['src/boot/index.ts'], outfile: 'app/boot.js', platform: 'node', format: 'cjs', target: 'node22', external: ['electron'] },
   { ...common, entryPoints: ['src/main/index.ts'], outfile: 'app/main.js', platform: 'node', format: 'cjs', target: 'node22', external: ['electron'] },
   { ...common, entryPoints: ['src/preload/index.ts'], outfile: 'app/preload.js', platform: 'node', format: 'cjs', target: 'chrome140', external: ['electron'] },
   { ...common, entryPoints: ['src/settings-ui/preload.ts'], outfile: 'app/settingsPreload.js', platform: 'node', format: 'cjs', target: 'chrome140', external: ['electron'] },
@@ -91,7 +96,20 @@ function copyStatic() {
   fs.cpSync(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true });
   fs.writeFileSync(
     path.join(out, 'package.json'),
-    JSON.stringify({ name: 'claudia', productName: 'Claudia', version: pkg.version, private: true, main: 'main.js', license: pkg.license }, null, 2) + '\n',
+    JSON.stringify(
+      {
+        name: 'claudia',
+        productName: 'Claudia',
+        version: pkg.version,
+        private: true,
+        main: 'boot.js',
+        license: pkg.license,
+        // The updater only installs builds that can update (and so go back) themselves.
+        claudiaUpdater: UPDATER_PROTOCOL,
+      },
+      null,
+      2,
+    ) + '\n',
   );
   fs.writeFileSync(
     path.join(out, 'README.txt'),

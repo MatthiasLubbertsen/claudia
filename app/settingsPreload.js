@@ -10,5 +10,10 @@ import_electron.contextBridge.exposeInMainWorld("claudiaUI", {
   pickFile: (accept) => import_electron.ipcRenderer.invoke("claudia-ui:pick-file", accept),
   onChanged: (cb) => {
     import_electron.ipcRenderer.on("claudia-ui:changed", (_e, s) => cb(s));
+  },
+  updates: () => import_electron.ipcRenderer.invoke("claudia-ui:updates"),
+  update: (action, arg) => import_electron.ipcRenderer.invoke("claudia-ui:update", action, arg),
+  onUpdates: (cb) => {
+    import_electron.ipcRenderer.on("claudia-ui:updates-changed", (_e, s) => cb(s));
   }
 });

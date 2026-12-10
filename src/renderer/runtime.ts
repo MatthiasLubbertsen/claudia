@@ -16,6 +16,7 @@ type Bridge = {
   setSetting(id: string, key: string, value: unknown): Promise<void>;
   userFile(id: string, key: string): Promise<string | null>;
   openSettings(): void;
+  toastAction?(id: string): void;
   log(level: string, text: string): void;
   onEvent(cb: (message: any) => void): void;
 };
@@ -279,7 +280,13 @@ function boot() {
 
   bridge.onEvent((message) => {
     if (message?.kind === 'settings') void onSettings(message.settings);
-    else if (message?.kind === 'plugin') {
+    else if (message?.kind === 'toast' && typeof message.text === 'string') {
+      // From Claudia itself (e.g. "update ready"); the button only names an action main knows.
+      const action = message.action && typeof message.action.id === 'string'
+        ? { label: String(message.action.label), run: () => bridge.toastAction?.(message.action.id) }
+        : undefined;
+      showToast(message.text, { timeoutMs: typeof message.timeoutMs === 'number' ? message.timeoutMs : 8000, action });
+    } else if (message?.kind === 'plugin') {
       for (const cb of running.get(message.plugin)?.eventHandlers.get(message.event) ?? []) {
         try {
           cb(message.payload);

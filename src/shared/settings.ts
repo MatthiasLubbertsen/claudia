@@ -1,5 +1,7 @@
 // Plugin settings schema. Shapes follow Slick's (src/shared/settings.ts), trimmed down.
 
+import { DEFAULT_UPDATES, normalizeUpdates, type UpdateSettings } from './updates.ts';
+
 type Base = { label: string; description?: string; hidden?: boolean };
 
 export type Setting =
@@ -26,12 +28,14 @@ export type ClaudiaSettings = {
   loader: {
     /** Claudia answers claude:// links (the installer's choice; kept in sync by it). */
     ownClaudeLinks: boolean;
+    /** Claudia's own updates (Settings → Updates). */
+    updates: UpdateSettings;
   };
 };
 
 export const DEFAULT_SETTINGS: ClaudiaSettings = {
   plugins: {},
-  loader: { ownClaudeLinks: true },
+  loader: { ownClaudeLinks: true, updates: { ...DEFAULT_UPDATES } },
 };
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -89,6 +93,7 @@ export function parseSettings(text: string): ClaudiaSettings | null {
     loader: {
       ownClaudeLinks:
         typeof loader.ownClaudeLinks === 'boolean' ? loader.ownClaudeLinks : DEFAULT_SETTINGS.loader.ownClaudeLinks,
+      updates: normalizeUpdates(loader.updates),
     },
   };
 }

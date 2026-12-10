@@ -21,6 +21,7 @@ import { allowedOrigin, registerScheme, setupSession } from './session.ts';
 import { openSettingsWindow, setupSettingsWindow } from './settingsWindow.ts';
 import { settingsStore } from './settingsStore.ts';
 import { setBuiltinThemes } from './themesStore.ts';
+import { initUpdater, startUpdateChecks } from './updaterApp.ts';
 import { metas, mains } from 'claudia:plugins/main';
 import builtinThemes from 'claudia:themes';
 
@@ -29,7 +30,7 @@ const CLAUDIA_VERSION = typeof __CLAUDIA_VERSION__ === 'string' ? __CLAUDIA_VERS
 const appDir = __dirname;
 
 // Claudia's own flags never reach Claude.
-const OWN_FLAGS = ['--claudia-safe', '--claudia-official', '--claudia-retry'];
+const OWN_FLAGS = ['--claudia-safe', '--claudia-official', '--claudia-retry', '--claudia-builtin', '--claudia-ready'];
 const flags = new Set(process.argv.filter((a) => OWN_FLAGS.includes(a)));
 process.argv = process.argv.filter((a) => !OWN_FLAGS.includes(a));
 const safeMode = flags.has('--claudia-safe') || process.env.CLAUDIA_SAFE_MODE === '1';
@@ -151,6 +152,7 @@ function main() {
     succeeded = true;
     writeState({ boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: 0, at: Date.now() } });
     log.info('started fine:', why);
+    startUpdateChecks();
   };
   let earlyError: unknown = null;
   process.on('uncaughtException', (e) => {
@@ -174,6 +176,13 @@ function main() {
     app.exit(0);
   };
   const openOfficial = () => launchOfficialClaude(claude);
+
+  const updater = initUpdater({
+    claudiaVersion: CLAUDIA_VERSION,
+    page: focusedClaudePage,
+    isClaudePage: (c) => pluginHost.pages().includes(c),
+    restart: () => restart(false),
+  });
 
   setMenuHandlers({
     openSettings,
@@ -217,6 +226,7 @@ function main() {
         claude,
         claudiaVersion: CLAUDIA_VERSION,
         safeMode,
+        updater,
         actions: {
           reloadPages: () => pluginHost.pages().forEach((p) => p.reload()),
           restart,

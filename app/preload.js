@@ -33,6 +33,7 @@ function start() {
     setSetting: (id, key, value) => import_electron.ipcRenderer.invoke("claudia:setting-set", id, key, value),
     userFile: (id, key) => import_electron.ipcRenderer.invoke("claudia:user-file", id, key),
     openSettings: () => import_electron.ipcRenderer.send("claudia:open-settings"),
+    toastAction: (id) => import_electron.ipcRenderer.send("claudia:toast-action", id),
     log: (level, text) => import_electron.ipcRenderer.send("claudia:log", level, text),
     onEvent: (cb) => {
       listeners.add(cb);

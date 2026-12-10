@@ -41,6 +41,7 @@ function start() {
     setSetting: (id: string, key: string, value: unknown) => ipcRenderer.invoke('claudia:setting-set', id, key, value),
     userFile: (id: string, key: string) => ipcRenderer.invoke('claudia:user-file', id, key),
     openSettings: () => ipcRenderer.send('claudia:open-settings'),
+    toastAction: (id: string) => ipcRenderer.send('claudia:toast-action', id),
     log: (level: string, text: string) => ipcRenderer.send('claudia:log', level, text),
     onEvent: (cb: (message: unknown) => void) => {
       listeners.add(cb);

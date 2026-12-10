@@ -10,4 +10,9 @@ contextBridge.exposeInMainWorld('claudiaUI', {
   onChanged: (cb: (settings: unknown) => void) => {
     ipcRenderer.on('claudia-ui:changed', (_e, s) => cb(s));
   },
+  updates: () => ipcRenderer.invoke('claudia-ui:updates'),
+  update: (action: string, arg?: unknown) => ipcRenderer.invoke('claudia-ui:update', action, arg),
+  onUpdates: (cb: (status: unknown) => void) => {
+    ipcRenderer.on('claudia-ui:updates-changed', (_e, s) => cb(s));
+  },
 });
