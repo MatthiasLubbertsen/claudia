@@ -3210,7 +3210,8 @@ var meta_default5 = {
     showSingleTab: {
       type: "boolean",
       label: "Show the tab bar with only one tab",
-      default: true
+      description: "Off: it appears once a second chat is open, so it doesn’t repeat the chat’s title above itself.",
+      default: false
     },
     middleClickCloses: {
       type: "boolean",

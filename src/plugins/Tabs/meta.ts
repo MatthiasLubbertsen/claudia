@@ -20,7 +20,8 @@ export default {
     showSingleTab: {
       type: 'boolean',
       label: 'Show the tab bar with only one tab',
-      default: true,
+      description: 'Off: it appears once a second chat is open, so it doesn\u2019t repeat the chat\u2019s title above itself.',
+      default: false,
     },
     middleClickCloses: {
       type: 'boolean',
