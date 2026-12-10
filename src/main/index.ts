@@ -130,9 +130,10 @@ function main() {
   registerScheme();
 
   // Count this launch as an attempt once we know we are the main instance;
-  // reaching claude.ai (or a minute without dying) counts as success here. Only
-  // reaching claude.ai confirms a downloaded update, though: a build that runs but
-  // never gets a claude.ai page up (a white screen) must still roll back.
+  // reaching claude.ai, or a minute without dying, counts as success here. Both also
+  // confirm a downloaded update, unless something threw before then: a build that
+  // throws and never gets a claude.ai page up still rolls back, while a good build
+  // started offline (no claude.ai page) isn't penalized.
   let succeeded = false;
   const succeed = (why: string, reachedClaude: boolean) => {
     if (reachedClaude) confirmBuild();
@@ -193,7 +194,7 @@ function main() {
       writeState({
         boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: (same ? prev.attempts : 0) + 1, at: Date.now() },
       });
-      setTimeout(() => succeed('still running after a minute', false), 60_000).unref();
+      setTimeout(() => succeed('still running after a minute', !earlyError), 60_000).unref();
       setTimeout(() => {
         if (!succeeded && earlyError && BrowserWindow.getAllWindows().length === 0) {
           failSafe('no-window', `Claude did not open a window and threw: ${String(earlyError)}`, claude);

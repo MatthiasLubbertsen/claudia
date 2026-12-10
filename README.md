@@ -151,7 +151,8 @@ Everything is in **Claudia Settings → Updates**.
   `%LOCALAPPDATA%\Claudia\versions`. Every file is checked against the hash GitHub lists for
   it. Claude itself, its updates and your settings are never touched.
 - **If an update is broken:** a build that can't reach claude.ai in 3 starts is dropped
-  (running for a minute doesn't count: only a claude.ai page loading confirms a build), and
+  (a build counts as started when claude.ai loads, or when it's run for a minute without
+  an early error, so starting offline doesn't count against it), and
   Claudia goes back to the version before it and tells you on the Updates page. A build
   that doesn't load at all is dropped on the spot. Dropped builds aren't installed again
   by themselves. Claudia refuses PRs that are too old to update themselves, since you

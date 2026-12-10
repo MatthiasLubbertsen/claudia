@@ -3917,7 +3917,7 @@ function main() {
       writeState({
         boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: (same ? prev.attempts : 0) + 1, at: Date.now() }
       });
-      setTimeout(() => succeed("still running after a minute", false), 6e4).unref();
+      setTimeout(() => succeed("still running after a minute", !earlyError), 6e4).unref();
       setTimeout(() => {
         if (!succeeded && earlyError && import_electron13.BrowserWindow.getAllWindows().length === 0) {
           failSafe("no-window", `Claude did not open a window and threw: ${String(earlyError)}`, claude);
