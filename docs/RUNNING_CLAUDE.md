@@ -23,12 +23,15 @@ sessions, connectors, real model answers) can't be tested here.
 ## Setup (once)
 
 ```sh
-test/harness/setup.sh      # downloads the Claude nupkg, builds claudia-linux; re-run any time
+test/harness/setup.sh      # downloads the latest Claude, builds claudia-linux; re-run any time
 ```
 
 Needs `xvfb-run` and ImageMagick's `import` (for screenshots), `unzip`, `curl`, Node. Options:
-`CLAUDE_VERSION=<x.y.z>` picks another Claude release, `NUPKG=<file>` reuses a download.
-Claude is fetched from `https://downloads.claude.ai/releases/win32/x64/AnthropicClaude-<version>-full.nupkg`.
+`CLAUDE_VERSION=<x.y.z>` pins a release instead of the latest, `NUPKG=<file>` uses a file you already have.
+The latest version is read from `https://downloads.claude.ai/releases/win32/x64/RELEASES` (a Squirrel manifest
+with each package's SHA1, which `setup.sh` checks). Re-running is cheap: it only re-downloads when the version
+changed. Newer Claude releases can change the markup, so if a step stops working after an update, probe the DOM
+again (below) and pin the old version meanwhile.
 
 ## Run
 
