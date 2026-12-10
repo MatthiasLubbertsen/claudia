@@ -65,18 +65,19 @@ Claude app is never touched and gets `claude://` links back.
 ## Using it
 
 - **Claudia Settings:** click your name in the bottom-left → **Claudia Settings**, or open
-  Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
-  **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. It's one more
-  page of Claude's own Settings dialog, built from Claude's own rows, switches and buttons
-  (read from the dialog as it opens, so it stays in step with Claude) and so it follows your
-  theme. From there you can turn plugins on and off, pick a theme, and choose who opens
-  `claude://` links.
+  Claude's Settings (Ctrl+,) → the Claudia tabs at the bottom of the list, or press
+  **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. At the bottom of
+  Claude's own Settings dialog, after a divider line, Claudia adds three tabs, like Slick does
+  in Slack's Preferences: **Claudia plugins**, **Themes** (themes and the app icon) and
+  **Updates** (updates and About, including who opens `claude://` links). They are made of
+  Claude's own rows, switches and buttons (read from the dialog as it opens, so they stay in
+  step with Claude), so they follow your theme.
 - **Tidy sidebar:** right-click **Projects**, **Artifacts**, **Plugins**... in the sidebar →
   **Hide**. Right-click any item again to bring hidden ones back.
 - **Tidy account menu:** Language, Help, View all plans and Get apps are moved from the
   account menu (bottom-left) to the bottom of Claude's Settings. Each can be turned off in
   Claudia Settings → Plugins → **Tidy Account Menu**.
-- **App Icon:** Claudia Settings → **App icon**. Pick Claudia's spark (light, dark,
+- **App Icon:** Claudia Settings → **Themes** → App icon. Pick Claudia's spark (light, dark,
   inverted or pride), Claude's own icon, or a picture of yours (right-click it to remove
   it). It changes the taskbar, Alt+Tab and, if you like, the tray. Light or dark can follow
   your taskbar.

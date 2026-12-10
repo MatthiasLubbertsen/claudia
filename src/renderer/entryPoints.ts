@@ -156,7 +156,7 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
 
 /** Claudia's own section at the very bottom of Claude's Settings nav, after a divider, like Slick's tabs in Slack's Preferences. */
 export const CLAUDIA_TABS = [
-  { id: 'plugins', label: 'Plugins', icon: undefined },
+  { id: 'plugins', label: 'Claudia plugins', icon: undefined },
   { id: 'themes', label: 'Themes', icon: 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z' },
   { id: 'updates', label: 'Updates', icon: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5' },
 ] as const;

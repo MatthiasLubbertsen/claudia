@@ -1537,7 +1537,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
   }
   var CLAUDIA_TABS = [
-    { id: "plugins", label: "Plugins", icon: void 0 },
+    { id: "plugins", label: "Claudia plugins", icon: void 0 },
     { id: "themes", label: "Themes", icon: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" },
     { id: "updates", label: "Updates", icon: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5" }
   ];
