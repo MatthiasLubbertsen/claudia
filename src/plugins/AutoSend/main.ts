@@ -8,8 +8,6 @@ import type { MainCtx, MainPlugin } from '../../shared/Plugin.ts';
 
 /** Claude cuts q to this many characters before putting it in the page URL (18.57950). */
 const CLAUDE_Q_LIMIT = 14336;
-/** The shortest countdown, whatever the setting says (a page can change the setting). */
-export const MIN_DELAY_S = 2;
 /**
  * Longer link prompts are left in the box for you to read and send yourself: a long one
  * can hide what it really asks for below what fits on screen during the countdown.
@@ -29,7 +27,7 @@ export function normalize(text: string): string {
 
 export function countdownMs(setting: unknown): number {
   const delay = Number(setting);
-  return Math.max(MIN_DELAY_S, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1000;
+  return Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1000;
 }
 
 /** The prompt of a claude://claude.ai/new?q=... link, or null. */

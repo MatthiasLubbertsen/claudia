@@ -13,7 +13,7 @@ export default {
       label: 'Countdown (seconds)',
       description: 'Time to read the prompt and cancel. Typing or clicking in the box also cancels.',
       default: 3,
-      min: 2,
+      min: 0,
       max: 30,
       step: 1,
     },

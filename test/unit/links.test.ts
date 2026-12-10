@@ -38,9 +38,9 @@ test('findNavigateChannel on the real mainView.js', { skip: !real || !fs.existsS
   assert.match(findNavigateChannel(fs.readFileSync(real!, 'utf8')) ?? '', /^\$eipc_message\$_[0-9a-f-]{36}_\$_claude\.web_\$_Navigation_\$_navigate$/);
 });
 
-test('Auto Send: at least 2 seconds, whatever the setting says', () => {
-  assert.equal(countdownMs(0), 2000);
-  assert.equal(countdownMs(-5), 2000);
+test('Auto Send: the countdown is the setting, clamped to 0..30 s', () => {
+  assert.equal(countdownMs(0), 0);
+  assert.equal(countdownMs(-5), 0);
   assert.equal(countdownMs('x'), 3000);
   assert.equal(countdownMs(5), 5000);
   assert.equal(countdownMs(999), 30_000);
@@ -62,5 +62,5 @@ test('Auto Send: long link prompts are never sent by themselves', () => {
   receive(long);
   assert.equal(AutoSend.rpc!.claim!(ctx, [long], sender), null);
   receive('short');
-  assert.deepEqual(AutoSend.rpc!.claim!(ctx, ['short'], sender), { delayMs: 2000 }, 'a delay of 0 still counts down 2 s');
+  assert.deepEqual(AutoSend.rpc!.claim!(ctx, ['short'], sender), { delayMs: 0 });
 });

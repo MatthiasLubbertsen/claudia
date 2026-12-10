@@ -3228,7 +3228,7 @@ var meta_default4 = {
       label: "Countdown (seconds)",
       description: "Time to read the prompt and cancel. Typing or clicking in the box also cancels.",
       default: 3,
-      min: 2,
+      min: 0,
       max: 30,
       step: 1
     }
@@ -3240,7 +3240,6 @@ var meta_default4 = {
 // src/plugins/AutoSend/main.ts
 var import_electron10 = require("electron");
 var CLAUDE_Q_LIMIT = 14336;
-var MIN_DELAY_S = 2;
 var MAX_AUTO_CHARS = 2e3;
 var FRESH_MS = 6e4;
 var pending = null;
@@ -3252,7 +3251,7 @@ function normalize(text) {
 }
 function countdownMs(setting) {
   const delay = Number(setting);
-  return Math.max(MIN_DELAY_S, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1e3;
+  return Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1e3;
 }
 function linkPrompt(arg) {
   if (!/^claude:/i.test(arg)) return null;

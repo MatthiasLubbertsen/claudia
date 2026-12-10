@@ -32,8 +32,8 @@ test("a page can't point a file setting at any file", async () => {
   assert.equal(fileAccepted('C:\\Users\\a\\AppData\\Roaming\\Claudia\\profile\\Network\\Cookies', fonts), false);
   assert.equal(fileAccepted('/home/a/.ssh/id_ed25519', fonts), false);
   assert.equal(fileAccepted('/x/font.ttf', undefined), false, 'no accept list: nothing');
-  const delay = { type: 'number' as const, label: 'd', default: 3, min: 2, max: 30 };
-  assert.equal(clampForPage(delay, 0), 2);
+  const delay = { type: 'number' as const, label: 'd', default: 3, min: 0, max: 30 };
+  assert.equal(clampForPage(delay, -4), 0);
   assert.equal(clampForPage(delay, 99), 30);
   assert.equal(clampForPage(delay, 'x'), 'x');
 });
