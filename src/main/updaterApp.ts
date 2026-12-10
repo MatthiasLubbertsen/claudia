@@ -17,7 +17,7 @@ const CHECK_EVERY_MS = 6 * 3600_000;
 
 function endpoints(): Endpoints {
   // Tests only: a fake GitHub on this machine.
-  const local = (v?: string) => (v && /^http:\/\/127\.0\.0\.1:\d+$/.test(v) ? v : undefined);
+  const local = (v?: string) => (v && /^http:\/\/127\.0\.0\.1:\d+(\/[\w-]+)*$/.test(v) ? v : undefined);
   const api = local(process.env.CLAUDIA_UPDATE_API);
   const raw = local(process.env.CLAUDIA_UPDATE_RAW);
   return api && raw ? { ...GITHUB, api, raw } : GITHUB;

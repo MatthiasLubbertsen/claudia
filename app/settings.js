@@ -269,7 +269,7 @@
       h("h2", {}, "Updates"),
       h("p", { className: "lead" }, "Claudia checks GitHub when it starts and every 6 hours. Updates only replace Claudia's own files, never Claude, and they're used from the next start."),
       !u.supported && h("div", { className: "banner" }, u.message),
-      recentRevert && h("div", { className: "banner" }, `${u.reverted.label} didn't start ${3} times in a row, so Claudia went back to the version before it (${new Date(u.reverted.at).toLocaleString()}).`),
+      recentRevert && h("div", { className: "banner" }, `${u.reverted.label} couldn't start, so Claudia went back to the version before it (${new Date(u.reverted.at).toLocaleString()}). It won't be installed again by itself.`),
       h(
         "section",
         { className: "card" },

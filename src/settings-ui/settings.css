@@ -53,10 +53,12 @@ input[type='text'], input[type='number'], select, textarea {
 textarea { min-height: 120px; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 12px; resize: vertical; }
 input[type='color'] { width: 48px; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: none; padding: 2px; }
 .file { display: flex; gap: 6px; }
+.file .btn { white-space: nowrap; flex: none; }
 button.btn { font: inherit; cursor: pointer; border-radius: 8px; padding: 6px 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 button.btn:hover { border-color: var(--muted); }
 button.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
+.card .actions { margin-bottom: 0; }
 .switch { position: relative; width: 38px; height: 22px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .switch span { position: absolute; inset: 0; border-radius: 22px; background: var(--border); transition: background 0.15s; cursor: pointer; }

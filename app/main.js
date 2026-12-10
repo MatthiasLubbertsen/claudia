@@ -2041,7 +2041,7 @@ function createUpdater(deps) {
 var FIRST_CHECK_MS = 2e4;
 var CHECK_EVERY_MS = 6 * 36e5;
 function endpoints() {
-  const local = (v) => v && /^http:\/\/127\.0\.0\.1:\d+$/.test(v) ? v : void 0;
+  const local = (v) => v && /^http:\/\/127\.0\.0\.1:\d+(\/[\w-]+)*$/.test(v) ? v : void 0;
   const api = local(process.env.CLAUDIA_UPDATE_API);
   const raw = local(process.env.CLAUDIA_UPDATE_RAW);
   return api && raw ? { ...GITHUB, api, raw } : GITHUB;

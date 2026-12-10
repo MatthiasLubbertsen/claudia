@@ -1,0 +1,15 @@
+[
+  {"wait": 2500},
+  {"settings": true},
+  {"wait": 1500},
+  {"click": "Updates", "window": "settings", "selector": "nav button"},
+  {"wait": 2500},
+  {"shot": "u1-updates-stable", "window": "settings"},
+  {"eval": "document.querySelectorAll('.choice input')[1].click(), 'clicked main'", "window": "settings"},
+  {"wait": 4000},
+  {"eval": "document.querySelector('main').innerText", "window": "settings"},
+  {"shot": "u2-main-downloaded", "window": "settings"},
+  {"shot": "u3-toast"},
+  {"eval": "[...document.querySelectorAll('[data-claudia=toasts] [role=status]')].map(e => e.innerText)"},
+  {"quit": true}
+]

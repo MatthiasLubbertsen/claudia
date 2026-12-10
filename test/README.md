@@ -33,6 +33,24 @@ whole UI, chats, MCP servers and plugins can be driven without a claude.ai login
 - `steps/` holds the step files used so far. Each one checks one plugin or flow (tabs,
   autosend, rowmenu, streamer, slim, noupsell, oneko, mcp, settings...).
 
+## Updater
+
+`mock-github.mjs` is a fake GitHub that serves real commits out of a git repository (only
+the endpoints the updater uses). Start it on a scratch clone with a few test commits on
+branches (a newer build, one whose `app/main.js` doesn't parse, one that exits at start),
+point Claudia at it, and drive the Updates page with `steps-upd1` to `steps-upd5`:
+
+```
+node mock-github.mjs <scratch-clone> config.json 8899 &
+export CLAUDIA_UPDATE_API=http://127.0.0.1:8899 CLAUDIA_UPDATE_RAW=http://127.0.0.1:8899/raw
+SEED=seed-3p ./harness.sh steps/steps-upd1.json      # switch to main, download
+KEEP_HOME=1 ./harness.sh steps/steps-upd2.json       # runs the download; switch to a PR
+```
+
+`KEEP_HOME=1` keeps `home/` (and `home/versions/`) between runs, so restarts, the
+three-strikes rollback and Back to stable can be checked one start at a time. The test
+builds have to contain the updater (so `claudiaUpdater` in their `app/package.json`).
+
 `run.sh` expects an extracted Claude (`CLAUDIA_CLAUDE_RESOURCES`) and a Linux Electron
 45.6.1 with Claudia's `app/` as `resources/app`. Paths in it point at the scratch setup
 this was developed in. Adjust them for yours.

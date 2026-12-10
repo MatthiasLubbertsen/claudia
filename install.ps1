@@ -444,7 +444,16 @@ function Install-Claudia {
     Remove-Item $stage -Recurse -Force -EA SilentlyContinue
     Die "couldn't replace $Target (is Claudia still running?): $($_.Exception.Message)"
   }
-  if ($backup) { Remove-Item $backup -Recurse -Force -EA SilentlyContinue }
+  if ($backup) {
+    # Claudia's downloaded updates (versions\) survive a Repair. A fresh install from a
+    # Claudia folder runs exactly that folder's copy, so it starts without them.
+    $oldVersions = Join-Path $backup 'versions'
+    if ($Repair -and (Test-Path $oldVersions)) {
+      try { Move-Item $oldVersions (Join-Path $Target 'versions') -Force; Info 'kept the downloaded Claudia updates' }
+      catch { Warn "couldn't keep the downloaded updates; Claudia downloads them again ($($_.Exception.Message))" }
+    }
+    Remove-Item $backup -Recurse -Force -EA SilentlyContinue
+  }
   Info "installed to $Target"
 
   $exe = Join-Path $Target 'Claudia.exe'
