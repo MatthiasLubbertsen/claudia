@@ -6,6 +6,7 @@ import { plugins } from 'claudia:plugins/renderer';
 import type { ClaudiaAPI, ClaudiaPlugin, PluginMeta } from '../shared/Plugin.ts';
 import { pluginConfig, type ClaudiaSettings, type PluginSettings } from '../shared/settings.ts';
 import { showToast } from './toast.ts';
+import { installEntryPoints } from './entryPoints.ts';
 
 type Bridge = {
   data: BootData;
@@ -311,6 +312,7 @@ function boot() {
 
   // The runtime starts before the page has an <html> element; plugins expect one.
   const go = () => {
+    whenBody(() => installEntryPoints(() => bridge.openSettings()));
     for (const id of order) void startPlugin(id);
     bridge.log('info', `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(', ') || 'no plugins'}`);
   };
@@ -323,6 +325,16 @@ function boot() {
     });
     mo.observe(document, { childList: true });
   }
+}
+
+function whenBody(fn: () => void) {
+  if (document.body) return fn();
+  const mo = new MutationObserver(() => {
+    if (!document.body) return;
+    mo.disconnect();
+    fn();
+  });
+  mo.observe(document.documentElement, { childList: true });
 }
 
 try {

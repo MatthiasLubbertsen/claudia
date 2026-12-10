@@ -59,9 +59,10 @@ Claude app is never touched and gets `claude://` links back.
 
 ## Using it
 
-- **Claudia Settings:** press **Ctrl+Shift+,** in the Claude window, or use the **Claudia**
-  menu inside Claude's menu (press Alt if you don't see it). From there you can turn
-  plugins on and off, pick a theme, and choose who opens `claude://` links.
+- **Claudia Settings:** click your name in the bottom-left → **Claudia Settings**, or open
+  Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
+  **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. From there you
+  can turn plugins on and off, pick a theme, and choose who opens `claude://` links.
 - **Something acting up?** Claudia menu → **Restart Without Plugins**. Logs are under
   Claudia menu → **Open Claudia Logs**.
 - **Your own themes:** put a `.json` file in `%APPDATA%\Claudia\themes` (Settings → Themes →

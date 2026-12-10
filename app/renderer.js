@@ -1576,6 +1576,150 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     return Object.assign(close, { update: (t) => void (label.textContent = t) });
   }
 
+  // src/renderer/entryPoints.ts
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var MARK = "data-claudia-entry";
+  var STYLE3 = `
+[${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
+[${MARK}] svg { width: 1em; height: 1em; display: block; }
+`;
+  function icon() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z");
+    svg.append(p);
+    return svg;
+  }
+  function swapIcon(el) {
+    const glyph = el.querySelector('[data-cds="Icon"]');
+    if (!glyph) return;
+    glyph.textContent = "";
+    glyph.append(icon());
+  }
+  function labelOf(el) {
+    for (const c of el.querySelectorAll("span")) {
+      if (c.querySelector("span, kbd, svg") || c.closest('[data-cds="Shortcut"], [data-cds="Icon"]')) continue;
+      if (c.textContent?.trim()) return c;
+    }
+    return null;
+  }
+  function strip(el, attrs) {
+    for (const a of attrs) el.removeAttribute(a);
+    for (const d of el.querySelectorAll("[id]")) d.removeAttribute("id");
+  }
+  function closeMenu2(menu) {
+    const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+    menu.dispatchEvent(new KeyboardEvent("keydown", esc));
+  }
+  function addShift(shortcut) {
+    const keys = shortcut.querySelectorAll("kbd");
+    const last = keys[keys.length - 1];
+    if (!last) return;
+    const mac = /⌘/.test(shortcut.textContent ?? "");
+    const shift = last.cloneNode(false);
+    shift.textContent = mac ? "⇧" : "Shift";
+    const plus = keys[0]?.nextElementSibling;
+    if (!mac && plus && plus.tagName !== "KBD") {
+      last.before(shift, plus.cloneNode(true));
+    } else {
+      keys[0].before(shift);
+    }
+  }
+  function accountItem(menu, open) {
+    if (menu.querySelector(`[${MARK}]`)) return;
+    const settings = menu.querySelector('[role="menuitem"][data-testid="user-menu-settings"]');
+    if (!settings) return;
+    const item = settings.cloneNode(true);
+    strip(item, ["id", "data-testid", "data-highlighted", "data-cds-opens-dialog", "aria-describedby"]);
+    item.setAttribute(MARK, "account");
+    item.setAttribute("aria-keyshortcuts", "Control+Shift+,");
+    item.setAttribute("data-cds-shortcut", "Control+Shift+,");
+    const label = labelOf(item);
+    if (label) label.textContent = "Claudia Settings";
+    swapIcon(item);
+    const shortcut = item.querySelector('[data-cds="Shortcut"]');
+    if (shortcut) addShift(shortcut);
+    const activate = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu2(menu);
+      open();
+    };
+    item.addEventListener("click", activate);
+    item.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") activate(e);
+    });
+    item.addEventListener("pointerenter", () => {
+      for (const other of menu.querySelectorAll("[data-highlighted]")) other.removeAttribute("data-highlighted");
+      item.setAttribute("data-highlighted", "");
+    });
+    item.addEventListener("pointerleave", () => item.removeAttribute("data-highlighted"));
+    settings.after(item);
+  }
+  function settingsNavEntry(nav, open) {
+    if (nav.querySelector(`[${MARK}]`)) return;
+    const lists = nav.querySelectorAll("ul");
+    const lastList = lists[lists.length - 1];
+    if (!lastList) return;
+    const sample = [...lastList.children].find((li2) => li2.querySelector("button") && !li2.querySelector("[aria-current]")) ?? lastList.lastElementChild;
+    const divider = [...nav.querySelectorAll('ul + div[aria-hidden="true"]')][0];
+    if (!sample) return;
+    const list = lastList.cloneNode(false);
+    list.setAttribute(MARK, "settings-nav");
+    const li = sample.cloneNode(true);
+    strip(li, ["data-testid"]);
+    const button = li.querySelector("button");
+    if (!button) return;
+    strip(button, ["aria-current", "data-selected", "aria-controls"]);
+    const label = labelOf(button);
+    if (label) label.textContent = "Claudia";
+    swapIcon(button);
+    button.title = "Opens Claudia Settings";
+    button.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      open();
+    });
+    list.append(li);
+    const parts = [];
+    if (divider) {
+      const d = divider.cloneNode(true);
+      d.setAttribute(MARK, "settings-nav-divider");
+      parts.push(d);
+    }
+    parts.push(list);
+    lastList.after(...parts);
+  }
+  function installEntryPoints(open) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(STYLE3);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    let queued = false;
+    const scan = () => {
+      queued = false;
+      try {
+        const menu = document.querySelector('[role="menu"][data-account-menu]');
+        if (menu) accountItem(menu, open);
+        const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
+        if (nav) settingsNavEntry(nav, open);
+      } catch {
+      }
+    };
+    const mo = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(scan);
+    });
+    mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
+    scan();
+  }
+
   // src/renderer/runtime.ts
   var fmt = (args) => args.map((a) => a instanceof Error ? a.stack || a.message : typeof a === "string" ? a : safeJson(a)).join(" ");
   var safeJson = (v) => {
@@ -1824,6 +1968,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       plugins: () => [...running.keys()]
     });
     const go = () => {
+      whenBody(() => installEntryPoints(() => bridge.openSettings()));
       for (const id of order) void startPlugin(id);
       bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
     };
@@ -1836,6 +1981,15 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       });
       mo.observe(document, { childList: true });
     }
+  }
+  function whenBody(fn) {
+    if (document.body) return fn();
+    const mo = new MutationObserver(() => {
+      if (!document.body) return;
+      mo.disconnect();
+      fn();
+    });
+    mo.observe(document.documentElement, { childList: true });
   }
   try {
     boot();
