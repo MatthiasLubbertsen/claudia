@@ -1,0 +1,137 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "maximize": true
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "Secret plans"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "click": "New"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "click": "",
+  "selector": "[data-testid=chat-input]"
+ },
+ {
+  "type": "Other chat"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "wait": 5000
+ },
+ {
+  "eval": "({ path: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] [role=tab]')].map(t => t.innerText.trim() + (t.getAttribute('aria-selected') === 'true' ? ' *' : '')) })"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const r = [...document.querySelectorAll('[data-testid=sidebar] div.hit-row')].find(r => r.innerText.includes(\"Secret plans\")).getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) }; })()`); wc.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, button: 'right', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: p.x, y: p.y, button: 'right', clickCount: 1 }); return p;"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(m => m.innerText.trim() + (m.dataset.claudiaRowItem ? ' [claudia]' : ''))"
+ },
+ {
+  "shot": "rowmenu-1-light"
+ },
+ {
+  "click": "Open in New Tab",
+  "selector": "[role=menuitem]"
+ },
+ {
+  "wait": 1000
+ },
+ {
+  "eval": "({ menuOpen: !!document.querySelector('[role=menu]') })"
+ },
+ {
+  "eval": "({ path: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] [role=tab]')].map(t => t.innerText.trim() + (t.getAttribute('aria-selected') === 'true' ? ' *' : '')) })"
+ },
+ {
+  "wait": 10
+ },
+ {
+  "eval": "(() => { [...document.querySelectorAll('[data-claudia-tabs] [role=tab]')].filter(t => t.innerText.includes('Secret')).forEach(t => t.querySelector('button, [aria-label^=Close]')?.click()); return 'closed secret tab'; })()"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "eval": "({ path: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] [role=tab]')].map(t => t.innerText.trim() + (t.getAttribute('aria-selected') === 'true' ? ' *' : '')) })"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const r = [...document.querySelectorAll('[data-testid=sidebar] div.hit-row')].find(r => r.innerText.includes(\"Secret plans\")).getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) }; })()`); wc.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, button: 'middle', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: p.x, y: p.y, button: 'middle', clickCount: 1 }); return p;"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "({ path: location.pathname, tabs: [...document.querySelectorAll('[data-claudia-tabs] [role=tab]')].map(t => t.innerText.trim() + (t.getAttribute('aria-selected') === 'true' ? ' *' : '')) })"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const row = [...document.querySelectorAll('[data-row-key]')].find(r => r.innerText.includes('Secret plans')); const b = row.querySelector('[data-row-controls] button'); const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`); wc.sendInputEvent({ type: 'mouseMove', x: p.x, y: p.y }); wc.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, button: 'left', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: p.x, y: p.y, button: 'left', clickCount: 1 }); return p;"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "eval": "[...document.querySelectorAll('[role=menu] [role=menuitem]')].map(m => m.innerText.trim().split('\\n')[0] + (m.dataset.claudiaRowItem ? ' [claudia]' : ''))"
+ },
+ {
+  "key": "Escape"
+ },
+ {
+  "wait": 300
+ },
+ {
+  "mode": "dark"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const r = [...document.querySelectorAll('[data-testid=sidebar] div.hit-row')].find(r => r.innerText.includes(\"Other chat\")).getBoundingClientRect(); return { x: Math.round(r.left + 40), y: Math.round(r.top + r.height / 2) }; })()`); wc.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, button: 'right', clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x: p.x, y: p.y, button: 'right', clickCount: 1 }); return p;"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "rowmenu-2-dark"
+ },
+ {
+  "key": "Escape"
+ },
+ {
+  "quit": true
+ }
+]

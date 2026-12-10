@@ -18,6 +18,7 @@ import {
   type Mode,
   type Tab,
 } from './tabs.ts';
+import { addRowMenuItems, rowAt } from '../../renderer/sidebarRows.ts';
 
 const HOSTS = ['.dframe-pane-host'];
 const DRAG_TYPE = 'application/x-claudia-tab';
@@ -483,18 +484,36 @@ export default class Tabs extends ClaudiaPlugin<Config> {
       },
       opts,
     );
-    // Middle-click a chat link: same.
+    // Middle-click a chat link or a sidebar row: same. (Ctrl+click on sidebar rows
+    // stays Claude's: it selects several rows.)
+    const rowTarget = (e: MouseEvent) => {
+      const row = rowAt(e.target);
+      const p = row ? tabPath(row.path) : null;
+      return p ? { p, title: row!.title } : null;
+    };
+    document.addEventListener(
+      'mousedown',
+      (e) => {
+        // No autoscroll cursor when middle-clicking a row.
+        if (e.button === 1 && rowTarget(e)) e.preventDefault();
+      },
+      opts,
+    );
     document.addEventListener(
       'auxclick',
       (e) => {
         if (e.button !== 1) return;
-        const t = linkTarget(e);
+        const t = linkTarget(e) ?? rowTarget(e);
         if (!t) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         this.open(t.p, t.title, e.shiftKey);
       },
       opts,
+    );
+    // Claude's own right-click menu on sidebar rows gets "Open in New Tab".
+    addRowMenuItems(this.api, 'Tabs', (row) =>
+      tabPath(row.path) ? [{ label: 'Open in New Tab', run: (r) => this.open(r.path, r.title, false) }] : [],
     );
     document.addEventListener(
       'keydown',

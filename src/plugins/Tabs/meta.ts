@@ -4,7 +4,7 @@ export default {
   id: 'Tabs',
   pluginName: 'Tabs',
   description:
-    'A tab bar for chats. Middle-click or Ctrl/Cmd-click a chat in the sidebar (or right-click → Open in Claudia Tab) to open it in a new tab. Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.',
+    'A tab bar for chats. Middle-click a chat in the sidebar, or right-click it → Open in New Tab (Ctrl/Cmd-click works on chat links). Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.',
   defaultEnabled: true,
   mainWindowOnly: true,
   settings: {

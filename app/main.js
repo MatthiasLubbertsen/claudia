@@ -1710,7 +1710,7 @@ var main_default2 = {
 var meta_default4 = {
   id: "Tabs",
   pluginName: "Tabs",
-  description: "A tab bar for chats. Middle-click or Ctrl/Cmd-click a chat in the sidebar (or right-click → Open in Claudia Tab) to open it in a new tab. Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.",
+  description: "A tab bar for chats. Middle-click a chat in the sidebar, or right-click it → Open in New Tab (Ctrl/Cmd-click works on chat links). Drag tabs to reorder, middle-click or × to close, Ctrl+Tab to switch, Ctrl/Cmd+W closes the tab. Open tabs are remembered.",
   defaultEnabled: true,
   mainWindowOnly: true,
   settings: {
@@ -1797,7 +1797,7 @@ var main_default3 = {
     if (!p) return [];
     const title = (params.linkText || "").trim().slice(0, 200);
     return [
-      { label: "Open in Claudia Tab", click: () => ctx.emitTo(contents, "open-tab", { path: p, title, focus: false }) }
+      { label: "Open in New Tab", click: () => ctx.emitTo(contents, "open-tab", { path: p, title, focus: false }) }
     ];
   },
   rpc: {

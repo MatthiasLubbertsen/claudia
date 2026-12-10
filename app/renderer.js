@@ -504,11 +504,104 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     return tabs.map((t, j) => j === i ? { ...t, title } : t);
   }
 
+  // src/renderer/sidebarRows.ts
+  var KINDS = { chat: "chat", project: "project", cowork: "cowork", code: "code" };
+  var ID2 = /^[A-Za-z0-9_-]{6,}$/;
+  function rowKeyPath(key) {
+    if (!key) return null;
+    const i = key.indexOf(":");
+    if (i < 0) return null;
+    const kind = KINDS[key.slice(0, i)];
+    const id = key.slice(i + 1);
+    return kind && ID2.test(id) ? `/${kind}/${id}` : null;
+  }
+  function rowAt(target) {
+    const el = target?.closest?.("[data-row-key]");
+    if (!el) return null;
+    const path = rowKeyPath(el.getAttribute("data-row-key"));
+    if (!path) return null;
+    const label = el.querySelector('[data-cds="OverflowTooltip"]');
+    const title = (label?.innerText || label?.textContent || "").trim().slice(0, 200);
+    return { path, title, el };
+  }
+  var STYLE = `
+[data-claudia-row-item] { cursor: default; user-select: none; }
+[data-claudia-row-item]:hover, [data-claudia-row-item]:focus-visible {
+  background: var(--df-hover, color-mix(in srgb, currentColor 10%, transparent)); outline: none;
+}
+`;
+  function addRowMenuItems(api, owner, items) {
+    let pending = null;
+    const signal = api.signal;
+    api.setStyle(STYLE, "row-menu");
+    const remember = (e) => {
+      const row = rowAt(e.target);
+      if (row) pending = { row, until: Date.now() + 1500 };
+    };
+    document.addEventListener("contextmenu", remember, { capture: true, signal });
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.target?.closest?.("[data-row-controls]")) remember(e);
+      },
+      { capture: true, signal }
+    );
+    api.observe(
+      () => {
+        if (!pending || Date.now() > pending.until) return;
+        const menu = [...document.querySelectorAll('[role="menu"]')].find((m) => m.querySelector('[role="menuitem"]'));
+        if (!menu || menu.querySelector(`[data-claudia-row-item="${owner}"]`)) return;
+        const row = pending.row;
+        pending = null;
+        const list = items(row);
+        if (list.length) inject(menu, owner, row, list);
+      },
+      { root: document.body, debounceMs: 0 }
+    );
+  }
+  function closeMenu(menu) {
+    const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+    menu.dispatchEvent(new KeyboardEvent("keydown", esc));
+    document.dispatchEvent(new KeyboardEvent("keydown", esc));
+  }
+  function inject(menu, owner, row, list) {
+    const template = menu.querySelector('[role="menuitem"]');
+    const sep = menu.querySelector('[role="separator"]');
+    const frag = document.createDocumentFragment();
+    if (sep) {
+      const s = sep.cloneNode(false);
+      s.setAttribute("data-claudia-row-item", owner);
+      frag.append(s);
+    }
+    for (const item of list) {
+      const el = document.createElement("div");
+      el.className = template.className;
+      el.setAttribute("role", "menuitem");
+      el.setAttribute("tabindex", "-1");
+      el.setAttribute("data-claudia-row-item", owner);
+      el.textContent = item.label;
+      const activate = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMenu(menu);
+        item.run(row);
+      };
+      el.addEventListener("click", activate);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") activate(e);
+      });
+      frag.append(el);
+    }
+    const last = [...menu.querySelectorAll('[role="menuitem"]')].pop();
+    const parent = last.parentElement === menu || !last.parentElement ? menu : last.parentElement;
+    parent.append(frag);
+  }
+
   // src/plugins/Tabs/index.ts
   var HOSTS = [".dframe-pane-host"];
   var DRAG_TYPE = "application/x-claudia-tab";
   var HEIGHT = 38;
-  var STYLE = `
+  var STYLE2 = `
 html:not([data-claudia-tabs-hidden]) :is(${HOSTS.join(",")}):has(> [data-claudia-tabs]) {
   position: relative;
   padding-top: ${HEIGHT}px !important;
@@ -581,7 +674,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       this.strip.setAttribute("data-claudia-tabs", "");
       this.strip.setAttribute("role", "tablist");
       this.strip.setAttribute("aria-label", "Chats");
-      this.api.setStyle(STYLE);
+      this.api.setStyle(STYLE2);
       const saved = restoreState(await this.api.storage.get(this.key, null));
       if (this.api.signal.aborted) return;
       this.tabs = saved.tabs;
@@ -930,17 +1023,34 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         },
         opts
       );
+      const rowTarget = (e) => {
+        const row = rowAt(e.target);
+        const p = row ? tabPath(row.path) : null;
+        return p ? { p, title: row.title } : null;
+      };
+      document.addEventListener(
+        "mousedown",
+        (e) => {
+          if (e.button === 1 && rowTarget(e)) e.preventDefault();
+        },
+        opts
+      );
       document.addEventListener(
         "auxclick",
         (e) => {
           if (e.button !== 1) return;
-          const t = linkTarget(e);
+          const t = linkTarget(e) ?? rowTarget(e);
           if (!t) return;
           e.preventDefault();
           e.stopImmediatePropagation();
           this.open(t.p, t.title, e.shiftKey);
         },
         opts
+      );
+      addRowMenuItems(
+        this.api,
+        "Tabs",
+        (row) => tabPath(row.path) ? [{ label: "Open in New Tab", run: (r) => this.open(r.path, r.title, false) }] : []
       );
       document.addEventListener(
         "keydown",
@@ -962,6 +1072,29 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   function CSS_escape(s) {
     return globalThis.CSS?.escape ? globalThis.CSS.escape(s) : s.replace(/["\\]/g, "\\$&");
   }
+
+  // src/plugins/OpenInNewWindow/index.ts
+  function windowPath(origin, path) {
+    return origin === "https://claude.ai" && /^\/(?:chat|project)\/[A-Za-z0-9-]{8,}$/.test(path) ? path : null;
+  }
+  var OpenInNewWindow = class extends ClaudiaPlugin {
+    start() {
+      addRowMenuItems(this.api, "OpenInNewWindow", (row) => {
+        const path = windowPath(location.origin, row.path);
+        if (!path) return [];
+        return [
+          {
+            label: "Open in New Window",
+            run: () => {
+              void this.api.main.call("open", path).then((ok) => {
+                if (!ok) this.api.toast("Claudia couldn’t open that chat in a new window.");
+              });
+            }
+          }
+        ];
+      });
+    }
+  };
 
   // src/plugins/SlimComposer/index.ts
   var DISCLAIMER = 'a[href*="/articles/8525154"]';
@@ -1339,7 +1472,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   };
 
   // claudia:claudia:plugins/renderer
-  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
+  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
 
   // src/shared/settings.ts
   var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);

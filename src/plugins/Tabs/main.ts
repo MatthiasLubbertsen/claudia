@@ -2,7 +2,7 @@
 // - switches chats with Claude's own in-page navigation (the message Claude's
 //   main process sends for claude:// links), so nothing reloads and local MCP
 //   servers stay attached;
-// - adds "Open in Claudia Tab" to the right-click menu of chat links;
+// - adds "Open in New Tab" to the right-click menu of chat links;
 // - turns Ctrl/Cmd+W into "close tab" while more than one tab is open.
 
 import fs from 'node:fs';
@@ -69,7 +69,7 @@ export default {
     if (!p) return [];
     const title = (params.linkText || '').trim().slice(0, 200);
     return [
-      { label: 'Open in Claudia Tab', click: () => ctx.emitTo(contents, 'open-tab', { path: p, title, focus: false }) },
+      { label: 'Open in New Tab', click: () => ctx.emitTo(contents, 'open-tab', { path: p, title, focus: false }) },
     ];
   },
   rpc: {
