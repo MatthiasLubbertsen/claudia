@@ -1,0 +1,71 @@
+# Checks every pull request and push to main. On main, also publishes a GitHub release
+# when package.json has a version that doesn't have one yet; Claudia's Stable update
+# channel follows those releases.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          # Only the type definitions are needed; nothing here starts Electron.
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run typecheck
+      - run: npm test
+      # app/ is committed (installing needs no Node) and is what the updater downloads,
+      # so it has to be the build of src/ in the same commit. Otherwise a PR you switch
+      # to in Settings → Updates would run old code.
+      - name: app/ is built from src/
+        run: |
+          npm run build
+          if ! git diff --quiet -- app || [ -n "$(git ls-files --others --exclude-standard -- app)" ]; then
+            git status --short -- app
+            echo "::error::app/ doesn't match src/. Run 'npm run build' and commit app/."
+            exit 1
+          fi
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish v<version> if it isn't out yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released; nothing to do."
+            exit 0
+          fi
+          # What people download to install: the prebuilt app and the installer, no sources.
+          dir="Claudia-$tag"
+          mkdir "$dir"
+          cp -r app themes install.ps1 install.cmd uninstall.cmd LICENSE README.md "$dir/"
+          zip -qr "$dir.zip" "$dir"
+          flags=()
+          if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" "$dir.zip" \
+            --target "$GITHUB_SHA" \
+            --title "Claudia $tag" \
+            --generate-notes \
+            "${flags[@]}"

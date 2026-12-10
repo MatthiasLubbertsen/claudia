@@ -13,7 +13,10 @@ Claude app keeps working, and keeps updating, right next to it.
 
 1. Install Claude Desktop the normal way (`Claude_Setup.exe`). Start it once and let it
    finish updating.
-2. Download this repository: **Code → Download ZIP** on GitHub, then unzip it anywhere.
+2. Download `Claudia-v<version>.zip` from the newest
+   [release](https://github.com/MatthiasLubbertsen/claudia/releases/latest) and unzip it
+   anywhere. (**Code → Download ZIP** works too: it has the same `app/` folder, plus the
+   sources.)
 3. Double-click **`install.cmd`**.
    - Or run this in PowerShell: `powershell -ExecutionPolicy Bypass -File install.ps1`
    - The first install downloads the matching Electron from GitHub (about 110 MB). The
@@ -149,9 +152,14 @@ Everything is in **Claudia Settings → Updates**.
   `install.cmd` from a new download once.
 
 **Publishing a stable update** (for whoever maintains the repo): bump `version` in
-`package.json`, run `npm run build`, merge to `main`, then on GitHub go to **Releases → Draft
-a new release**, create the tag `v<version>` on `main` and publish it. Everyone on Stable
-gets it within 6 hours.
+`package.json`, run `npm run build`, and merge to `main`. The CI workflow
+(`.github/workflows/ci.yml`) then publishes release `v<version>` with the install zip, and
+everyone on Stable gets it within 6 hours. A merge that doesn't change the version publishes
+nothing. A version with a dash (`0.2.0-beta.1`) becomes a pre-release, which Stable skips.
+
+The same workflow checks every pull request: types, tests, and that the committed `app/` is
+exactly what `npm run build` makes from `src/`. If it says `app/` is out of date, run
+`npm run build` and commit `app/`.
 
 ## `claude://` links
 
