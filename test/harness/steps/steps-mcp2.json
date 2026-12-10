@@ -1,0 +1,29 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 6000
+ },
+ {
+  "click": "Plugins"
+ },
+ {
+  "wait": 3000
+ },
+ {
+  "eval": "({url: location.pathname, text: document.querySelector('[data-testid=primary-pane]')?.innerText.slice(0, 1500)})"
+ },
+ {
+  "shot": "mcp2-developer"
+ },
+ {
+  "quit": true
+ }
+]

@@ -40,6 +40,11 @@ http
           parsed = JSON.parse(body);
         } catch {}
         const model = parsed.model || 'claude-sonnet-4-5';
+        // Which tools the app offered the model (local MCP tools show up here).
+        const tools = (parsed.tools || []).map((t) => t.name).filter(Boolean);
+        console.log(`[mock-gateway] /v1/messages model=${model} tools=${tools.length}: ${tools.join(', ').slice(0, 2000)}`);
+        const hit = body.indexOf('claudia_echo');
+        if (hit >= 0) console.log(`[mock-gateway] request mentions claudia_echo: …${body.slice(Math.max(0, hit - 160), hit + 120).replace(/\s+/g, ' ')}…`);
         const id = 'msg_mock_' + Date.now();
         if (!parsed.stream) {
           res.writeHead(200, { 'content-type': 'application/json' });

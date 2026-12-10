@@ -42,6 +42,8 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
   fs.mkdirSync(outDir, { recursive: true });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const page = () => pluginHost.pages()[0];
+  const settingsWin = () => BrowserWindow.getAllWindows().find((x) => x.getTitle() === 'Claudia Settings')?.webContents;
+  // Steps with "window": "settings" act on the Claudia Settings window instead.
 
   async function waitForPage(timeout = 60000) {
     const end = Date.now() + timeout;
@@ -71,7 +73,7 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
           const r = await pluginHost.rpc(id, method, args || [], page());
           log.info('[harness] rpc →', JSON.stringify(r));
         } else if (step.eval) {
-          const target = step.target === 'last' ? pluginHost.pages().at(-1) : page();
+          const target = step.target === 'last' ? pluginHost.pages().at(-1) : step.window === 'settings' ? settingsWin() : page();
           const r = await target.executeJavaScript(step.eval, true);
           log.info('[harness] eval →', JSON.stringify(r)?.slice(0, 2000));
           if (step.out) fs.writeFileSync(path.join(outDir, step.out), typeof r === 'string' ? r : JSON.stringify(r, null, 2));
@@ -80,7 +82,8 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
         else if (step.maximize) BrowserWindow.getAllWindows().filter((w) => w.isVisible() && w.getTitle() !== 'Claudia Settings').forEach((w) => w.maximize());
         else if (step.click) {
           // Click the first button/link whose text matches (a real input event, like a person would).
-          const r = await page().executeJavaScript(`(() => {
+          const c = step.window === 'settings' ? settingsWin() : page();
+          const r = await c.executeJavaScript(`(() => {
             const want = ${JSON.stringify(step.click)}.toLowerCase();
             const el = [...document.querySelectorAll(${JSON.stringify(step.selector || 'button, a, [role=button], [role=menuitem], [role=option]')})]
               .find((e) => (e.innerText || e.getAttribute('aria-label') || '').trim().toLowerCase().includes(want) && e.getBoundingClientRect().width > 0);
@@ -91,7 +94,6 @@ module.exports = ({ app, BrowserWindow, pluginHost, settingsStore, log, openSett
           })()`);
           if (!r) log.warn('[harness] nothing to click for', step.click);
           else {
-            const c = page();
             c.sendInputEvent({ type: 'mouseDown', x: r.x, y: r.y, button: step.button || 'left', clickCount: 1 });
             c.sendInputEvent({ type: 'mouseUp', x: r.x, y: r.y, button: step.button || 'left', clickCount: 1 });
           }
