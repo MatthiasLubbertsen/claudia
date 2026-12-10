@@ -2,3 +2,7 @@ node_modules/
 work/
 *.log
 .DS_Store
+test/harness/claudia-linux
+test/harness/home/
+test/harness/shots*/
+test/harness/*.out

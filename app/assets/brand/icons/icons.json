@@ -1,30 +1,30 @@
 [
   {
     "id": "claudia",
-    "label": "Claudia"
+    "label": "Claudia",
+    "light": "claudia-light",
+    "dark": "claudia-dark",
+    "tray": "mono"
   },
   {
-    "id": "midnight",
-    "label": "Midnight"
-  },
-  {
-    "id": "daylight",
-    "label": "Daylight"
+    "id": "inverted",
+    "label": "Claudia Inverted",
+    "light": "claudia-dark",
+    "dark": "claudia-light",
+    "tray": "mono"
   },
   {
     "id": "pride",
-    "label": "Pride"
+    "label": "Pride",
+    "light": "pride-light",
+    "dark": "pride-dark",
+    "tray": "tray-pride"
   },
   {
-    "id": "mocha",
-    "label": "Mocha"
-  },
-  {
-    "id": "nord",
-    "label": "Nord"
-  },
-  {
-    "id": "mono",
-    "label": "Mono"
+    "id": "pride-inverted",
+    "label": "Pride Inverted",
+    "light": "pride-dark",
+    "dark": "pride-light",
+    "tray": "tray-pride"
   }
 ]

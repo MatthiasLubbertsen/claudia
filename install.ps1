@@ -255,7 +255,7 @@ function Invoke-AsNode([string]$exe, [string[]]$arguments) {
 function New-ClaudiaExe([string]$electronExe, [string]$appDir) {
   $claudiaExe = Join-Path (Split-Path $electronExe) 'Claudia.exe'
   $brandJs = Join-Path $appDir 'brand.js'
-  $ico = Join-Path $appDir 'assets\brand\icons\claudia.ico'
+  $ico = Join-Path $appDir 'assets\brand\icons\claudia-dark.ico'
   $branded = $false
   if ((Test-Path $brandJs) -and (Test-Path $ico)) {
     try {
@@ -501,7 +501,7 @@ function Install-Claudia {
     elseif (Test-Path (Join-Path $Target 'LICENSE.claudia.txt')) { Copy-Item (Join-Path $Target 'LICENSE.claudia.txt') $stage -Force }
     # Shortcuts and the claude:// handler show this. (A new name: Windows caches icons by
     # path, and older Claudias kept a 16-color copy of Claude's icon as claudia.ico.)
-    $iconSource = Join-Path $appSource 'assets\brand\icons\claudia.ico'
+    $iconSource = Join-Path $appSource 'assets\brand\icons\claudia-dark.ico'
     if (Test-Path $iconSource) { Copy-Item $iconSource (Join-Path $stage 'icon.ico') -Force }
     @{ claudia = $appVersion; electron = $electron; arch = $arch; claude = $claude.Version; claudeKind = $claude.Kind; installedAt = (Get-Date).ToString('o') } |
       ConvertTo-Json | Set-Content (Join-Path $stage 'claudia-install.json') -Encoding UTF8

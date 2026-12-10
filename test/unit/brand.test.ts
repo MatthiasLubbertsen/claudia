@@ -7,6 +7,8 @@ import * as PE from 'pe-library';
 import * as ResEdit from 'resedit';
 import { brandExe, readExe } from '../../src/brand/exe.ts';
 import { ICO_SIZES, icoFromImage, icoFromPngs, icoSizes } from '../../src/main/ico.ts';
+import { readDesigns } from '../../src/main/appIcon.ts';
+import AppIcon from '../../src/plugins/AppIcon/meta.ts';
 
 const root = process.env.CLAUDIA_ROOT!;
 const icons = path.join(root, 'assets', 'brand', 'icons');
@@ -36,7 +38,7 @@ test('brandExe renames an Electron-shaped exe and swaps its icon', () => {
   const before = fakeElectronExe();
   assert.equal(readExe(before).description, 'Electron');
   assert.deepEqual(readExe(before).iconSizes, [16, 32]);
-  const ico = fs.readFileSync(path.join(icons, 'claudia.ico'));
+  const ico = fs.readFileSync(path.join(icons, 'claudia-dark.ico'));
   const after = new Uint8Array(brandExe(before, ico, { name: 'Claudia', fileName: 'Claudia.exe' }));
   const info = readExe(after);
   assert.equal(info.description, 'Claudia');
@@ -76,12 +78,22 @@ test('icoFromImage asks for every size, square', () => {
   assert.deepEqual(asked, ICO_SIZES.map((s) => `${s}x${s}`));
 });
 
-test('every built-in icon has an .ico with all sizes and a png', () => {
-  const list = JSON.parse(fs.readFileSync(path.join(icons, 'icons.json'), 'utf8')) as { id: string; label: string }[];
-  assert.equal(list[0]?.id, 'claudia', 'the default comes first');
-  for (const { id, label } of list) {
-    assert.ok(label, `${id} has a label`);
-    assert.deepEqual(icoSizes(fs.readFileSync(path.join(icons, `${id}.ico`))), [...ICO_SIZES], `${id}.ico`);
-    assert.ok(fs.statSync(path.join(icons, `${id}.png`)).size > 1000, `${id}.png`);
+test('every design has its files, in every size', () => {
+  const designs = readDesigns(fs.readFileSync(path.join(icons, 'icons.json'), 'utf8'));
+  assert.equal(designs[0]?.id, 'claudia', 'the default comes first');
+  const files = new Set(['tray-black', 'tray-white']);
+  for (const d of designs) {
+    files.add(d.light).add(d.dark);
+    if (d.tray !== 'mono') files.add(d.tray);
   }
+  for (const f of files) {
+    assert.deepEqual(icoSizes(fs.readFileSync(path.join(icons, `${f}.ico`))), [...ICO_SIZES], `${f}.ico`);
+    assert.ok(fs.statSync(path.join(icons, `${f}.png`)).size > 1000, `${f}.png`);
+  }
+  // The App Icon plugin offers exactly these, plus Claude's own icon and your picture.
+  const select = AppIcon.settings.icon;
+  assert.equal(select.type, 'select');
+  assert.deepEqual(select.options.map((o) => o.value), [...designs.map((d) => d.id), 'claude', 'custom']);
+  // The installer gives Claudia.exe this one.
+  assert.match(fs.readFileSync(path.join(process.env.CLAUDIA_ROOT!, 'install.ps1'), 'utf8'), /assets\\brand\\icons\\claudia-dark\.ico/);
 });
