@@ -1,0 +1,13 @@
+[
+  {"maximize": true},
+  {"waitText": "Continue"},
+  {"click": "Continue"},
+  {"wait": 3000},
+  {"eval": "navigator.userAgent"},
+  {"key": ",", "modifiers": ["control"]},
+  {"wait": 2000},
+  {"click": "Desktop app"},
+  {"wait": 1000},
+  {"eval": "(() => { const row = [...document.querySelectorAll('*')].find(e => e.childElementCount === 0 && e.textContent.trim() === 'Desktop app version'); let p = row; for (let i = 0; i < 5 && p; i++) p = p.parentElement; return p ? p.innerText.replace(/\\n+/g, ' | ').slice(0, 120) : null; })()"},
+  {"quit": true}
+]

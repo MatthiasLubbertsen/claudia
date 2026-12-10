@@ -163,6 +163,11 @@ export function applyPatches(claude: ClaudeInstall, opts: { ownClaudeLinks: () =
   // Claude must believe it runs from its own bundle, or it can't find its assets.
   Object.defineProperty(process, 'resourcesPath', { configurable: true, value: claude.resources });
   app.setName('Claude');
+  // getVersion() is overridden below for Claude's code, but the user agent and
+  // anything that asks Electron directly would still say Claudia's version.
+  // claude.ai reads the desktop version, so set the real one natively too.
+  const setVersion = (app as unknown as { setVersion?: (v: string) => void }).setVersion;
+  if (typeof setVersion === 'function' && claude.version) setVersion.call(app, claude.version);
 
   const appOverrides: Record<string, unknown> = {
     isPackaged: true,

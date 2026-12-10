@@ -745,6 +745,8 @@ function applyPatches(claude, opts) {
   overrides.crashReporter = noopCrashReporter;
   Object.defineProperty(process, "resourcesPath", { configurable: true, value: claude.resources });
   import_electron2.app.setName("Claude");
+  const setVersion = import_electron2.app.setVersion;
+  if (typeof setVersion === "function" && claude.version) setVersion.call(import_electron2.app, claude.version);
   const appOverrides = {
     isPackaged: true,
     getAppPath: () => claude.asar,
