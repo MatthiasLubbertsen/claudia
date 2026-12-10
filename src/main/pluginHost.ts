@@ -110,10 +110,14 @@ export const pluginHost = {
       for (const id of mains.keys()) {
         const was = metas.find((m) => m.id === id);
         if (!was) continue;
-        const before = pluginConfig(was.settings, was.defaultEnabled, prev.plugins[id]).enabled && !safeMode;
+        const prevCfg = pluginConfig(was.settings, was.defaultEnabled, prev.plugins[id]);
+        const before = prevCfg.enabled && !safeMode;
         const after = isEnabled(id);
         if (before && !after) stopMain(id);
         if (!before && after) startMain(id);
+        if (before && after && disposers.has(id) && JSON.stringify(prevCfg) !== JSON.stringify(configFor(id))) {
+          guard(id, 'settingsChanged', () => mains.get(id)?.settingsChanged?.(ctxFor(id)));
+        }
       }
       broadcast({ kind: 'settings', settings: next });
     });

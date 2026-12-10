@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { PluginMeta } from '../../src/shared/Plugin.ts';
 import { normalizeValue } from '../../src/shared/settings.ts';
+import AppIcon from '../../src/plugins/AppIcon/meta.ts';
 import AutoSend from '../../src/plugins/AutoSend/meta.ts';
 import CustomFonts from '../../src/plugins/CustomFonts/meta.ts';
 import NoUpsell from '../../src/plugins/NoUpsell/meta.ts';
@@ -17,7 +18,7 @@ import { noUpsellCss } from '../../src/plugins/NoUpsell/index.ts';
 import { slimCss } from '../../src/plugins/SlimComposer/index.ts';
 import { streamerCss } from '../../src/plugins/StreamerMode/css.ts';
 
-const metas: PluginMeta[] = [AutoSend, CustomFonts, NoUpsell, Oneko, OpenInNewWindow, SlimComposer, StreamerMode, Tabs, Themes];
+const metas: PluginMeta[] = [AppIcon, AutoSend, CustomFonts, NoUpsell, Oneko, OpenInNewWindow, SlimComposer, StreamerMode, Tabs, Themes];
 const pluginsDir = path.join(process.env.CLAUDIA_ROOT!, 'src', 'plugins');
 
 test('every plugin folder is in order.json and tested here', () => {
@@ -36,7 +37,7 @@ for (const meta of metas) {
 
 test('only safe plugins are on by default', () => {
   const on = metas.filter((m) => m.defaultEnabled).map((m) => m.id).sort();
-  assert.deepEqual(on, ['OpenInNewWindow', 'Tabs', 'Themes']);
+  assert.deepEqual(on, ['AppIcon', 'OpenInNewWindow', 'Tabs', 'Themes']);
 });
 
 test('slimCss', () => {

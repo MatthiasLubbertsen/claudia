@@ -8,7 +8,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, nativeImage, shell, webContents } from 'electron';
+import { app, BrowserWindow, shell, webContents } from 'electron';
+import { initAppIcon } from './appIcon.ts';
 import { findClaude, type ClaudeInstall } from './claudeFinder.ts';
 import { failSafe, launchOfficialClaude, claudeLinksIn } from './failsafe.ts';
 import { log } from './log.ts';
@@ -52,25 +53,6 @@ function writeState(patch: Record<string, unknown>) {
   } catch (e) {
     log.warn('could not write state.json:', e);
   }
-}
-
-/**
- * Claudia.exe is Electron's exe, with Electron's icon. install.ps1 saves Claude's icon
- * next to it; Claude's windows get that one (Claude itself leaves their icon unset).
- */
-function useClaudeIcon() {
-  if (process.platform !== 'win32') return;
-  const file = path.join(path.dirname(process.execPath), 'claudia.ico');
-  if (!fs.existsSync(file)) return;
-  let icon: Electron.NativeImage | null = null;
-  app.on('browser-window-created', (_e, win) => {
-    try {
-      icon ??= nativeImage.createFromPath(file);
-      if (!icon.isEmpty()) win.setIcon(icon);
-    } catch (e) {
-      log.warn('could not set the window icon:', e);
-    }
-  });
 }
 
 const major = (v: string) => Number.parseInt(v.split('.')[0] ?? '', 10);
@@ -246,7 +228,8 @@ function main() {
   });
 
   if (settings.loader.ownClaudeLinks === false) log.info('claude:// links stay with the official app');
-  useClaudeIcon();
+  // Claudia's name and icon on Claude's windows (and the App Icon plugin's choice).
+  initAppIcon({ appDir, claudeAsar: claude.asar, claudeExe: claude.exe });
 
   try {
     require(claude.asar);

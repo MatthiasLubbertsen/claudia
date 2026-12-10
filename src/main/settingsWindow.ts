@@ -4,10 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import { iconTiles, importCustomIcon, refreshAppIcon, removeCustomIcon, type ImportResult } from './appIcon.ts';
 import type { ClaudeInstall } from './claudeFinder.ts';
 import { log } from './log.ts';
 import { paths } from './paths.ts';
-import { pluginHost } from './pluginHost.ts';
+import { configFor, pluginHost } from './pluginHost.ts';
 import { claimClaudeLinks, releaseClaudeLinks } from './protocolOwner.ts';
 import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
@@ -86,6 +87,40 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
       filters: exts.length ? [{ name: 'Files', extensions: exts }] : [],
     });
     return r.canceled ? null : (r.filePaths[0] ?? null);
+  });
+
+  // The App Icon page. Choosing a tile is a plain setting of the AppIcon plugin.
+  ipcMain.handle('claudia-ui:app-icon', async (e, action: unknown, arg: unknown) => {
+    if (!fromUi(e)) return null;
+    switch (action) {
+      case 'tiles':
+        return iconTiles(arg === 'light' || arg === 'dark' ? arg : 'system');
+      case 'import': {
+        if (!win) return 'failed';
+        const r = await dialog.showOpenDialog(win, {
+          title: 'Choose a picture for Claudia’s icon',
+          properties: ['openFile'],
+          filters: [{ name: 'Pictures', extensions: process.platform === 'win32' ? ['png', 'jpg', 'jpeg', 'ico'] : ['png', 'jpg', 'jpeg'] }],
+        });
+        const file = r.canceled ? undefined : r.filePaths[0];
+        if (!file) return 'cancelled' satisfies ImportResult;
+        const result = importCustomIcon(file);
+        if (result === 'saved') {
+          refreshAppIcon();
+          settingsStore.setPlugin('AppIcon', 'icon', 'custom');
+          settingsStore.setPlugin('AppIcon', 'enabled', true);
+        }
+        return result;
+      }
+      case 'remove': {
+        const ok = removeCustomIcon();
+        if (ok && configFor('AppIcon').icon === 'custom') settingsStore.setPlugin('AppIcon', 'icon', 'claudia');
+        refreshAppIcon();
+        return ok;
+      }
+      default:
+        return null;
+    }
   });
 
   ipcMain.handle('claudia-ui:set-loader', (e, key: unknown, value: unknown) => {
@@ -189,7 +224,6 @@ export function openSettingsWindow(appDir: string) {
     title: 'Claudia Settings',
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1e1d' : '#faf9f5',
-    icon: fs.existsSync(path.join(appDir, 'assets', 'icon.png')) ? path.join(appDir, 'assets', 'icon.png') : undefined,
     webPreferences: {
       partition: 'claudia-settings',
       preload: path.join(appDir, 'settingsPreload.js'),

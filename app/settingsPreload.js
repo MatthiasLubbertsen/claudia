@@ -8,6 +8,7 @@ import_electron.contextBridge.exposeInMainWorld("claudiaUI", {
   setLoader: (key, value) => import_electron.ipcRenderer.invoke("claudia-ui:set-loader", key, value),
   action: (name) => import_electron.ipcRenderer.invoke("claudia-ui:action", name),
   pickFile: (accept) => import_electron.ipcRenderer.invoke("claudia-ui:pick-file", accept),
+  appIcon: (action, arg) => import_electron.ipcRenderer.invoke("claudia-ui:app-icon", action, arg),
   onChanged: (cb) => {
     import_electron.ipcRenderer.on("claudia-ui:changed", (_e, s) => cb(s));
   },

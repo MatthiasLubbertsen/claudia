@@ -1,0 +1,30 @@
+[
+  {
+    "id": "claudia",
+    "label": "Claudia",
+    "light": "claudia-light",
+    "dark": "claudia-dark",
+    "tray": "mono"
+  },
+  {
+    "id": "inverted",
+    "label": "Claudia Inverted",
+    "light": "claudia-dark",
+    "dark": "claudia-light",
+    "tray": "mono"
+  },
+  {
+    "id": "pride",
+    "label": "Pride",
+    "light": "pride-light",
+    "dark": "pride-dark",
+    "tray": "tray-pride"
+  },
+  {
+    "id": "pride-inverted",
+    "label": "Pride Inverted",
+    "light": "pride-dark",
+    "dark": "pride-light",
+    "tray": "tray-pride"
+  }
+]

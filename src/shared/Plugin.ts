@@ -97,6 +97,8 @@ export type MainPlugin = {
   boot?(ctx: MainCtx): void;
   /** After app-ready. Return a disposer for anything you set up. */
   ready?(ctx: MainCtx): void | (() => void);
+  /** This plugin's settings changed while it runs (it isn't restarted for that). */
+  settingsChanged?(ctx: MainCtx): void;
   /** Every claude.ai webContents (main window, popped-out chats). */
   contents?(ctx: MainCtx, contents: Electron.WebContents): void;
   /** Extra items for Claude's right-click menu (links, selections, ...). */

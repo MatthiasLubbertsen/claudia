@@ -83,6 +83,8 @@ const targets = [
   // Never updated by the updater (it picks which build runs), so it only changes on reinstall.
   { ...common, entryPoints: ['src/boot/index.ts'], outfile: 'app/boot.js', platform: 'node', format: 'cjs', target: 'node22', external: ['electron'] },
   { ...common, entryPoints: ['src/main/index.ts'], outfile: 'app/main.js', platform: 'node', format: 'cjs', target: 'node22', external: ['electron'] },
+  // install.ps1 runs this with Electron's Node to give Claudia.exe its name and icon.
+  { ...common, entryPoints: ['src/brand/cli.ts'], outfile: 'app/brand.js', platform: 'node', format: 'cjs', target: 'node22' },
   { ...common, entryPoints: ['src/preload/index.ts'], outfile: 'app/preload.js', platform: 'node', format: 'cjs', target: 'chrome140', external: ['electron'] },
   { ...common, entryPoints: ['src/settings-ui/preload.ts'], outfile: 'app/settingsPreload.js', platform: 'node', format: 'cjs', target: 'chrome140', external: ['electron'] },
   { ...common, entryPoints: ['src/renderer/runtime.ts'], outfile: 'app/renderer.js', platform: 'browser', format: 'iife', target: 'chrome140' },

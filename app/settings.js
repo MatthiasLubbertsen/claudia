@@ -171,6 +171,105 @@
       h("div", { className: "themes" }, tile("none", "Claude default", "No theme", []), state.themes.map((t) => tile(t.id, t.name, t.description || (t.source === "user" ? "Your theme" : ""), t.swatches)))
     ];
   }
+  var icons = { data: null, key: "", loading: "", error: "" };
+  async function loadIcons(appearance, force = false) {
+    if (!force && (icons.key === appearance || icons.loading === appearance)) return;
+    icons.loading = appearance;
+    const data = await ui.appIcon("tiles", appearance);
+    icons.loading = "";
+    icons.data = data;
+    icons.key = appearance;
+    if (page === "appicon") render();
+  }
+  var IMPORT_ERRORS = {
+    unreadable: "That file isn't a picture Claudia can read. Try a PNG or JPEG.",
+    failed: "Couldn't save that picture. See the logs."
+  };
+  function appIconPage() {
+    const meta = state.metas.find((m) => m.id === "AppIcon");
+    if (!meta) return [h("h2", {}, "App Icon"), h("p", { className: "lead" }, "The App Icon plugin is missing from this build.")];
+    const cfg = pluginConfig(meta.settings, meta.defaultEnabled, state.settings.plugins.AppIcon);
+    const appearance = String(cfg.appearance);
+    const selected = cfg.enabled ? String(cfg.icon) : "claudia";
+    if (icons.key !== appearance) void loadIcons(appearance);
+    const data = icons.key === appearance ? icons.data : null;
+    const set = (key, value) => ui.setPlugin("AppIcon", key, value);
+    const pick = async (id) => {
+      await set("icon", id);
+      if (!cfg.enabled) await set("enabled", true);
+    };
+    const upload = async () => {
+      const r = await ui.appIcon("import");
+      icons.error = IMPORT_ERRORS[r] ?? "";
+      await loadIcons(appearance, true);
+      render();
+    };
+    const remove = async () => {
+      if (!confirm("Remove your picture? Claudia goes back to its own icon if you were using it.")) return;
+      const ok = await ui.appIcon("remove");
+      icons.error = ok ? "" : "Couldn't remove your picture. See the logs.";
+      await loadIcons(appearance, true);
+      render();
+    };
+    const tile = (id, label, detail, src, onMenu) => h(
+      "button",
+      {
+        type: "button",
+        role: "radio",
+        "aria-checked": String(selected === id),
+        className: selected === id ? "icon-tile active" : "icon-tile",
+        onclick: () => void pick(id),
+        oncontextmenu: onMenu && ((e) => (e.preventDefault(), onMenu()))
+      },
+      h("img", { src, alt: "" }),
+      h("b", {}, label),
+      h("small", {}, detail)
+    );
+    const grid = data ? h(
+      "div",
+      { className: "icon-grid", role: "radiogroup", "aria-label": "App icon" },
+      data.tiles.map((t) => tile(t.id, t.label, t.detail, t.src)),
+      data.custom && tile("custom", "Your picture", "Right-click to remove", data.custom, () => void remove()),
+      h("button", { type: "button", className: "icon-tile add", onclick: () => void upload() }, h("span", { className: "plus" }, "+"), h("b", {}, data.custom ? "Another picture…" : "Your picture…"), h("small", {}, "PNG or JPEG, square works best"))
+    ) : h("p", { className: "lead" }, "Loading…");
+    return [
+      h("h2", {}, "App Icon"),
+      h("p", { className: "lead" }, "Claudia's icon on the taskbar, in Alt+Tab and in the tray. Changes apply right away."),
+      grid,
+      !!icons.error && h("p", { className: "warn" }, icons.error),
+      h(
+        "section",
+        { className: "card" },
+        h(
+          "div",
+          { className: "settings flat" },
+          h(
+            "div",
+            { className: "row" },
+            h("label", {}, "Light or dark", h("span", { className: "desc" }, "System follows your taskbar, and switches when it does.")),
+            h(
+              "select",
+              { onchange: (e) => void set("appearance", e.target.value) },
+              [["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => h("option", { value: v, selected: v === appearance }, l))
+            )
+          ),
+          h(
+            "div",
+            { className: "row" },
+            h("label", {}, "In the tray too", h("span", { className: "desc" }, "Shows it instead of Claude's tray icon. Claude's own icon keeps Claude's.")),
+            toggle(cfg.tray === true, (v) => void set("tray", v), "Use it in the tray too")
+          ),
+          h(
+            "div",
+            { className: "row" },
+            h("label", {}, "Use the App Icon plugin", h("span", { className: "desc" }, "Off: Claudia's own icon, and Claude's tray icon.")),
+            toggle(cfg.enabled, (v) => void set("enabled", v), "Use the App Icon plugin")
+          )
+        )
+      ),
+      state.info.platform === "win32" && h("p", { className: "lead small" }, "Pinned and Start menu shortcuts follow a few seconds later. If a pinned Claudia keeps its old icon, unpin it and pin it again.")
+    ];
+  }
   function ago(t) {
     if (!t) return "";
     const m = Math.round((Date.now() - t) / 6e4);
@@ -390,10 +489,10 @@
       {},
       state.info.safeMode && h("div", { className: "banner" }, "Running without plugins (safe mode). Restart Claudia to turn them back on."),
       fs && Date.now() - fs.at < 3 * 864e5 && h("div", { className: "banner" }, `Last time Claudia stepped aside and opened plain Claude (${new Date(fs.at).toLocaleString()}): ${fs.detail}`),
-      ...(page === "plugins" ? pluginsPage() : page === "themes" ? themesPage() : page === "updates" ? updatesPage() : aboutPage()).flat()
+      ...(page === "plugins" ? pluginsPage() : page === "themes" ? themesPage() : page === "appicon" ? appIconPage() : page === "updates" ? updatesPage() : aboutPage()).flat()
     );
     root.replaceChildren(
-      h("nav", {}, h("h1", {}, "Claudia", h("small", {}, `v${state.info.claudiaVersion} · Claude ${state.info.claudeVersion}`)), nav("plugins", "Plugins"), nav("themes", "Themes"), nav("updates", "Updates"), nav("about", "Claudia")),
+      h("nav", {}, h("h1", {}, "Claudia", h("small", {}, `v${state.info.claudiaVersion} · Claude ${state.info.claudeVersion}`)), nav("plugins", "Plugins"), nav("themes", "Themes"), nav("appicon", "App Icon"), nav("updates", "Updates"), nav("about", "Claudia")),
       main
     );
     main.scrollTop = scroll;

@@ -31,6 +31,20 @@
   "wait": 5000
  },
  {
+  "eval": "(() => { const s = document.querySelector('[data-claudia-tabs]'); return { oneTabHidden: !!s && getComputedStyle(s).display === 'none', tabs: [...document.querySelectorAll('[data-claudia-tabs] .ct-tab')].map(t => t.textContent) }; })()"
+ },
+ {
+  "shot": "tabs0-one-chat"
+ },
+ {
+  "plugin": "Tabs",
+  "key": "showSingleTab",
+  "value": true
+ },
+ {
+  "wait": 1000
+ },
+ {
   "click": "+",
   "selector": "[data-claudia-tabs] .ct-new"
  },

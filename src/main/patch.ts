@@ -7,11 +7,13 @@
 //    profile (never the official app's folder), and claude:// links only get
 //    registered to Claudia when the user chose that at install time.
 //  - menus: a "Claudia" submenu in the app menu, extra items in link menus.
+//  - nativeImage/Tray: so Claude's tray icon can show the App Icon (src/main/appIcon.ts).
 
 import { EventEmitter } from 'node:events';
 import Module from 'node:module';
 import path from 'node:path';
 import electron, { app, Menu, MenuItem } from 'electron';
+import { trayOverrides } from './appIcon.ts';
 import type { ClaudeInstall } from './claudeFinder.ts';
 import { log } from './log.ts';
 import { isInside, paths } from './paths.ts';
@@ -159,6 +161,7 @@ export function applyPatches(claude: ClaudeInstall, opts: { ownClaudeLinks: () =
 
   overrides.autoUpdater = new NoopAutoUpdater();
   overrides.crashReporter = noopCrashReporter;
+  Object.assign(overrides, trayOverrides());
 
   // Claude must believe it runs from its own bundle, or it can't find its assets.
   Object.defineProperty(process, 'resourcesPath', { configurable: true, value: claude.resources });

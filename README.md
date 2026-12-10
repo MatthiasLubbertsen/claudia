@@ -68,6 +68,10 @@ Claude app is never touched and gets `claude://` links back.
   Claude's Settings (Ctrl+,) → **Claudia** at the bottom of the list, or press
   **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. From there you
   can turn plugins on and off, pick a theme, and choose who opens `claude://` links.
+- **App Icon:** Claudia Settings → **App Icon**. Pick Claudia's spark (light, dark,
+  inverted or pride), Claude's own icon, or a picture of yours (right-click it to remove
+  it). It changes the taskbar, Alt+Tab and, if you like, the tray. Light or dark can follow
+  your taskbar.
 - **Updates:** Claudia Settings → **Updates**. See [Updating Claudia](#updating-claudia).
 - **Something acting up?** Claudia menu → **Restart Without Plugins**. Logs are under
   Claudia menu → **Open Claudia Logs**.
@@ -79,7 +83,8 @@ Claude app is never touched and gets `claude://` links back.
 | Plugin | Default | What it does |
 | --- | --- | --- |
 | **Themes** | on | Recolors Claude. Ships Catppuccin (Latte, Frappé, Macchiato, Mocha, and one that follows light/dark), Nord, Nord Light, Gruvbox Dark/Light and AMOLED. Themes look the same in light and dark mode. |
-| **Tabs** | on | A tab bar above the chat. To open a chat in a new tab: middle-click it in the sidebar, or right-click it → **Open in New Tab**. Close with ×, middle-click or Ctrl+W. Drag to reorder, Ctrl+Tab to cycle. Open tabs are remembered. Switching tabs uses Claude's own navigation, so nothing reloads and local MCP servers stay connected. |
+| **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's spark in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
+| **Tabs** | on | A tab bar above the chat, as soon as two chats are open (or always, in its settings). To open a chat in a new tab: middle-click it in the sidebar, or right-click it → **Open in New Tab**. Close with ×, middle-click or Ctrl+W. Drag to reorder, Ctrl+Tab to cycle. Open tabs are remembered. Switching tabs uses Claude's own navigation, so nothing reloads and local MCP servers stay connected. |
 | **Open in New Window** | on | Right-click a claude.ai chat in the sidebar (or use its **…** button) → **Open in New Window**, to keep two chats side by side. |
 | **Custom Fonts** | off | Any installed font, or a font file, for the interface, Claude's replies and code. Plus a text size. |
 | **Auto Send** | off | When a `claude://claude.ai/new?q=…` link opens a new chat with a prompt, Claudia sends it after a short countdown (3 s by default). Typing or clicking in the box cancels it. Only link prompts, never anything else. |
@@ -92,9 +97,9 @@ Claude app is never touched and gets `claude://` links back.
 | --- | --- | --- |
 | ![](docs/screenshots/claude-default-light.png) | ![](docs/screenshots/nord.png) | ![](docs/screenshots/streamer-mode.png) |
 
-| Claudia Settings | Local MCP servers still work |
-| --- | --- |
-| ![](docs/screenshots/settings-themes.png) | ![](docs/screenshots/local-mcp-still-works.png) |
+| Claudia Settings | App Icon | Local MCP servers still work |
+| --- | --- | --- |
+| ![](docs/screenshots/settings-themes.png) | ![](docs/screenshots/app-icon.png) | ![](docs/screenshots/local-mcp-still-works.png) |
 
 ## After Claude updates
 
@@ -203,6 +208,9 @@ Read this before you rely on Claudia for something important.
   machine. Auto Send, Open in New Window, No Upsell and Streamer Mode on claude.ai pages
   are untested against a real account. No Upsell's selectors come from Claude's own
   frontend code and were only checked on fake elements.
+- **The App Icon on Windows.** Window titles, window and tray icons and the App Icon page
+  ran on Linux. Updating pinned and Start menu shortcuts only ran in PowerShell 7 on Linux
+  against fake shortcuts. If a pinned Claudia keeps its old icon, unpin it and pin it again.
 
 **Known limits**
 
@@ -223,7 +231,11 @@ Read this before you rely on Claudia for something important.
 - **Streamer Mode can't detect screen sharing** (Windows doesn't tell apps that). You turn
   it on yourself. Its shortcut is system-wide while the plugin is on. Hover tooltips can
   still show a title.
-- **Task Manager shows Claudia as "Electron"** (it's a renamed `electron.exe`).
+- **The exe's name and icon come from the installer**, not from updates. Installed 0.1.x?
+  Run `install.cmd` from the newest download once, or Windows keeps calling Claudia
+  "Electron" (window and tray icons update without it). If writing the name and icon into
+  `Claudia.exe` fails, the installer says so and falls back to a plain renamed
+  `electron.exe`.
 - **Installing and repairing need github.com** to download Electron.
 - **Update checks use GitHub without a login**, which allows 60 requests an hour per
   network address. Behind a busy shared network you may see "GitHub's limit for checks
@@ -240,6 +252,10 @@ Read this before you rely on Claudia for something important.
   Claude's own in-page menu, found through `data-row-key` and `role="menu"`. If Claude
   changes that menu, the items disappear (middle-click still works). Ctrl+click on a sidebar
   chat stays Claude's multi-select, so it doesn't open a tab.
+- **App Icon** spots Claude's tray icon by its file names (`Tray-Win32.ico` and
+  `Tray-Win32-Dark.ico`). If Claude renames them, the tray keeps Claude's icon. The **Claude**
+  tile reads its picture from the Claude you installed, so the tile disappears if Claude
+  moves that file and can't be read from `claude.exe` either.
 - **Tabs** switch chats with an IPC channel name that Claudia reads out of Claude's
   `mainView.js`. If Claude renames it, tabs fall back to normal navigation (a reload) and
   the log says so.
@@ -273,7 +289,9 @@ npm run typecheck
 
 - Built on the ideas and structure of [Slick](https://github.com/3kh0/slick) by
   [3kh0](https://github.com/3kh0) (GPL-3.0): the "bring your own Electron" loader, the
-  plugin layout, the installer approach, ChatTabs (the base for Tabs) and the oneko port.
+  plugin layout, the installer approach, ChatTabs (the base for Tabs), the oneko port, and
+  Custom App Icon (the idea and layout of the App Icon page). Claudia's spark is a riff on
+  Claude's, the way Slick's icon riffs on Slack's.
 - [oneko.js](https://github.com/adryd325/oneko.js) by adryd (MIT). See
   `assets/oneko/LICENSE.txt`.
 - Theme palettes: [Catppuccin](https://catppuccin.com) (MIT),
