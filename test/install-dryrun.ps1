@@ -24,3 +24,13 @@ $script:ScriptDir = $script:Target
 $script:Repair = $true
 Install-Claudia
 if (Test-Path $fakeUpdate) { 'ok: repair kept the downloaded updates' } else { throw 'repair lost the downloaded updates' }
+
+'--- background repair (what Claudia starts after a Claude update) ---'
+function Start-ClaudiaReady { param($exe) Info "(stub) start $exe --claudia-ready" }
+'{"at": 1}' | Set-Content (Join-Path $env:APPDATA 'Claudia/repair-running.json')
+$script:Background = $true
+Install-Claudia
+$result = Get-Content (Join-Path $env:APPDATA 'Claudia/repair-result.json') -Raw | ConvertFrom-Json
+if ($result.ok -ne $true) { throw 'background repair did not report success' } else { "ok: background repair wrote: $($result.message)" }
+if (Test-Path (Join-Path $env:APPDATA 'Claudia/repair-running.json')) { throw 'repair-running.json should be gone' } else { 'ok: repair lock removed' }
+if (Test-Path $fakeUpdate) { 'ok: background repair kept the downloaded updates' } else { throw 'background repair lost the downloaded updates' }

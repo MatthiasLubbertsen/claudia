@@ -12,6 +12,8 @@
     -Uninstall        remove Claudia (keeps your settings and login; add -Purge to wipe them)
     -Target <dir>     install somewhere else (default %LOCALAPPDATA%\Claudia)
     -NoLaunch         don't start Claudia at the end
+    -Background       (with -Repair; Claudia uses this) repair without a window, then start
+                      Claudia's "Claudia is fixed" notice instead of Claudia itself
 
   What it does: finds Claude, downloads the exact Electron release Claude was built
   with (checked against Electron's published SHA-256 sums), renames electron.exe to
@@ -26,6 +28,7 @@ param(
   [switch]$NoLinks,
   [switch]$Repair,
   [switch]$NoLaunch,
+  [switch]$Background,
   [string]$Target = (Join-Path $env:LOCALAPPDATA 'Claudia'),
   # For unusual installs: the folder that holds Claude's app.asar.
   [string]$ClaudeResources
@@ -379,6 +382,28 @@ function Stop-Claudia {
   }
 }
 
+# ---------------------------------------------------------------- background repair
+
+# What Claudia's "Claudia is fixed" notice reads (src/main/readyMode.ts).
+function Write-RepairResult([bool]$ok, [string]$message) {
+  try {
+    New-Item -ItemType Directory -Force $DataDir | Out-Null
+    @{ ok = $ok; message = $message; at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() } |
+      ConvertTo-Json | Set-Content (Join-Path $DataDir 'repair-result.json') -Encoding UTF8
+  } catch { Warn "couldn't write the repair result ($($_.Exception.Message))" }
+  Remove-Item (Join-Path $DataDir 'repair-running.json') -Force -EA SilentlyContinue
+}
+
+# Starts Claudia.exe --claudia-ready: a notification and tray icon, no Claude.
+function Start-ClaudiaReady([string]$exe) {
+  if (-not $exe -or -not (Test-Path $exe)) { Warn "no $exe to tell you the result"; return }
+  $prev = $env:ELECTRON_NO_ATTACH_CONSOLE
+  $env:ELECTRON_NO_ATTACH_CONSOLE = '1'
+  try { Start-Process $exe -ArgumentList '--claudia-ready' }
+  catch { Warn "couldn't start Claudia to tell you ($($_.Exception.Message))" }
+  finally { $env:ELECTRON_NO_ATTACH_CONSOLE = $prev }
+}
+
 # ---------------------------------------------------------------- commands
 
 function Get-AppSource {
@@ -484,7 +509,12 @@ function Install-Claudia {
   New-Shortcut $RepairShortcut $ps "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'install.ps1')`" -Repair" $icon 'Fetch the Electron that matches Claude after a Claude update' ''
   Register-Uninstaller $exe $icon $appVersion
 
-  if (-not $NoLaunch) {
+  if ($Background) {
+    Step 'Telling you Claudia is ready'
+    $which = if ($claude.Version) { "Claude $($claude.Version)" } else { 'the updated Claude' }
+    Write-RepairResult $true "Claudia runs on $which again (Electron $electron)."
+    Start-ClaudiaReady $exe
+  } elseif (-not $NoLaunch) {
     Step 'Starting Claudia'
     $prev = $env:ELECTRON_NO_ATTACH_CONSOLE
     $env:ELECTRON_NO_ATTACH_CONSOLE = '1'
@@ -546,6 +576,10 @@ try {
   Write-Host 'error: ' -ForegroundColor Red -NoNewline
   Write-Host $_.Exception.Message
   if (-not $_.Exception.Data['ClaudiaDie']) { Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray }
+  if ($Background) {
+    Write-RepairResult $false $_.Exception.Message
+    Start-ClaudiaReady (Join-Path $Target 'Claudia.exe')
+  }
   if (Test-OwnWindow) { try { Read-Host 'Press Enter to close' | Out-Null } catch {} }
   if ($ScriptPath) { exit 1 }
 }

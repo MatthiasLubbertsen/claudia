@@ -83,13 +83,42 @@ function repairScript(): string | null {
   return fs.existsSync(script) ? script : null;
 }
 
-function runRepair(script: string) {
+/** install.ps1 from before background repairs only knows the visible one. */
+function canRepairInBackground(script: string): boolean {
+  try {
+    return /\[switch\]\$Background/.test(fs.readFileSync(script, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+/** A background repair started in the last 20 minutes that hasn't finished. */
+function repairInProgress(): boolean {
+  try {
+    const at = JSON.parse(fs.readFileSync(paths.repairRunning, 'utf8')).at;
+    return typeof at === 'number' && Date.now() - at < 20 * 60_000;
+  } catch {
+    return false;
+  }
+}
+
+function runRepair(script: string, background: boolean) {
   const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const child = spawn(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Repair'], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false,
-  });
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...(background ? ['-NonInteractive'] : []), '-File', script, '-Repair'];
+  let stdio: 'ignore' | ['ignore', number, number] = 'ignore';
+  if (background) {
+    args.push('-Background');
+    try {
+      fs.mkdirSync(paths.logs, { recursive: true });
+      fs.rmSync(paths.repairResult, { force: true });
+      fs.writeFileSync(paths.repairRunning, JSON.stringify({ at: Date.now(), pid: process.pid }));
+      const fd = fs.openSync(path.join(paths.logs, 'repair.log'), 'w');
+      stdio = ['ignore', fd, fd];
+    } catch (e) {
+      log.warn('could not prepare the repair log:', e);
+    }
+  }
+  const child = spawn(ps, args, { detached: true, stdio, windowsHide: background });
   child.on('error', (e) => log.error('could not start the repair:', e));
   child.unref();
 }
@@ -97,24 +126,58 @@ function runRepair(script: string) {
 /** Claude updated to a new Electron: offer to fetch it instead of silently opening plain Claude. */
 function offerRepair(detail: string, claude: ClaudeInstall | null, argv: string[], script: string) {
   void app.whenReady().then(() => {
-    const choice = dialog.showMessageBoxSync({
-      type: 'info',
-      title: 'Claudia',
-      message: 'Claude was updated',
-      detail: `${detail}\n\nRepair downloads the matching Electron (about 110 MB) and restarts Claudia; it takes a minute. Until then, Claude opens without Claudia.`,
-      buttons: ['Repair now', 'Open Claude without Claudia'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
+    const links = claudeLinksIn(argv);
+    const openClaude = () => {
+      const launched = launchOfficialClaude(claude, links);
+      app.exit(launched ? 0 : 1);
+    };
+    if (repairInProgress()) {
+      log.info('a background repair is still running; opening the official Claude meanwhile');
+      return openClaude();
+    }
+    const background = canRepairInBackground(script);
+    const intro = `${detail}\n\nClaudia needs the Electron that matches (about 110 MB) before it can run Claude again.`;
+    // 0: repair in the background, 1: repair now (visible), 2: just open Claude.
+    let choice: number;
+    if (background) {
+      choice = dialog.showMessageBoxSync({
+        type: 'info',
+        title: 'Claudia',
+        message: 'Claude was updated',
+        detail: intro,
+        buttons: [
+          "Use Claude now\nOpens the official Claude right away and fixes Claudia in the background. A notification tells you when it's ready.",
+          'Repair now\nFixes Claudia while you wait (about a minute), then opens it.',
+          'Just open Claude\nOpens the official Claude and leaves Claudia as it is for now.',
+        ],
+        defaultId: 0,
+        cancelId: 2,
+      });
+    } else {
+      const old = dialog.showMessageBoxSync({
+        type: 'info',
+        title: 'Claudia',
+        message: 'Claude was updated',
+        detail: `${intro}\n\nRepair takes about a minute and restarts Claudia. Until then, Claude opens without Claudia.`,
+        buttons: ['Repair now', 'Open Claude without Claudia'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+      choice = old === 0 ? 1 : 2;
+    }
     if (choice === 0) {
+      log.info('repairing in the background; the official Claude opens meanwhile');
+      runRepair(script, true);
+      return openClaude();
+    }
+    if (choice === 1) {
       log.info('starting the repair');
-      runRepair(script);
+      runRepair(script, false);
       app.exit(0);
       return;
     }
-    const launched = launchOfficialClaude(claude, claudeLinksIn(argv));
-    app.exit(launched ? 0 : 1);
+    openClaude();
   });
 }
 

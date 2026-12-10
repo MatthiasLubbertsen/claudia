@@ -76,6 +76,10 @@ var paths = {
     if (process.platform === "win32") return import_node_path.default.join(import_node_path.default.dirname(process.execPath), "versions");
     return import_node_path.default.join(claudiaHome(), "versions");
   },
+  /** Exists while a background repair runs (install.ps1 removes it when done). */
+  get repairRunning() {
+    return import_node_path.default.join(claudiaHome(), "repair-running.json");
+  },
   /** Result of the last background repair (install.ps1 -Background). */
   get repairResult() {
     return import_node_path.default.join(claudiaHome(), "repair-result.json");

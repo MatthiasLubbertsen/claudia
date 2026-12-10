@@ -49,6 +49,10 @@ export const paths = {
     if (process.platform === 'win32') return path.join(path.dirname(process.execPath), 'versions');
     return path.join(claudiaHome(), 'versions');
   },
+  /** Exists while a background repair runs (install.ps1 removes it when done). */
+  get repairRunning() {
+    return path.join(claudiaHome(), 'repair-running.json');
+  },
   /** Result of the last background repair (install.ps1 -Background). */
   get repairResult() {
     return path.join(claudiaHome(), 'repair-result.json');

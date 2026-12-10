@@ -14,6 +14,7 @@ import { failSafe, launchOfficialClaude, claudeLinksIn } from './failsafe.ts';
 import { log } from './log.ts';
 import { startMcpSync } from './mcpSync.ts';
 import { prepareNatives } from './natives.ts';
+import { readyMode } from './readyMode.ts';
 import { applyPatches, CLAUDIA_AUMID, setMenuHandlers } from './patch.ts';
 import { paths } from './paths.ts';
 import { pluginHost } from './pluginHost.ts';
@@ -103,6 +104,7 @@ function main() {
   log.info(`Claudia ${CLAUDIA_VERSION} on Electron ${process.versions.electron}${safeMode ? ' (safe mode)' : ''}`);
 
   const claude = findClaude();
+  if (flags.has('--claudia-ready')) return readyMode(claude);
   if (flags.has('--claudia-official')) {
     launchOfficialClaude(claude, claudeLinksIn(process.argv));
     app.exit(0);
