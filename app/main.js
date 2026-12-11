@@ -3663,7 +3663,7 @@ var meta_default11 = {
   id: "TidyAccountMenu",
   pluginName: "Tidy Account Menu",
   description: "Moves Language, Help, View all plans and Get apps out of the account menu (bottom-left) and into Claude’s Settings dialog.",
-  defaultEnabled: true,
+  defaultEnabled: false,
   settings: {
     language: item("Language"),
     help: item("Help"),

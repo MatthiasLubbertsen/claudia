@@ -40,7 +40,7 @@ for (const meta of metas) {
 
 test('only safe plugins are on by default', () => {
   const on = metas.filter((m) => m.defaultEnabled).map((m) => m.id).sort();
-  assert.deepEqual(on, ['AppIcon', 'OpenInNewWindow', 'SidebarTrim', 'Tabs', 'Themes', 'TidyAccountMenu']);
+  assert.deepEqual(on, ['AppIcon', 'OpenInNewWindow', 'SidebarTrim', 'Tabs', 'Themes']);
 });
 
 test('slimCss', () => {

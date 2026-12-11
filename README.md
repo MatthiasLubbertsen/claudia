@@ -95,7 +95,7 @@ Claude app is never touched and gets `claude://` links back.
 | **App Icon** | on | Claudia's icon on the taskbar, in Alt+Tab and (optionally) in the tray: Claudia's spark in light, dark, inverted or pride, Claude's own icon, or your own picture. Pinned and Start menu shortcuts follow along. Pick it in Claudia Settings → **App Icon**. |
 | **Tabs** | on | A tab bar above the chat, as soon as two chats are open (or always, in its settings). To open a chat in a new tab: middle-click it in the sidebar, or right-click it → **Open in New Tab**. Close with ×, middle-click or Ctrl+W. Drag to reorder, Ctrl+Tab to cycle. Open tabs are remembered. Switching tabs uses Claude's own navigation, so nothing reloads and local MCP servers stay connected. |
 | **Sidebar Trim** | on | Adds the Code tab's **More** and **Edit sidebar…** to the Chat sidebar: untick items to hide them, and find them again under More. |
-| **Tidy Account Menu** | on | Moves Language, Help, View all plans and Get apps and extensions out of the account menu and into Claude's Settings. |
+| **Tidy Account Menu** | off | Moves Language, Help, View all plans and Get apps and extensions out of the account menu and into Claude's Settings. |
 | **Open in New Window** | on | Right-click a claude.ai chat in the sidebar (or use its **…** button) → **Open in New Window**, to keep two chats side by side. |
 | **Custom Fonts** | off | Any installed font, or a font file, for the interface, Claude's replies and code. Plus a text size. |
 | **Auto Send** | off | When a `claude://claude.ai/new?q=…` link opens a new chat with a prompt, Claudia sends it after a short countdown (3 s by default). Typing or clicking in the box cancels it. Only link prompts, never anything else. |
