@@ -2324,6 +2324,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
 [${MARK2}] .claudia-banner { background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
 [${MARK2}] textarea.claudia-area { height: auto; min-height: 110px; padding-block: 8px; width: 100%; font-family: var(--cds-font-mono, monospace); font-size: 12px; resize: vertical; }
 [${MARK2}] select.claudia-select { width: 14rem; }
+/* The open list is a native popup that doesn't inherit the field's look: give every option its own background and text color, or light text lands on white. */
+[${MARK2}] select.claudia-select { color-scheme: light dark; }
+[${MARK2}] select.claudia-select option { background-color: var(--cds-surface-2, Canvas); color: var(--cds-text-primary, CanvasText); }
 [${MARK2}] progress { width: 160px; accent-color: var(--cds-fill-accent, currentColor); }
 [${MARK2}] dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; padding-block: 12px; }
 [${MARK2}] dt { color: var(--cds-text-secondary, inherit); }

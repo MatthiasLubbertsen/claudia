@@ -57,6 +57,9 @@ const STYLE = `
 [${MARK}] .claudia-banner { background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
 [${MARK}] textarea.claudia-area { height: auto; min-height: 110px; padding-block: 8px; width: 100%; font-family: var(--cds-font-mono, monospace); font-size: 12px; resize: vertical; }
 [${MARK}] select.claudia-select { width: 14rem; }
+/* The open list is a native popup that doesn't inherit the field's look: give every option its own background and text color, or light text lands on white. */
+[${MARK}] select.claudia-select { color-scheme: light dark; }
+[${MARK}] select.claudia-select option { background-color: var(--cds-surface-2, Canvas); color: var(--cds-text-primary, CanvasText); }
 [${MARK}] progress { width: 160px; accent-color: var(--cds-fill-accent, currentColor); }
 [${MARK}] dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; padding-block: 12px; }
 [${MARK}] dt { color: var(--cds-text-secondary, inherit); }
