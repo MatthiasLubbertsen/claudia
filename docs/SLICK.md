@@ -75,3 +75,23 @@ of its `main`: check dates before trusting a detail.
 - Claude's account/sidebar/settings markup is not Slack's. Don't port selectors, port the *idea*.
 - Claude Desktop is shipped from a different channel and installer than Slack. Slick's install scripts are a reference, not a
   drop-in.
+
+## Why Claudia can't patch the settings nav the way Slick does (checked Dec 2026, Claude 19.9903.0)
+
+Slick adds real tabs by wrapping Slack's `Tabs` component. That works because Slack is **webpack**: Slick hooks the chunk
+globals in the page and can wrap any module factory or component before it is used. Claude's frontend is **Vite ES modules**
+(hashed chunks in `ion-dist.asar`, or from claude.ai for normal accounts): there is no module registry to hook and components are
+plain functions inside minified chunks. What was tried:
+
+- **React DevTools hook** (a fake `__REACT_DEVTOOLS_GLOBAL_HOOK__` set up in the preload, which runs before Claude's scripts):
+  works, and gives the fiber tree. The Settings nav is a component with props `{ groups, onSelect, SearchComponent, ... }`. Each
+  group has `rows` of `{ id, href, label, name, searchPhrases, icon, testId }`, and `searchPhrases` feeds Claude's Settings
+  search. So the nav and its search are data-driven, which is the extension point. But fibers are **read-only for our purposes**:
+  we can see `groups` but can't make React re-render it with an extra group without private React APIs or changing real app state.
+- **Rewriting the chunk source** (Slick's real method, by anchoring on strings such as `settings_nav` instead of minified names):
+  would need Claudia to sit in front of Claude's `app://` / https asset loading (`protocol.handle`, which Claude already uses
+  itself, or `webRequest` redirects) and patch JS in flight. Doable, but it touches every page load, has to survive weekly
+  minifier changes, and is a much bigger and riskier change than a plugin. Decide that deliberately.
+
+Until then, the Claudia section is DOM-cloned from Claude's own nav buttons (`addSettingsNavSection` in
+`src/renderer/entryPoints.ts`) and is not in Claude's Settings search; the Claudia plugins tab has its own search box.
