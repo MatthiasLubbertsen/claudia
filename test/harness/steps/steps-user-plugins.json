@@ -1,0 +1,65 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4000
+ },
+ {
+  "eval": "document.documentElement.dataset.hello ?? 'not running'"
+ },
+ {
+  "key": ",",
+  "modifiers": [
+   "control"
+  ]
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "shot": "up-nav"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const el=document.querySelector(\"[data-claudia-tab=user-plugins]\"); if(!el) return null; el.scrollIntoView({block:'center'}); const r=el.getBoundingClientRect(); return {x:Math.round(r.left+Math.min(r.width/2,120)), y:Math.round(r.top+r.height/2)}; })()`); if(!p) return 'not found'; wc.sendInputEvent({type:'mouseMove',x:p.x,y:p.y}); wc.sendInputEvent({type:'mouseDown',x:p.x,y:p.y,button:'left',clickCount:1}); wc.sendInputEvent({type:'mouseUp',x:p.x,y:p.y,button:'left',clickCount:1}); return p;"
+ },
+ {
+  "wait": 1800
+ },
+ {
+  "shot": "up-tab-off"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const el=document.querySelector(\"[data-claudia-pane] [role=switch]\"); if(!el) return null; el.scrollIntoView({block:'center'}); const r=el.getBoundingClientRect(); return {x:Math.round(r.left+Math.min(r.width/2,120)), y:Math.round(r.top+r.height/2)}; })()`); if(!p) return 'not found'; wc.sendInputEvent({type:'mouseMove',x:p.x,y:p.y}); wc.sendInputEvent({type:'mouseDown',x:p.x,y:p.y,button:'left',clickCount:1}); wc.sendInputEvent({type:'mouseUp',x:p.x,y:p.y,button:'left',clickCount:1}); return p;"
+ },
+ {
+  "wait": 2500
+ },
+ {
+  "eval": "document.documentElement.dataset.hello ?? 'not running'"
+ },
+ {
+  "shot": "up-tab-on"
+ },
+ {
+  "eval": "[...document.querySelectorAll('[data-claudia-pane] [data-settings-row]')].map(r=>r.innerText.replace(/\\n+/g,' | ')).join(' // ')"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const el=document.querySelector(\"[data-claudia-pane] [role=switch]\"); if(!el) return null; el.scrollIntoView({block:'center'}); const r=el.getBoundingClientRect(); return {x:Math.round(r.left+Math.min(r.width/2,120)), y:Math.round(r.top+r.height/2)}; })()`); if(!p) return 'not found'; wc.sendInputEvent({type:'mouseMove',x:p.x,y:p.y}); wc.sendInputEvent({type:'mouseDown',x:p.x,y:p.y,button:'left',clickCount:1}); wc.sendInputEvent({type:'mouseUp',x:p.x,y:p.y,button:'left',clickCount:1}); return p;"
+ },
+ {
+  "wait": 1500
+ },
+ {
+  "eval": "document.documentElement.dataset.hello ?? 'not running'"
+ },
+ {
+  "quit": true
+ }
+]

@@ -1,0 +1,6 @@
+{
+  "inferenceProvider": "gateway",
+  "inferenceGatewayBaseUrl": "http://127.0.0.1:8787",
+  "inferenceGatewayApiKey": "mock-key-for-screenshots",
+  "inferenceModels": [{ "name": "claude-sonnet-4-5" }]
+}

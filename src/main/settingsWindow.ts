@@ -12,6 +12,7 @@ import { broadcast, configFor, pluginHost } from './pluginHost.ts';
 import { claimClaudeLinks, releaseClaudeLinks } from './protocolOwner.ts';
 import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
+import { userPlugins } from './userPlugins.ts';
 import type { Updater } from './updater.ts';
 import { CHANNELS, type Channel } from '../shared/updates.ts';
 
@@ -29,7 +30,7 @@ export type SettingsWindowOptions = {
   claudiaVersion: string;
   safeMode: boolean;
   updater: Updater;
-  actions: { reloadPages(): void; restart(safe?: boolean): void; openOfficial(): void };
+  actions: { reloadPages(): void; rescanUserPlugins(): void; restart(safe?: boolean): void; openOfficial(): void };
 };
 
 const ui = (event: string, payload?: unknown) => broadcast({ kind: 'ui', event, payload });
@@ -66,6 +67,7 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
         description: String(t.theme.description ?? ''),
         swatches: swatches(t.theme),
       })),
+      userPlugins: { folder: paths.userPlugins, problems: userPlugins.problems() },
       info: {
         claudiaVersion: opts.claudiaVersion,
         claudeVersion: opts.claude.version,
@@ -150,6 +152,13 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
       case 'open-themes-folder':
         fs.mkdirSync(paths.userThemes, { recursive: true });
         return (await shell.openPath(paths.userThemes)) === '';
+      case 'open-plugins-folder':
+        fs.mkdirSync(paths.userPlugins, { recursive: true });
+        return (await shell.openPath(paths.userPlugins)) === '';
+      case 'reload-user-plugins':
+        opts.actions.rescanUserPlugins();
+        opts.actions.reloadPages();
+        return true;
       case 'open-logs':
         fs.mkdirSync(paths.logs, { recursive: true });
         return (await shell.openPath(paths.logs)) === '';

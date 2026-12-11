@@ -38,6 +38,12 @@ function start() {
   const bridge = {
     data: boot.data,
     rpc: (id: string, method: string, args: unknown[]) => ipcRenderer.invoke('claudia:rpc', id, method, args),
+    /** Runs a user plugin's code in the page (CSP doesn't apply). It registers itself with the runtime. */
+    loadUserPlugin: async (id: string) => {
+      const code = await ipcRenderer.invoke('claudia:user-plugin', id);
+      if (typeof code !== 'string') throw new Error('Claudia did not hand out its code (turned off, or index.js is unreadable)');
+      await webFrame.executeJavaScript(code);
+    },
     storageGet: (id: string, key: string) => ipcRenderer.invoke('claudia:storage-get', id, key),
     storageSet: (id: string, key: string, value: unknown) => ipcRenderer.invoke('claudia:storage-set', id, key, value),
     setSetting: (id: string, key: string, value: unknown) => ipcRenderer.invoke('claudia:setting-set', id, key, value),

@@ -66,8 +66,8 @@ Claude app is never touched and gets `claude://` links back.
 
 - **Claudia Settings:** open Claude's Settings (Ctrl+,) → the Claudia tabs at the bottom of the list, or press
   **Ctrl+Shift+,**. It's also in the **Claudia** menu under Claude's ☰ menu. At the bottom of
-  Claude's own Settings dialog, after a divider line, Claudia adds three tabs, like Slick does
-  in Slack's Preferences: **Claudia plugins**, **Themes** (themes and the app icon) and
+  Claude's own Settings dialog, after a divider line, Claudia adds four tabs, like Slick does
+  in Slack's Preferences: **Claudia plugins**, **Your plugins** (plugins from your plugins folder), **Themes** (themes and the app icon) and
   **Updates** (updates and About, including who opens `claude://` links). They are made of
   Claude's own rows, switches and buttons (read from the dialog as it opens, so they stay in
   step with Claude), so they follow your theme.
@@ -84,6 +84,9 @@ Claude app is never touched and gets `claude://` links back.
 - **Updates:** Claudia Settings → **Updates**. See [Updating Claudia](#updating-claudia).
 - **Something acting up?** Claudia menu → **Restart Without Plugins**. Logs are under
   Claudia menu → **Open Claudia Logs**.
+- **Your own plugins:** put each in its own folder in `%APPDATA%\Claudia\plugins`, with a
+  `plugin.json` and an `index.js`, then Claudia Settings → **Your plugins** → *Reload plugins* and
+  turn it on. They run in the page only and start turned off. See [docs/USER_PLUGINS.md](docs/USER_PLUGINS.md).
 - **Your own themes:** put a `.json` file in `%APPDATA%\Claudia\themes` (Settings → Themes →
   *Open themes folder*). Copy one from [`themes/`](themes) to start.
 

@@ -64,6 +64,10 @@ var paths = {
   get userThemes() {
     return import_node_path.default.join(claudiaHome(), "themes");
   },
+  /** User plugins: one folder each, with plugin.json and index.js. */
+  get userPlugins() {
+    return import_node_path.default.join(claudiaHome(), "plugins");
+  },
   get natives() {
     return import_node_path.default.join(claudiaHome(), "native");
   },

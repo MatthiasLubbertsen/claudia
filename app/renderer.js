@@ -854,15 +854,15 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       return null;
     }
     mount() {
-      const host2 = this.host();
-      if (!host2) {
+      const host3 = this.host();
+      if (!host3) {
         if (!this.warnedNoHost && document.querySelector('[data-testid="chat-input"]')) {
           this.warnedNoHost = true;
           this.log("no place for the tab bar yet (Claude’s layout may have changed)");
         }
         return;
       }
-      if (this.strip.parentElement !== host2 || host2.firstElementChild !== this.strip) host2.prepend(this.strip);
+      if (this.strip.parentElement !== host3 || host3.firstElementChild !== this.strip) host3.prepend(this.strip);
     }
     render() {
       const hidden = !this.config.showSingleTab && this.tabs.length <= 1;
@@ -1683,13 +1683,15 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   }
   var CLAUDIA_TABS = [
     { id: "plugins", label: "Claudia plugins", icon: void 0 },
+    { id: "user-plugins", label: "Your plugins", icon: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6" },
     { id: "themes", label: "Themes", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 0 1 0 10z" },
     { id: "updates", label: "Updates", icon: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5" }
   ];
-  function settingsNavEntry(nav, open) {
-    addSettingsNavSection(nav, "settings-nav", CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: "Claudia" });
+  var visibleTabs = (userPlugins) => CLAUDIA_TABS.filter((t) => userPlugins || t.id !== "user-plugins");
+  function settingsNavEntry(nav, open, userPlugins) {
+    addSettingsNavSection(nav, "settings-nav", visibleTabs(userPlugins).map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: "Claudia" });
   }
-  function installEntryPoints(open) {
+  function installEntryPoints(open, opts = {}) {
     const sheet2 = new CSSStyleSheet();
     sheet2.replaceSync(STYLE4);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet2];
@@ -1698,7 +1700,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       queued = false;
       try {
         const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
-        if (nav) settingsNavEntry(nav, open);
+        if (nav) settingsNavEntry(nav, open, !!opts.userPlugins);
       } catch {
       }
     };
@@ -2362,7 +2364,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     unreadable: "That file isn't a picture Claudia can read. Try a PNG or JPEG.",
     failed: "Couldn't save that picture. See the logs."
   };
-  var TAB_IDS = ["plugins", "themes", "updates"];
+  var TAB_IDS = ["plugins", "user-plugins", "themes", "updates"];
   var asTab = (t) => TAB_IDS.includes(t ?? "") ? t : "plugins";
   var Pane = class {
     /** One page per Claudia tab in Claude's Settings nav; the fallback overlay shows them all ('all'). */
@@ -2619,30 +2621,57 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         }
       });
       rows.push(this.row("Search", null, search));
+      if (!words.length && !this.state.metas.some((m) => m.source === "user")) {
+        rows.push(this.row("Your own plugins", "Plugins you add yourself live in a folder. Once it has one, a Your plugins tab shows up here.", this.button("Open plugins folder", () => void this.ui("action", "open-plugins-folder"))));
+      }
       for (const meta of this.state.metas) {
-        if (words.length && !matches(meta)) continue;
-        const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
-        const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k].hidden);
-        const open = this.expanded.has(meta.id);
-        const more = keys.length ? this.button(open ? "Hide settings" : `Settings (${keys.length})`, () => {
-          if (open) this.expanded.delete(meta.id);
-          else this.expanded.add(meta.id);
-          this.render();
-        }) : null;
-        rows.push(
-          this.row(meta.pluginName, meta.description, h("div", { className: "claudia-controls" }, more, this.toggle(cfg.enabled, (v) => void this.ui("set-plugin", meta.id, "enabled", v), `Turn ${meta.pluginName} on or off`)), { note: meta.note })
-        );
-        if (open) {
-          rows.push(
-            h("div", { className: "claudia-sub" }, keys.map((k) => {
-              const s = meta.settings[k];
-              return this.row(s.label, s.description ?? null, this.control(meta, k, s, cfg[k]), { wide: s.type === "textarea" });
-            }))
-          );
-        }
+        if (meta.source === "user" || words.length && !matches(meta)) continue;
+        rows.push(...this.pluginRows(meta));
       }
       if (words.length && rows.length === 1) rows.push(h("p", { className: "claudia-note" }, "No plugin matches that."));
       return this.group("Claudia plugins", ...rows);
+    }
+    /** A plugin's row (switch, settings button) and, when open, its settings. */
+    pluginRows(meta, opts = {}) {
+      const rows = [];
+      const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
+      const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k].hidden);
+      const open = this.expanded.has(meta.id);
+      const more = keys.length ? this.button(open ? "Hide settings" : `Settings (${keys.length})`, () => {
+        if (open) this.expanded.delete(meta.id);
+        else this.expanded.add(meta.id);
+        this.render();
+      }) : null;
+      rows.push(
+        this.row(meta.pluginName, meta.description, h("div", { className: "claudia-controls" }, more, this.toggle(cfg.enabled, (v) => void this.ui("set-plugin", meta.id, "enabled", v), `Turn ${meta.pluginName} on or off`)), { note: [opts.note, meta.note].filter(Boolean).join(" · ") || void 0 })
+      );
+      if (open) {
+        rows.push(
+          h("div", { className: "claudia-sub" }, keys.map((k) => {
+            const s = meta.settings[k];
+            return this.row(s.label, s.description ?? null, this.control(meta, k, s, cfg[k]), { wide: s.type === "textarea" });
+          }))
+        );
+      }
+      return rows;
+    }
+    userPluginsGroup() {
+      const user = this.state.metas.filter((m) => m.source === "user");
+      const { folder, problems } = this.state.userPlugins;
+      const a = (label, name) => this.button(label, () => void this.ui("action", name));
+      return this.group(
+        "Your plugins",
+        this.state.info.safeMode ? h("div", { className: "claudia-banner" }, "Running without plugins (safe mode). Restart Claudia to turn them back on.") : null,
+        h(
+          "p",
+          { className: "claudia-note", style: "padding-block:8px" },
+          "Plugins you add yourself, each in its own folder in the plugins folder, with a plugin.json and an index.js. They run inside the Claude page with the same access as Claudia's own plugins, so only add plugins you trust. A new plugin starts turned off."
+        ),
+        ...user.flatMap((meta) => this.pluginRows(meta, { note: [meta.version && `v${meta.version}`, meta.author && `by ${meta.author}`, meta.id.replace(/^user:/, "") + "/"].filter(Boolean).join(" · ") })),
+        !user.length && !problems.length ? h("p", { className: "claudia-note" }, "No plugins in the folder yet.") : null,
+        ...problems.map((p) => this.row(p.folder, h("span", { className: "claudia-warn" }, `Not loaded: ${p.error}.`), null)),
+        this.row("Plugins folder", folder, h("div", { className: "claudia-controls" }, a("Open folder", "open-plugins-folder"), a("Reload plugins", "reload-user-plugins")), { note: "Reload plugins reads the folder again and reloads Claude." })
+      );
     }
     themesGroup() {
       const meta = this.state.metas.find((m) => m.id === "Themes");
@@ -2872,6 +2901,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       const t = this.tab;
       const groups = [];
       if (t === "plugins" || t === "all") groups.push(this.pluginsGroup());
+      if (t === "user-plugins" || t === "all") groups.push(this.userPluginsGroup());
       if (t === "themes" || t === "all") groups.push(this.themesGroup(), this.appIconGroup());
       if (t === "updates" || t === "all") groups.push(this.updatesGroup(), this.aboutGroup());
       const list = h("section", { className: this.kit.outer }, ...groups);
@@ -3020,6 +3050,62 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     void pane.start();
   }
 
+  // src/renderer/userPlugins.ts
+  var host2 = Object.freeze({ __esModule: true, ClaudiaPlugin, default: ClaudiaPlugin });
+  function classFrom(factory) {
+    const module = { exports: {} };
+    factory(module, module.exports, (name) => {
+      if (name === "claudia") return host2;
+      throw new Error(`user plugins can only require('claudia'), not ${JSON.stringify(name)}`);
+    });
+    const mod = module.exports;
+    const C = mod && typeof mod === "object" && "default" in mod ? mod.default : mod;
+    if (typeof C !== "function" || typeof C.prototype?.start !== "function") {
+      throw new Error("index.js has to export a plugin class (module.exports = class extends ClaudiaPlugin { start() {…} })");
+    }
+    return C;
+  }
+  function userPluginLoader(target, run) {
+    const pending = /* @__PURE__ */ new Map();
+    const loaded = /* @__PURE__ */ new Map();
+    Object.defineProperty(target, "__claudiaUserDefine", {
+      value: (id, factory) => {
+        const p = typeof id === "string" ? pending.get(id) : void 0;
+        if (!p || typeof factory !== "function") return;
+        pending.delete(id);
+        try {
+          p.resolve(classFrom(factory));
+        } catch (e) {
+          p.reject(e);
+        }
+      },
+      writable: false,
+      configurable: false
+    });
+    return function load(id) {
+      let promise = loaded.get(id);
+      if (promise) return promise;
+      promise = new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        run(id).then(
+          () => {
+            if (pending.get(id)?.resolve === resolve) {
+              pending.delete(id);
+              reject(new Error("index.js ran but didn't register a plugin"));
+            }
+          },
+          (e) => {
+            pending.delete(id);
+            reject(e);
+          }
+        );
+      });
+      loaded.set(id, promise);
+      promise.catch(() => loaded.delete(id));
+      return promise;
+    };
+  }
+
   // src/renderer/runtime.ts
   var fmt = (args) => args.map((a) => a instanceof Error ? a.stack || a.message : typeof a === "string" ? a : safeJson(a)).join(" ");
   var safeJson = (v) => {
@@ -3037,7 +3123,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     const running = /* @__PURE__ */ new Map();
     let settings = data.settings;
     const metaById = new Map(data.metas.map((m) => [m.id, m]));
-    const order = data.metas.map((m) => m.id).filter((id) => plugins[id]);
+    const order = data.metas.map((m) => m.id).filter((id) => plugins[id] || metaById.get(id)?.source === "user");
+    const loadUserPlugin = userPluginLoader(window, (id) => bridge.loadUserPlugin(id));
     const navListeners = /* @__PURE__ */ new Set();
     let lastHref = location.href;
     const fireNav = () => {
@@ -3168,8 +3255,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
     async function startPlugin(id) {
       const meta = metaById.get(id);
-      const Plugin = plugins[id];
-      if (!meta || !Plugin || running.has(id)) return;
+      const builtin = plugins[id];
+      const user = meta?.source === "user";
+      if (!meta || !builtin && !user || running.has(id)) return;
       const config = pluginConfig(meta.settings, meta.defaultEnabled, settings.plugins[id]);
       if (!config.enabled || data.safeMode) return;
       if (meta.mainWindowOnly && data.popout) return;
@@ -3184,12 +3272,15 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       };
       running.set(id, r);
       try {
+        const Plugin = builtin ?? await loadUserPlugin(id);
+        if (running.get(id) !== r) return;
         const instance = new Plugin(makeApi(r), config);
         r.instance = instance;
         await instance.start();
       } catch (e) {
         bridge.log("error", `[${id}] failed to start: ${fmt([e])}`);
-        await stopPlugin(id);
+        if (running.get(id) === r) await stopPlugin(id);
+        if (user && !data.popout) showToast(`${meta.pluginName} (your plugin) didn't start: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), { timeoutMs: 8e3 });
       }
     }
     async function stopPlugin(id) {
@@ -3275,7 +3366,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       readKit: () => readKit(document)
     });
     const go = () => {
-      whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab)));
+      whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab), { userPlugins: data.hasUserPlugins }));
       for (const id of order) void startPlugin(id);
       bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
     };
