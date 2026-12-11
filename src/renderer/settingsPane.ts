@@ -370,6 +370,9 @@ class Pane {
       },
     });
     rows.push(this.row('Search', null, search));
+    if (!words.length && !this.state.metas.some((m) => m.source === 'user')) {
+      rows.push(this.row('Your own plugins', 'Plugins you add yourself live in a folder. Once it has one, a Your plugins tab shows up here.', this.button('Open plugins folder', () => void this.ui('action', 'open-plugins-folder'))));
+    }
     for (const meta of this.state.metas) {
       if (meta.source === 'user' || (words.length && !matches(meta))) continue;
       rows.push(...this.pluginRows(meta));

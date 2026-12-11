@@ -131,11 +131,14 @@ export const CLAUDIA_TABS = [
   { id: 'updates', label: 'Updates', icon: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5' },
 ] as const;
 
-function settingsNavEntry(nav: Element, open: (tab?: string) => void) {
-  addSettingsNavSection(nav, 'settings-nav', CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: 'Claudia' });
+/** The tabs to show: Your plugins only when the plugins folder has something in it. */
+export const visibleTabs = (userPlugins: boolean) => CLAUDIA_TABS.filter((t) => userPlugins || t.id !== 'user-plugins');
+
+function settingsNavEntry(nav: Element, open: (tab?: string) => void, userPlugins: boolean) {
+  addSettingsNavSection(nav, 'settings-nav', visibleTabs(userPlugins).map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: 'Claudia' });
 }
 
-export function installEntryPoints(open: (tab?: string) => void) {
+export function installEntryPoints(open: (tab?: string) => void, opts: { userPlugins?: boolean } = {}) {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLE);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
@@ -145,7 +148,7 @@ export function installEntryPoints(open: (tab?: string) => void) {
     queued = false;
     try {
       const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
-      if (nav) settingsNavEntry(nav, open);
+      if (nav) settingsNavEntry(nav, open, !!opts.userPlugins);
     } catch {
       // Claude changed its markup; the shortcut and the Claudia menu still work.
     }

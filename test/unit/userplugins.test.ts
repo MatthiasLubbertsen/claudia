@@ -147,3 +147,9 @@ test('wrapUserCode: a trailing line comment cannot swallow the wrapper', async (
   const { load } = pageWith((id) => wrapUserCode(id, 'C', 'module.exports = class { start() {} } // done'));
   assert.equal(typeof (await load('user:C')), 'function');
 });
+
+test('the Your plugins tab only shows when the plugins folder has something', async () => {
+  const { visibleTabs } = await import('../../src/renderer/entryPoints.ts');
+  assert.deepEqual(visibleTabs(false).map((t) => t.id), ['plugins', 'themes', 'updates']);
+  assert.deepEqual(visibleTabs(true).map((t) => t.id), ['plugins', 'user-plugins', 'themes', 'updates']);
+});

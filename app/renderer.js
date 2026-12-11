@@ -1687,10 +1687,11 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     { id: "themes", label: "Themes", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 0 1 0 10z" },
     { id: "updates", label: "Updates", icon: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5" }
   ];
-  function settingsNavEntry(nav, open) {
-    addSettingsNavSection(nav, "settings-nav", CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: "Claudia" });
+  var visibleTabs = (userPlugins) => CLAUDIA_TABS.filter((t) => userPlugins || t.id !== "user-plugins");
+  function settingsNavEntry(nav, open, userPlugins) {
+    addSettingsNavSection(nav, "settings-nav", visibleTabs(userPlugins).map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: "Claudia" });
   }
-  function installEntryPoints(open) {
+  function installEntryPoints(open, opts = {}) {
     const sheet2 = new CSSStyleSheet();
     sheet2.replaceSync(STYLE4);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet2];
@@ -1699,7 +1700,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       queued = false;
       try {
         const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
-        if (nav) settingsNavEntry(nav, open);
+        if (nav) settingsNavEntry(nav, open, !!opts.userPlugins);
       } catch {
       }
     };
@@ -2620,6 +2621,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         }
       });
       rows.push(this.row("Search", null, search));
+      if (!words.length && !this.state.metas.some((m) => m.source === "user")) {
+        rows.push(this.row("Your own plugins", "Plugins you add yourself live in a folder. Once it has one, a Your plugins tab shows up here.", this.button("Open plugins folder", () => void this.ui("action", "open-plugins-folder"))));
+      }
       for (const meta of this.state.metas) {
         if (meta.source === "user" || words.length && !matches(meta)) continue;
         rows.push(...this.pluginRows(meta));
@@ -3362,7 +3366,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       readKit: () => readKit(document)
     });
     const go = () => {
-      whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab)));
+      whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab), { userPlugins: data.hasUserPlugins }));
       for (const id of order) void startPlugin(id);
       bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
     };

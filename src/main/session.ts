@@ -92,6 +92,8 @@ type BootPayload = {
     safeMode: boolean;
     assetBase: string;
     popout: boolean;
+    /** The plugins folder has something in it (the Your plugins tab only shows then). */
+    hasUserPlugins: boolean;
   };
 };
 
@@ -143,6 +145,7 @@ export function setupSession(opts: {
           claudiaVersion: opts.claudiaVersion,
           safeMode: opts.safeMode,
           assetBase: `${SCHEME}://app/`, popout: popouts.has(e.sender),
+          hasUserPlugins: pluginHost.metas().some((m) => m.source === 'user') || userPlugins.problems().length > 0,
         },
       };
       pluginHost.addPage(e.sender);

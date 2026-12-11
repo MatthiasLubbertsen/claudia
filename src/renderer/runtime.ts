@@ -37,6 +37,7 @@ export type BootData = {
   assetBase: string;
   /** A window Claudia opened (Open in New Window), not Claude's main window. */
   popout: boolean;
+  hasUserPlugins: boolean;
 };
 
 declare global {
@@ -335,7 +336,7 @@ function boot() {
 
   // The runtime starts before the page has an <html> element; plugins expect one.
   const go = () => {
-    whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab)));
+    whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab), { userPlugins: data.hasUserPlugins }));
     for (const id of order) void startPlugin(id);
     bridge.log('info', `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(', ') || 'no plugins'}`);
   };

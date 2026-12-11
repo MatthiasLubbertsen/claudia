@@ -2512,7 +2512,8 @@ function setupSession(opts) {
           claudiaVersion: opts.claudiaVersion,
           safeMode: opts.safeMode,
           assetBase: `${SCHEME}://app/`,
-          popout: popouts.has(e.sender)
+          popout: popouts.has(e.sender),
+          hasUserPlugins: pluginHost.metas().some((m) => m.source === "user") || userPlugins.problems().length > 0
         }
       };
       pluginHost.addPage(e.sender);
