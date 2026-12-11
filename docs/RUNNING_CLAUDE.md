@@ -36,7 +36,7 @@ again (below) and pin the old version meanwhile.
 ## Run
 
 ```sh
-npm run build                                   # always, so app/ has your changes
+npm run build                                   # always, so app/ has your changes (or keep `npm run dev` running)
 SEED=seed-3p test/harness/harness.sh test/harness/steps/steps-chat.json   # optional 2nd arg: shots dir
 ```
 

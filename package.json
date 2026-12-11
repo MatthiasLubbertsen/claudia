@@ -1,14 +1,14 @@
 {
   "name": "claudia",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A mod loader for Claude Desktop: themes, tabs and plugins. Modeled on Slick.",
   "license": "GPL-3.0-only",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
-    "dev": "node scripts/build.mjs && node scripts/dev.mjs"
+    "dev": "node scripts/build.mjs --watch"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
