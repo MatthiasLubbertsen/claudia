@@ -298,6 +298,7 @@ You don't need any of this to use Claudia. `app/` is prebuilt and committed.
 ```sh
 npm install
 npm run build      # src/ → app/
+npm run dev        # same, then rebuild app/ on every change (Ctrl+C to stop)
 npm test           # unit tests (node:test)
 npm run typecheck
 ```
