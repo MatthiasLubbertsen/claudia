@@ -2210,7 +2210,10 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     desc: "text-body text-secondary",
     switchHtml: '<span data-unchecked="" role="switch" tabindex="0" aria-checked="false" data-cds="Switch" class="cds-reset relative inline-flex shrink-0 rounded-full border-0 outline-none focus-visible:outline-hidden bg-[var(--cds-switch-track)] hover:bg-[var(--cds-switch-track-hover)] data-[checked]:bg-fill-accent data-[checked]:hover:bg-fill-accent-hover data-[disabled]:opacity-disabled data-[disabled]:hover:bg-[var(--cds-switch-track)] data-[checked]:data-[disabled]:hover:bg-fill-accent focus-visible:shadow-focus forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] forced-colors:data-[checked]:border-[color:Highlight] forced-colors:data-[checked]:!bg-[color:Highlight] h-[var(--cds-switch-h)] w-[calc(var(--cds-switch-h,1.25rem)*1.8)] p-[2px] forced-colors:p-px"><span data-unchecked="" class="block rounded-full bg-[var(--cds-switch-knob)] shadow-sm transition-transform duration-snap ease-overshoot motion-reduce:transition-none forced-colors:bg-[color:CanvasText] forced-colors:data-[checked]:bg-[color:HighlightText] size-[calc(var(--cds-switch-h,1.25rem)-4px)] data-[checked]:translate-x-[calc(var(--cds-switch-h,1.25rem)*0.8)] data-[checked]:[&amp;:where(:root[dir=rtl]_:dir(rtl))]:-translate-x-[calc(var(--cds-switch-h,1.25rem)*0.8)]"></span></span>',
     buttonHtml: '<button type="button" data-cds="Button" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden cds-btn-wraps py-[calc((var(--cds-h-control)-1lh)/2)] font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-primary font-normal font-control aria-pressed:text-accent focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] cds-btn-cap"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-fill-secondary group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary group-hover/btn:layers-1-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:layers-2-fill-ghost-hover group-hover/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-3-fill-ghost-hover group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:layers-1-accent-layer button-held:layers-2-fill-ghost-hover group-data-[cds-let-go]/btn:bg-none! shadow-[0_0_0_var(--cds-flat-edge,0)_var(--cds-border)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]"></span></span><span class="inline-flex min-w-0 items-center gap-1 cds-btn-label ">{{label}}</span></button>',
-    inputHtml: '<input data-cds="TextInput" class="cds-input cds-reset h-control ps-md rounded bg-fill-field shadow-field-ring field-fill data-[invalid]:shadow-field-invalid forced-colors:[&amp;:not(:focus-visible)]:[outline:1px_solid_CanvasText] forced-colors:[&amp;:not(:focus-visible)]:[outline-offset:-1px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-width:2px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-offset:-2px] font-sans text-body font-normal text-primary transition duration-fast pe-md placeholder:text-placeholder outline-none focus-visible:outline-hidden enabled:[&amp;:hover:not(:focus):not([data-invalid])]:shadow-field-hover disabled:opacity-disabled field-fill-hover focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger w-56">'
+    inputHtml: '<input data-cds="TextInput" class="cds-input cds-reset h-control ps-md rounded bg-fill-field shadow-field-ring field-fill data-[invalid]:shadow-field-invalid forced-colors:[&amp;:not(:focus-visible)]:[outline:1px_solid_CanvasText] forced-colors:[&amp;:not(:focus-visible)]:[outline-offset:-1px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-width:2px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-offset:-2px] font-sans text-body font-normal text-primary transition duration-fast pe-md placeholder:text-placeholder outline-none focus-visible:outline-hidden enabled:[&amp;:hover:not(:focus):not([data-invalid])]:shadow-field-hover disabled:opacity-disabled field-fill-hover focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger w-56">',
+    menu: "grow cds-reset draggable-none relative flex flex-col min-w-[128px] max-h-[var(--available-height)] bg-surface-popover shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden rounded-[calc(var(--cds-radius)+var(--spacing,0.25rem)*1.5)] max-w-[min(26rem,var(--available-width))]",
+    menuScroll: "relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b-[length:var(--cds-ring-inner)] border-transparent forced-colors:border-b-0 p-1.5",
+    menuItem: "cds-reset flex w-full items-center gap-xs px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal font-control select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none text-primary data-[highlighted]:bg-fill-ghost-selected"
   };
 
   // src/renderer/kit.ts
@@ -2324,9 +2327,10 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
 [${MARK2}] .claudia-banner { background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
 [${MARK2}] textarea.claudia-area { height: auto; min-height: 110px; padding-block: 8px; width: 100%; font-family: var(--cds-font-mono, monospace); font-size: 12px; resize: vertical; }
 [${MARK2}] select.claudia-select { width: 14rem; }
-/* The open list is a native popup that doesn't inherit the field's look: give every option its own background and text color, or light text lands on white. */
-[${MARK2}] select.claudia-select { color-scheme: light dark; }
-[${MARK2}] select.claudia-select option { background-color: var(--cds-surface-2, Canvas); color: var(--cds-text-primary, CanvasText); }
+[${MARK2}] button.claudia-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; cursor: pointer; }
+[${MARK2}] button.claudia-select:disabled { opacity: .5; cursor: default; }
+[${MARK2}] button.claudia-select svg { flex: none; opacity: .7; }
+[data-claudia-menu] { position: fixed; z-index: 2147483001; }
 [${MARK2}] progress { width: 160px; accent-color: var(--cds-fill-accent, currentColor); }
 [${MARK2}] dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; padding-block: 12px; }
 [${MARK2}] dt { color: var(--cds-text-secondary, inherit); }
@@ -2403,6 +2407,89 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
     dispose() {
       clearTimeout(this.timer);
+      this.closeMenu();
+    }
+    // ---- A dropdown like Claude's model selector ----
+    // A native <select> opens an OS popup that ignores the theme. This is Claude's own menu markup
+    // (copied into the kit) under a button, so it follows the theme and looks like the model selector.
+    closeMenu = () => {
+    };
+    dropdown(options, value, onChange, opts = {}) {
+      const current = options.find((o) => o.value === value)?.label ?? value;
+      const chevron = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>';
+      const check = '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
+      const field = fromHtml(this.kit.inputHtml);
+      const trigger = h("button", { type: "button", className: `${field.className} claudia-select`, disabled: !!opts.disabled, "aria-haspopup": "menu", "aria-expanded": "false" });
+      if (field.hasAttribute("data-cds")) trigger.setAttribute("data-cds", field.getAttribute("data-cds"));
+      trigger.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>${chevron}`;
+      trigger.firstElementChild.textContent = current;
+      const open = () => {
+        this.closeMenu();
+        const items = [];
+        const scroll = h("div", { className: this.kit.menuScroll, role: "group" });
+        for (const o of options) {
+          const item = h("div", { className: this.kit.menuItem, role: "menuitemradio", "aria-checked": String(o.value === value), tabindex: "-1" });
+          item.innerHTML = `<span style="flex:1;min-width:0"></span><span style="display:flex;width:16px;margin-inline-start:12px;color:var(--cds-fill-accent)">${o.value === value ? check : ""}</span>`;
+          item.firstElementChild.textContent = o.label;
+          item.addEventListener("mouseenter", () => highlight(item));
+          item.addEventListener("click", () => (close(), o.value !== value && onChange(o.value)));
+          items.push(item);
+          scroll.append(item);
+        }
+        const menu = h("div", { className: this.kit.menu, role: "menu", "data-claudia-menu": "", tabindex: "-1" }, scroll);
+        const highlight = (item) => {
+          for (const i of items) i.toggleAttribute("data-highlighted", i === item);
+          item?.scrollIntoView({ block: "nearest" });
+        };
+        const rect = trigger.getBoundingClientRect();
+        menu.style.minWidth = `${Math.round(rect.width)}px`;
+        menu.style.maxHeight = `${Math.max(120, window.innerHeight - rect.bottom - 16)}px`;
+        menu.style.left = `${Math.round(rect.left)}px`;
+        menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+        (dialogEl() ?? document.body).append(menu);
+        trigger.setAttribute("aria-expanded", "true");
+        highlight(items[Math.max(0, options.findIndex((o) => o.value === value))]);
+        const onDown = (e) => {
+          if (!menu.contains(e.target) && !trigger.contains(e.target)) close();
+        };
+        const onKey = (e) => {
+          const at = items.findIndex((i) => i.hasAttribute("data-highlighted"));
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+            trigger.focus();
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            highlight(items[Math.min(items.length - 1, at + 1)]);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            highlight(items[Math.max(0, at - 1)]);
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            items[Math.max(0, at)]?.click();
+          } else if (e.key === "Tab") close();
+        };
+        const onScroll = (e) => !menu.contains(e.target) && close();
+        const close = () => {
+          document.removeEventListener("pointerdown", onDown, true);
+          document.removeEventListener("keydown", onKey, true);
+          document.removeEventListener("scroll", onScroll, true);
+          window.removeEventListener("resize", close);
+          menu.remove();
+          trigger.setAttribute("aria-expanded", "false");
+          this.closeMenu = () => {
+          };
+        };
+        document.addEventListener("pointerdown", onDown, true);
+        document.addEventListener("keydown", onKey, true);
+        document.addEventListener("scroll", onScroll, true);
+        window.addEventListener("resize", close);
+        this.closeMenu = close;
+      };
+      trigger.addEventListener("click", () => trigger.getAttribute("aria-expanded") === "true" ? this.closeMenu() : open());
+      return trigger;
     }
     // ---- Claude's parts ----
     group(title, ...children) {
@@ -2498,10 +2585,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
           return h("input", { type: "color", value: String(value), onchange: (e) => set(e.target.value) });
         case "select": {
           const options = s.dynamicOptions === "themes" ? [{ value: "none", label: "None (Claude default)" }, ...this.state.themes.map((t) => ({ value: t.id, label: t.name + (t.source === "user" ? " (yours)" : "") }))] : s.options;
-          const el = this.field("select", { onchange: (e) => set(e.target.value) });
-          el.classList.add("claudia-select");
-          el.append(...options.map((o) => h("option", { value: o.value, selected: o.value === value }, o.label)));
-          return el;
+          return this.dropdown(options, String(value), set);
         }
         case "file": {
           const input = this.field("input", { type: "text", value: String(value), placeholder: "No file chosen", onchange: (e) => set(e.target.value) });
@@ -2634,9 +2718,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         data.custom && tile("custom", "Your picture", "Right-click to remove", data.custom, () => void remove()),
         h("button", { type: "button", className: "claudia-tile add", onclick: () => void upload() }, h("span", { className: "plus" }, "+"), h("b", {}, data.custom ? "Another picture…" : "Your picture…"), h("small", {}, "PNG or JPEG, square works best"))
       ) : h("p", { className: "claudia-note" }, "Loading…");
-      const light = this.field("select", { onchange: (e) => void set("appearance", e.target.value) });
-      light.classList.add("claudia-select");
-      light.append(...[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => h("option", { value: v, selected: v === appearance }, l)));
+      const light = this.dropdown([{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], String(appearance), (v) => void set("appearance", v));
       return this.group(
         "App icon",
         grid,
@@ -2699,10 +2781,12 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       const busy = u.phase !== "idle";
       const recentRevert = u.reverted && Date.now() - u.reverted.at < 7 * 864e5;
       const pr = this.pr;
-      const channel = this.field("select", {
-        disabled: !u.supported || busy,
-        onchange: (e) => {
-          const ch = e.target.value;
+      const shown = sel.channel === "pr" || pr.open ? "pr" : sel.channel;
+      const channel = this.dropdown(
+        [{ value: "stable", label: "Stable" }, { value: "main", label: "Latest main" }, { value: "pr", label: "Pull request" }],
+        shown,
+        (v) => {
+          const ch = v;
           if (ch === "pr") {
             pr.open = true;
             if (!pr.input && sel.pr) pr.input = String(sel.pr);
@@ -2711,11 +2795,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
             pr.open = false;
             void this.ui("update", "switch", { channel: ch });
           }
-        }
-      });
-      channel.classList.add("claudia-select");
-      const shown = sel.channel === "pr" || pr.open ? "pr" : sel.channel;
-      channel.append(...[["stable", "Stable"], ["main", "Latest main"], ["pr", "Pull request"]].map(([v, l]) => h("option", { value: v, selected: v === shown }, l)));
+        },
+        { disabled: !u.supported || busy }
+      );
       const prField = (sel.channel === "pr" || pr.open) && h(
         "div",
         { style: "padding-block:8px" },

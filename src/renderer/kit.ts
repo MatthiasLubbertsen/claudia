@@ -24,6 +24,10 @@ export type Kit = {
   switchHtml: string;
   buttonHtml: string; // the label is {{label}}
   inputHtml: string;
+  /** Claude's popup menu (the model selector's): the panel, its scrolling inside, and one item. */
+  menu: string;
+  menuScroll: string;
+  menuItem: string;
 };
 
 const clean = (el: Element) => {
