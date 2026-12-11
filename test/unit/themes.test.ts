@@ -36,3 +36,13 @@ test('compileTheme refuses CSS injection in vars and fonts', () => {
   );
   assert.doesNotMatch(css, /display:none|bad name|A\}B/);
 });
+
+test('selection: Claude Code view bands and highlights get the theme color', async () => {
+  const { highlightCss, KNOWN_HIGHLIGHTS } = await import('../../src/plugins/Themes/compile.ts');
+  const css = highlightCss('#88c0d04d', '#eceff4', ['epitaxy-new-selection', 'bad name){']);
+  assert.match(css, /::highlight\(epitaxy-reply-selection\)/);
+  assert.match(css, /::highlight\(epitaxy-new-selection\)/);
+  assert.doesNotMatch(css, /bad name/);
+  assert.match(css, /\.epitaxy-selection-band-layer > div/);
+  for (const n of KNOWN_HIGHLIGHTS) assert.ok(css.includes(`::highlight(${n})`), n);
+});
