@@ -5,6 +5,7 @@ Claudia is a mod loader for Claude Desktop (TypeScript, esbuild). Built output i
 ## Always
 - `npm run build` after any change in `src/` (it writes `app/`, which is committed), then `npm run typecheck` and `npm test`.
 - Write "Hack Club" with that exact spelling in docs and UI text.
+- **Every pull request bumps the version** (patch by default, minor for a new feature). Change `version` in `package.json` and in both places in `package-lock.json` (the root and `packages[""]`), then `npm run build` so `app/package.json` follows. Merging to `main` publishes `v<version>` as a GitHub release (`.github/workflows/ci.yml`) and Stable users get it; with no bump, nothing is released. A version with a dash (`0.3.0-beta.1`) is a pre-release, which Stable skips.
 
 ## Running the real Claude with Claudia (screenshots, UI checks)
 Unit tests don't show you what the real Claude does. To see or drive the real app (chat, the Code tab,
