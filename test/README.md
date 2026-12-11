@@ -31,7 +31,14 @@ whole UI, chats, MCP servers and plugins can be driven without a claude.ai login
 - `mcp-echo.mjs` is a tiny stdio MCP server. `seed-mcp` registers it, to check that local
   MCP servers still start and show up in Claude.
 - `steps/` holds the step files used so far. Each one checks one plugin or flow (tabs,
-  autosend, rowmenu, streamer, slim, noupsell, oneko, mcp, settings...).
+  autosend, rowmenu, streamer, slim, noupsell, oneko, mcp...).
+  - `steps-pane.json`, `steps-pane-open.json`, `steps-claudia-tabs.json`: the three Claudia tabs in Claude's Settings dialog.
+  - `steps-code-selection.json`: starts a real Claude Code session (the mock gateway answers) and
+    selects the reply, to check the theme's selection color in the Code view. It stubs the folder
+    picker (`dialog.showOpenDialog`) in the main process.
+  - `steps-sidebar-more.json`: the Chat sidebar's More menu and Edit sidebar dialog. `steps-tidy.json`: the account menu and its moved entries.
+  - `steps-kit.json`: dumps what `readKit()` reads from Claude's Settings, to refresh
+    `src/renderer/kit.snapshot.json` after a Claude update (merge the Desktop app and Appearance dumps).
 
 ## Updater
 

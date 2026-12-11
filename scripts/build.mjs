@@ -86,14 +86,12 @@ const targets = [
   // install.ps1 runs this with Electron's Node to give Claudia.exe its name and icon.
   { ...common, entryPoints: ['src/brand/cli.ts'], outfile: 'app/brand.js', platform: 'node', format: 'cjs', target: 'node22' },
   { ...common, entryPoints: ['src/preload/index.ts'], outfile: 'app/preload.js', platform: 'node', format: 'cjs', target: 'chrome140', external: ['electron'] },
-  { ...common, entryPoints: ['src/settings-ui/preload.ts'], outfile: 'app/settingsPreload.js', platform: 'node', format: 'cjs', target: 'chrome140', external: ['electron'] },
   { ...common, entryPoints: ['src/renderer/runtime.ts'], outfile: 'app/renderer.js', platform: 'browser', format: 'iife', target: 'chrome140' },
-  { ...common, entryPoints: ['src/settings-ui/app.ts'], outfile: 'app/settings.js', platform: 'browser', format: 'iife', target: 'chrome140' },
 ];
 
 function copyStatic() {
   fs.mkdirSync(out, { recursive: true });
-  for (const f of ['settings.html', 'settings.css']) fs.copyFileSync(path.join(root, 'src', 'settings-ui', f), path.join(out, f));
+  for (const f of ['settings.html', 'settings.css', 'settings.js', 'settingsPreload.js']) fs.rmSync(path.join(out, f), { force: true });
   fs.rmSync(path.join(out, 'assets'), { recursive: true, force: true });
   fs.cpSync(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true });
   fs.writeFileSync(

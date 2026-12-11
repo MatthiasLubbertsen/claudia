@@ -1,21 +1,19 @@
-// The "Claudia Settings" window: a small local page (never claude.ai) in its own
-// session, talking to main over claudia-ui:* IPC.
+// Claudia Settings lives inside Claude's own Settings dialog (renderer/settingsPane.ts),
+// so it looks like Claude and follows its theme. This is its main-process half:
+// claudia-ui:* IPC, answered only for Claude's own pages.
 
 import fs from 'node:fs';
-import path from 'node:path';
-import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import { BrowserWindow, dialog, ipcMain, shell, webContents } from 'electron';
 import { iconTiles, importCustomIcon, refreshAppIcon, removeCustomIcon, type ImportResult } from './appIcon.ts';
 import type { ClaudeInstall } from './claudeFinder.ts';
 import { log } from './log.ts';
 import { paths } from './paths.ts';
-import { configFor, pluginHost } from './pluginHost.ts';
+import { broadcast, configFor, pluginHost } from './pluginHost.ts';
 import { claimClaudeLinks, releaseClaudeLinks } from './protocolOwner.ts';
 import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
 import type { Updater } from './updater.ts';
 import { CHANNELS, type Channel } from '../shared/updates.ts';
-
-let win: BrowserWindow | null = null;
 
 /** A few colors for the theme picker (the dark palette for themes that have both). */
 function swatches(theme: Record<string, unknown>): string[] {
@@ -34,8 +32,19 @@ export type SettingsWindowOptions = {
   actions: { reloadPages(): void; restart(safe?: boolean): void; openOfficial(): void };
 };
 
+const ui = (event: string, payload?: unknown) => broadcast({ kind: 'ui', event, payload });
+
+/** Asks the focused Claude page (or the first one) to show Claudia Settings. */
+export function openSettings() {
+  const pages = pluginHost.pages();
+  const focused = webContents.getFocusedWebContents();
+  const target = focused && pages.includes(focused) ? focused : pages[0];
+  if (target && !target.isDestroyed()) target.send('claudia:event', { kind: 'ui', event: 'open' });
+}
+
 export function setupSettingsWindow(opts: SettingsWindowOptions) {
-  const fromUi = (e: Electron.IpcMainInvokeEvent) => !!win && !win.isDestroyed() && e.sender === win.webContents;
+  const fromUi = (e: Electron.IpcMainInvokeEvent) => pluginHost.pages().includes(e.sender);
+  const ownerOf = (e: Electron.IpcMainInvokeEvent) => BrowserWindow.fromWebContents(e.sender) ?? undefined;
 
   const readState = () => {
     let lastFailSafe: unknown = null;
@@ -80,6 +89,7 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
   });
 
   ipcMain.handle('claudia-ui:pick-file', async (e, accept: unknown) => {
+    const win = ownerOf(e);
     if (!fromUi(e) || !win) return null;
     const exts = Array.isArray(accept) ? accept.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/^\./, '')) : [];
     const r = await dialog.showOpenDialog(win, {
@@ -96,6 +106,7 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
       case 'tiles':
         return iconTiles(arg === 'light' || arg === 'dark' ? arg : 'system');
       case 'import': {
+        const win = ownerOf(e);
         if (!win) return 'failed';
         const r = await dialog.showOpenDialog(win, {
           title: 'Choose a picture for Claudia’s icon',
@@ -161,9 +172,7 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
     }
   });
 
-  settingsStore.onChange((next) => {
-    if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:changed', next);
-  });
+  settingsStore.onChange((next) => ui('changed', next));
 
   const updater = opts.updater;
   ipcMain.handle('claudia-ui:updates', (e) => (fromUi(e) ? updater.status() : null));
@@ -205,42 +214,5 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
         return false;
     }
   });
-  updater.onStatus((s) => {
-    if (win && !win.isDestroyed()) win.webContents.send('claudia-ui:updates-changed', s);
-  });
-}
-
-export function openSettingsWindow(appDir: string) {
-  if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    return;
-  }
-  win = new BrowserWindow({
-    width: 860,
-    height: 680,
-    minWidth: 560,
-    minHeight: 420,
-    title: 'Claudia Settings',
-    autoHideMenuBar: true,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1e1d' : '#faf9f5',
-    webPreferences: {
-      partition: 'claudia-settings',
-      preload: path.join(appDir, 'settingsPreload.js'),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      spellcheck: false,
-    },
-  });
-  win.setMenu(null);
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (ev) => ev.preventDefault());
-  win.loadFile(path.join(appDir, 'settings.html')).catch((e) => log.error('settings window failed to load:', e));
-  win.on('closed', () => {
-    win = null;
-  });
+  updater.onStatus((s) => ui('updates', s));
 }

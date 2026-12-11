@@ -19,11 +19,11 @@
     const s = input.trim().toLowerCase();
     let m = /^#([0-9a-f]{3,8})$/.exec(s);
     if (m) {
-      let h = m[1];
-      if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
-      if (h.length !== 6 && h.length !== 8) return null;
-      const n = (i) => Number.parseInt(h.slice(i, i + 2), 16);
-      return [n(0), n(2), n(4), h.length === 8 ? n(6) / 255 : 1];
+      let h2 = m[1];
+      if (h2.length === 3 || h2.length === 4) h2 = [...h2].map((c) => c + c).join("");
+      if (h2.length !== 6 && h2.length !== 8) return null;
+      const n = (i) => Number.parseInt(h2.slice(i, i + 2), 16);
+      return [n(0), n(2), n(4), h2.length === 8 ? n(6) / 255 : 1];
     }
     m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(s);
     if (m) {
@@ -196,7 +196,32 @@
     if (dark) list.push(".cds-dark-scope", ".cds-dark-scope[data-mode]");
     return list.join(",\n");
   }
-  function compileTheme(theme, mode) {
+  var KNOWN_HIGHLIGHTS = [
+    "epitaxy-reply-selection",
+    "epitaxy-plan-selection",
+    "epitaxy-reply-selection-recolor-builtin",
+    "epitaxy-plan-selection-recolor-builtin",
+    "epitaxy-reply-selection-own-color",
+    "epitaxy-plan-selection-own-color",
+    "epitaxy-reply-selection-own-color-dark",
+    "epitaxy-plan-selection-own-color-dark",
+    "epitaxy-reply-selection-text",
+    "epitaxy-plan-selection-text",
+    "epitaxy-reply-selection-text-recolor-builtin",
+    "epitaxy-plan-selection-text-recolor-builtin"
+  ];
+  function highlightCss(selection, text, extra = []) {
+    const names = [.../* @__PURE__ */ new Set([...KNOWN_HIGHLIGHTS, ...extra.filter((n) => /^[\w-]+$/.test(n))])];
+    const bg = names.filter((n) => !/-text(-|$)/.test(n)).map((n) => `::highlight(${n})`);
+    const fg = names.filter((n) => /-text(-|$)/.test(n)).map((n) => `::highlight(${n})`);
+    return `${bg.join(", ")} { background-color: ${selection} !important; color: ${text} !important; }
+${fg.join(", ")} { color: ${text} !important; }
+.epitaxy-selection-band-layer > div, [data-epitaxy-band] > div { background-color: ${selection} !important; }
+[data-epitaxy-band] { opacity: 1 !important; }
+[data-epitaxy-live-selection]::selection, [data-epitaxy-live-selection] ::selection { color: ${text} !important; }
+`;
+  }
+  function compileTheme(theme, mode, extraHighlights = []) {
     const palette = pickPalette(theme, mode);
     const decls = palette ? paletteVars(palette) : [];
     const fonts = theme.fonts ?? {};
@@ -215,6 +240,7 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
       const sel = palette.selection ?? withAlpha(palette.accent, 0.3);
       css += `::selection { background: ${sel} !important; }
 `;
+      css += highlightCss(sel, palette.text, extraHighlights);
       css += `html, body { background-color: ${palette.background} !important; }
 `;
     }
@@ -224,6 +250,22 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
   }
 
   // src/plugins/Themes/index.ts
+  function highlightNames() {
+    const names = /* @__PURE__ */ new Set();
+    const walk = (rules) => {
+      for (const r of rules) {
+        for (const m of r.cssText.matchAll(/::highlight\(([\w-]*selection[\w-]*)\)/g)) names.add(m[1]);
+        if ("cssRules" in r) walk(r.cssRules);
+      }
+    };
+    for (const sheet2 of document.styleSheets) {
+      try {
+        walk(sheet2.cssRules);
+      } catch {
+      }
+    }
+    return [...names];
+  }
   var Themes = class extends ClaudiaPlugin {
     media = matchMedia("(prefers-color-scheme: dark)");
     requested = void 0;
@@ -250,7 +292,7 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
       let css = "";
       if (entry) {
         try {
-          css = compileTheme(entry.theme, mode);
+          css = compileTheme(entry.theme, mode, highlightNames());
         } catch (e) {
           this.log("theme failed to compile", id, e);
         }
@@ -472,11 +514,11 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     if (previous === NEW_CHAT || mode === "current-tab") return replaceTab(tabs, previous, tab);
     return addTab(tabs, tab, previous);
   }
-  function closeTab(tabs, path, active) {
+  function closeTab(tabs, path, active2) {
     const i = tabs.findIndex((t) => t.path === path);
     if (i < 0) return { tabs, next: null };
     const rest = tabs.filter((t) => t.path !== path);
-    if (path !== active) return { tabs: rest, next: null };
+    if (path !== active2) return { tabs: rest, next: null };
     const neighbor = rest[Math.min(i, rest.length - 1)];
     return { tabs: rest, next: neighbor ? neighbor.path : NEW_CHAT };
   }
@@ -492,9 +534,9 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     rest.splice(i, 0, moving);
     return rest.every((t, j) => t === tabs[j]) ? tabs : rest;
   }
-  function adjacent(tabs, active, step) {
+  function adjacent(tabs, active2, step) {
     if (!tabs.length) return null;
-    const i = tabs.findIndex((t) => t.path === active);
+    const i = tabs.findIndex((t) => t.path === active2);
     if (i < 0) return tabs[step > 0 ? 0 : tabs.length - 1].path;
     return tabs[(i + step + tabs.length) % tabs.length].path;
   }
@@ -1240,6 +1282,576 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
   };
 
+  // src/renderer/press.ts
+  function press(el) {
+    const pointer = (type, buttons) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, pointerType: "mouse", isPrimary: true, pointerId: 1 }));
+    const mouse = (type, buttons) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons }));
+    pointer("pointerdown", 1);
+    mouse("mousedown", 1);
+    pointer("pointerup", 0);
+    mouse("mouseup", 0);
+    mouse("click", 0);
+  }
+
+  // src/plugins/SidebarTrim/templates.json
+  var templates_default = { menu: '<div data-side="right" data-align="start" role="menu" data-cds-overlay="menu" data-cds="Menu" class="grow cds-reset draggable-none relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] bg-surface-popover shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden rounded-[calc(var(--cds-radius)+var(--spacing,0.25rem)*1.5)]" data-cds-list="" style=""><div class="relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b-[length:var(--cds-ring-inner)] border-transparent forced-colors:border-b-0 p-1.5" data-cds-sheet-scroll="" style="--available-width: initial; --available-height: initial; --anchor-width: initial; --anchor-height: initial; --transform-origin: initial;"><div role="menuitem" tabindex="-1" data-cds-icon-row="" class="cds-reset flex w-full items-center gap-xs px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal font-control [--cds-shortcut-cap-ink:var(--cds-text-secondary)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none text-primary data-[disabled]:focus-visible:shadow-focus data-[highlighted]:bg-fill-ghost-selected contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:shadow-none contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-primary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-secondary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-pro:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-warning:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-success:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-danger:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-tint-green:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-checkbox-edge:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:bg-fill-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:text-on-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-fill-ghost-hover:var(--cds-fill-accent-hover)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_[data-cds=Icon]:not([data-cds=Button]_*)]:!text-on-accent not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:bg-current not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-on-accent:var(--cds-fill-accent)] not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-switch-knob:var(--cds-fill-accent)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:text-neutral-900 contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-danger:currentColor] active:bg-fill-ghost-selected active:![box-shadow:var(--tw-inset-shadow,0_0_#0000),var(--tw-inset-ring-shadow,0_0_#0000),var(--tw-ring-offset-shadow,0_0_#0000),var(--tw-ring-shadow,0_0_#0000),var(--tw-shadow,0_0_#0000),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover)),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover))] aria-disabled:active:[--menu-row-held-layer-override:transparent] data-[disabled]:active:[--menu-row-held-layer-override:transparent] disabled:active:[--menu-row-held-layer-override:transparent] has-[[data-cds=Button]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Switch]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Checkbox]:active]:[--menu-row-held-layer-override:transparent]"><span class="flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] ms-[calc((1rem*var(--cds-rem-scale,1)_-_var(--cds-icon))_/_2)]"><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span></span><span class="min-w-0 flex-1 truncate">Scheduled</span><span class="ms-md flex shrink-0 items-center gap-xs"></span></div><div data-orientation="horizontal" role="separator" aria-orientation="horizontal" data-slot="menu-separator" class="mx-2.5 my-1 h-px bg-[color:var(--cds-border-line-muted,var(--cds-border))] forced-colors:bg-[color:CanvasText]"></div><div role="menuitem" tabindex="-1" data-cds-icon-row="" class="cds-reset flex w-full items-center gap-xs px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal font-control [--cds-shortcut-cap-ink:var(--cds-text-secondary)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none text-primary data-[disabled]:focus-visible:shadow-focus data-[highlighted]:bg-fill-ghost-selected contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:shadow-none contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-primary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-secondary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-pro:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-warning:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-success:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-danger:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-tint-green:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-checkbox-edge:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:bg-fill-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:text-on-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-fill-ghost-hover:var(--cds-fill-accent-hover)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_[data-cds=Icon]:not([data-cds=Button]_*)]:!text-on-accent not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:bg-current not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-on-accent:var(--cds-fill-accent)] not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-switch-knob:var(--cds-fill-accent)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:text-neutral-900 contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-danger:currentColor] active:bg-fill-ghost-selected active:![box-shadow:var(--tw-inset-shadow,0_0_#0000),var(--tw-inset-ring-shadow,0_0_#0000),var(--tw-ring-offset-shadow,0_0_#0000),var(--tw-ring-shadow,0_0_#0000),var(--tw-shadow,0_0_#0000),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover)),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover))] aria-disabled:active:[--menu-row-held-layer-override:transparent] data-[disabled]:active:[--menu-row-held-layer-override:transparent] disabled:active:[--menu-row-held-layer-override:transparent] has-[[data-cds=Button]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Switch]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Checkbox]:active]:[--menu-row-held-layer-override:transparent]"><span class="flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] ms-[calc((1rem*var(--cds-rem-scale,1)_-_var(--cds-icon))_/_2)]"></span><span class="min-w-0 flex-1 truncate">Edit sidebar…</span></div></div></div>', dialog: '<div role="dialog" tabindex="-1" data-cds-overlay="" data-cds="Dialog" class="cds-dialog-regions data-[cds-short-window]:[--cds-dialog-title-size:var(--cds-font-size-heading)] data-[cds-short-window]:[--cds-dialog-title-leading:var(--cds-leading-heading)] data-[cds-short-window]:[--cds-dialog-header-pad:var(--cds-toolbar-pad-block)] data-[cds-short-window]:[--cds-dialog-footer-gap:var(--cds-pad-lg)] draggable-none data-[closed]:pointer-events-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:[app-region:initial] after:bg-backdrop after:opacity-0 after:z-50 after:transition-opacity after:duration-base after:ease-out data-[nested-dialog-open]:after:opacity-100 data-[cds-nested-unseen]:!blur-none data-[cds-nested-unseen]:after:hidden fixed left-1/2 top-1/2 -translate-x-1/2 translate-y-[calc(var(--cds-dialog-shift,0px)_-_50%)] flex flex-col supports-[width:1dvw]:[--dialog-window-width:100dvw] w-[calc(var(--dialog-window-width,100vw)_-_2rem_-_2*max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)))] max-h-[calc(100dvh_-_max(2rem,2*var(--desktop-titlebar-inset,0px))_-_2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))] bg-surface-popover forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-dialog shadow-panel-lg cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden [--cds-band-bleed:var(--cds-pad-xl)] transition-[opacity,scale,filter] duration-base ease-[var(--cds-ease-fade),var(--cds-ease-out),var(--cds-ease-out),var(--cds-ease-out),var(--cds-ease-out)] motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] data-[ending-style]:ease-out data-[nested-dialog-open]:blur-[2px] max-w-[400px]" data-cds-tall-window="" style="--nested-dialogs: 0;"><div class="isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-[var(--cds-band-bleed)] break-words m-[var(--cds-ring-inner)] [:where([data-cds-tall-window])_&amp;]:has-[[data-cds-part=band]]:scroll-fade-hide-top [scroll-timeline:--cds-dialog-scroll_block,--cds-scroll-fade-y_block] [:where([data-cds-tall-window])_&amp;]:scroll-pt-[calc(var(--cds-h-control)_+_3_*_var(--cds-dialog-header-pad))]"><div data-cds-part="band" class="[--cds-band-inset:var(--cds-band-bleed,var(--cds-pad-xl))] [--cds-band-pad:var(--cds-dialog-header-pad)] [--cds-band-leading:var(--cds-dialog-title-leading)] -mx-[var(--cds-band-bleed,0px)] first:-mt-[var(--cds-band-bleed,0px)] mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch ps-[var(--cds-band-inset)] pe-[var(--cds-band-pad)] pt-[var(--cds-band-pad)] [--cds-band-described:0] [--cds-band-overhang:calc(var(--cds-band-described)_*_max(0px,(var(--cds-h-control)_-_var(--cds-band-leading))_/_2))] min-h-[calc(var(--cds-h-control)_+_(2_-_var(--cds-band-described))_*_var(--cds-band-pad)_-_var(--cds-band-overhang))] pb-[calc((1_-_var(--cds-band-described))_*_var(--cds-band-pad))] sticky [:where([data-cds-tall-window])_&amp;]:top-[calc(-1_*_var(--cds-band-bleed))] z-[calc(var(--cds-layer-base,0)_+_1000)] bg-[var(--cds-scroll-fade-strip-color,var(--cds-page-bg))] supports-[animation-timeline:scroll()]:has-[+[data-cds-part=band-description]:not(.sr-only,[hidden])]:[--cds-band-described:1] supports-[animation-timeline:scroll()]:has-[+[data-cds-part=band-description]:not(.sr-only,[hidden])]:items-end supports-[animation-timeline:scroll()]:has-[+[data-cds-part=band-description]:not(.sr-only,[hidden])]:mb-[max(1.5_*_var(--spacing),var(--cds-band-overhang))] [:where([data-cds-tall-window])_&amp;]:after:[--cds-band-strip:calc((var(--cds-band-described)_*_var(--cds-band-pad)_+_var(--cds-band-overhang))_*_var(--cds-sticky-edge-start)_*_var(--cds-sticky-edge-active))] after:-z-1 after:h-[var(--cds-band-strip,0px)] after:bg-inherit after:absolute after:inset-x-0 after:bottom-[calc(-1_*_var(--cds-band-strip,0px))] [:where([data-cds-tall-window])_&amp;]:after:border-b after:border-divider supports-[animation-timeline:scroll()]:after:opacity-[calc(var(--cds-sticky-edge-start)_*_var(--cds-sticky-edge-active))] supports-[animation-timeline:scroll()]:after:[animation-name:cds-sticky-edge-start,cds-sticky-edge-active] after:[animation-timing-function:linear] after:[animation-fill-mode:both,none] after:[animation-duration:auto] after:[animation-timeline:--cds-dialog-scroll] after:[animation-range:0px_var(--spacing),0px_101%]"><h2 class="pointer-events-auto [[data-closed]_&amp;]:pointer-events-none min-w-0 flex-1 last:me-[calc(var(--cds-band-inset)_-_var(--cds-band-pad))] break-words text-primary text-[length:var(--cds-dialog-title-size)] leading-[var(--cds-dialog-title-leading)] font-semibold">Edit sidebar</h2><button type="button" data-cds="Button" data-cds-icon-only="" data-cds-ghost="" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden h-control font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-primary font-normal font-control aria-pressed:text-accent focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] aspect-square w-control px-0 [&amp;:disabled:not([aria-busy])]:not-in-data-[cds=SplitDropdownButton]:[--cds-text-button-disabled:var(--cds-text-button-icon-disabled)] pointer-events-auto [[data-closed]_&amp;]:pointer-events-none self-start -mb-[var(--cds-band-overhang)]" aria-label="Close" data-cds-header-close="" data-testid="dialog-close" tabindex="0"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-transparent group-hover/btn:bg-fill-button-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-button-ghost-hover group-hover/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-1-fill-ghost-hover group-[:disabled:not([aria-busy])]/btn:bg-transparent group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-transparent group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:layers-1-accent-layer button-held:bg-fill-button-ghost-hover cds-btn-press-ghost not-forced-colors:button-held:after:content-(--_cds-held-box) button-held:bg-none! group-data-[cds-let-go]/btn:bg-transparent group-data-[cds-let-go]/btn:bg-none!  "></span></span><span class="inline-flex min-w-0 items-center gap-1 "><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span></span></button></div><div role="group" aria-label="Choose which items appear in your sidebar." class="flex flex-col"><span data-unchecked="" role="checkbox" tabindex="0" aria-checked="false" data-cds="Checkbox" class="cds-reset group/cb border-0 outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled inline-flex gap-xs text-start font-sans text-body font-normal text-primary items-start -mx-2 w-auto rounded px-2 py-1 hover:bg-alpha-1"><span class="flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] bg-transparent forced-colors:overflow-clip group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge-hover,var(--cds-border-stronger))] group-data-[checked]/cb:bg-fill-accent group-data-[checked]/cb:border-transparent group-data-[indeterminate]/cb:bg-fill-accent group-data-[indeterminate]/cb:border-transparent group-data-[checked]/cb:group-hover/cb:bg-fill-accent-hover group-data-[indeterminate]/cb:group-hover/cb:bg-fill-accent-hover group-data-[disabled]/cb:group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] group-focus-visible/cb:shadow-focus mt-[calc((1lh_-_var(--cds-checkbox,1rem))_/_2)]"><span class="text-on-accent [clip-path:inset(0_100%_0_0)] group-data-[checked]/cb:[clip-path:inset(0)] group-data-[indeterminate]/cb:[clip-path:inset(0)]"><span data-cds="Icon" aria-hidden="true" style="font-size: var(--cds-checkbox-glyph); font-weight: var(--cds-checkbox-glyph-wght, 533.3);"></span></span></span><span class="min-w-0"><span class="flex items-center gap-sm ps-1"><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span>Scheduled</span></span></span><input tabindex="-1" aria-hidden="true" type="checkbox" style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"><span data-checked="" role="checkbox" tabindex="0" aria-checked="true" data-cds="Checkbox" class="cds-reset group/cb border-0 outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled inline-flex gap-xs text-start font-sans text-body font-normal text-primary items-start -mx-2 w-auto rounded px-2 py-1 hover:bg-alpha-1"><span class="flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] bg-transparent forced-colors:overflow-clip group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge-hover,var(--cds-border-stronger))] group-data-[checked]/cb:bg-fill-accent group-data-[checked]/cb:border-transparent group-data-[indeterminate]/cb:bg-fill-accent group-data-[indeterminate]/cb:border-transparent group-data-[checked]/cb:group-hover/cb:bg-fill-accent-hover group-data-[indeterminate]/cb:group-hover/cb:bg-fill-accent-hover group-data-[disabled]/cb:group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] group-focus-visible/cb:shadow-focus mt-[calc((1lh_-_var(--cds-checkbox,1rem))_/_2)]"><span class="text-on-accent [clip-path:inset(0_100%_0_0)] group-data-[checked]/cb:[clip-path:inset(0)] group-data-[indeterminate]/cb:[clip-path:inset(0)]"><span data-cds="Icon" aria-hidden="true" style="font-size: var(--cds-checkbox-glyph); font-weight: var(--cds-checkbox-glyph-wght, 533.3);"></span></span></span><span class="min-w-0"><span class="flex items-center gap-sm ps-1"><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span>Plugins</span></span></span><input tabindex="-1" aria-hidden="true" type="checkbox" checked="" style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"></div><div data-cds-part="dialog-footer" class="flex flex-col-reverse gap-2 sm:flex-row mt-[var(--cds-dialog-footer-gap)] max-sm:[&amp;&gt;[data-cds-disabled-reason-wrapper]]:flex-col sm:justify-end"><button type="button" data-cds="Button" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden cds-btn-wraps py-[calc((var(--cds-h-control)-1lh)/2)] font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-on-primary font-medium font-control [--cds-shortcut-cap-ink:currentColor] focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] cds-btn-cap" tabindex="0"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-fill-primary group-hover/btn:bg-fill-primary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-primary-hover group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent button-held:bg-fill-primary-hover cds-btn-press-primary not-forced-colors:button-held:after:content-(--_cds-held-box) group-data-[cds-let-go]/btn:bg-fill-primary  forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]"></span></span><span class="inline-flex min-w-0 items-center gap-1 cds-btn-label ">Done</span></button></div></div></div>', portalClass: "cds-root pointer-events-auto relative", backdropClass: "draggable-none fixed inset-0 bg-backdrop data-[closed]:pointer-events-none transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none starting:opacity-0 data-[cds-waited]:starting:!opacity-0 [&[data-cds-waited][data-starting-style]:not(.opacity-0)]:opacity-100" };
+
+  // src/plugins/SidebarTrim/index.ts
+  var HIDE = "data-claudia-trim";
+  var MORE = "data-claudia-more";
+  var LAYER = "data-claudia-trim-layer";
+  var NAV = "[data-nav-item]";
+  var STYLE3 = `[${HIDE}] { display: none !important; }`;
+  var DOTS = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  var wrapperOf = (el) => el.closest("[data-row]") ?? el;
+  var iconOf = (el) => el.querySelector('[data-cds="Icon"]')?.innerHTML ?? "";
+  var PUA = /[\uE000-\uF8FF]/g;
+  function labelOf(el) {
+    const leaves = [...el.querySelectorAll("*")].filter((e) => !e.children.length && !e.closest('[data-cds="Icon"]') && e.textContent?.replace(PUA, "").trim());
+    const text = leaves[0]?.textContent ?? el.getAttribute("aria-label") ?? el.textContent ?? "";
+    return text.replace(PUA, "").trim().slice(0, 60);
+  }
+  function navItems() {
+    const out = [];
+    for (const el of document.querySelectorAll(NAV)) {
+      const id = el.getAttribute("data-nav-item");
+      if (!id || id === "more" || el.closest("[data-row-key]") || el.closest(`[${MORE}]`)) continue;
+      out.push({ key: `nav:${id}`, label: labelOf(el) || id, el, wrap: wrapperOf(el), icon: iconOf(el) });
+    }
+    return out;
+  }
+  function parseHidden(raw) {
+    try {
+      const v = JSON.parse(String(raw ?? "[]"));
+      return Array.isArray(v) ? v.filter((x) => x && typeof x.key === "string").map((x) => ({ key: x.key, label: String(x.label ?? x.key) })) : [];
+    } catch {
+      return [];
+    }
+  }
+  var parse = (html) => {
+    const t = document.createElement("template");
+    t.innerHTML = html.trim();
+    return t.content.firstElementChild;
+  };
+  function portal() {
+    const p = document.createElement("div");
+    p.className = templates_default.portalClass;
+    p.setAttribute(LAYER, "");
+    p.setAttribute("data-cds-portal", "");
+    p.setAttribute("data-mode", document.documentElement.getAttribute("data-mode") ?? "light");
+    p.setAttribute("data-platform", "desktop");
+    p.setAttribute("data-font", "system");
+    p.style.cssText = "--cds-layer-base:100;";
+    return p;
+  }
+  var SidebarTrim = class extends ClaudiaPlugin {
+    menu = null;
+    dialog = null;
+    closeTimer = 0;
+    moreIcon = "";
+    start() {
+      this.api.setStyle(STYLE3, "trim");
+      const signal = this.api.signal;
+      document.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (this.menu && !(e.target instanceof Node && (this.menu.contains(e.target) || e.target.closest?.(`[${MORE}]`)))) this.closeMenu();
+        },
+        { capture: true, signal }
+      );
+      document.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key !== "Escape") return;
+          if (this.dialog) this.closeDialog();
+          else this.closeMenu();
+        },
+        { signal }
+      );
+      window.addEventListener("blur", () => this.closeMenu(), { signal });
+      this.api.observe(() => this.sync(), { root: document.body, debounceMs: 50 });
+      this.sync();
+    }
+    onSettingsChange() {
+      this.sync();
+    }
+    stop() {
+      clearTimeout(this.closeTimer);
+      this.closeMenu();
+      this.closeDialog();
+      for (const el of document.querySelectorAll(`[${HIDE}]`)) el.removeAttribute(HIDE);
+      document.querySelector(`[${MORE}]`)?.remove();
+    }
+    hidden() {
+      return parseHidden(this.config.hidden);
+    }
+    save(list) {
+      this.config.hidden = JSON.stringify(list);
+      this.sync();
+      void this.api.settings.set("hidden", JSON.stringify(list));
+    }
+    sync() {
+      this.apply();
+      this.ensureMore();
+    }
+    /** Marks the hidden items' rows (so the gap goes too). */
+    apply() {
+      const keys = new Set(this.hidden().map((h2) => h2.key));
+      const want = /* @__PURE__ */ new Set();
+      if (keys.size) {
+        for (const it of navItems()) if (keys.has(it.key)) want.add(it.wrap);
+      }
+      for (const el of document.querySelectorAll(`[${HIDE}]`)) if (!want.has(el)) el.removeAttribute(HIDE);
+      for (const el of want) if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, "");
+    }
+    /** The Chat sidebar's own "More" row, after the last item (the Code view has a native one). */
+    ensureMore() {
+      const mine = document.querySelector(`[${MORE}]`);
+      const native = document.querySelector(`${NAV}[data-nav-item="more"]`);
+      if (native) {
+        this.moreIcon = iconOf(native) || this.moreIcon;
+        mine?.remove();
+        return;
+      }
+      const items = navItems();
+      if (!items.length) {
+        mine?.remove();
+        return;
+      }
+      const last = items[items.length - 1].wrap;
+      if (mine && last.nextElementSibling === mine) return;
+      mine?.remove();
+      last.after(this.makeMore(items));
+    }
+    makeMore(items) {
+      const src = items.find((i) => !i.wrap.hasAttribute(HIDE) && i.label && [...i.el.querySelectorAll("*")].filter((e) => !e.children.length && !e.closest('[data-cds="Icon"]') && e.textContent?.replace(PUA, "").trim()).length === 1) ?? items[0];
+      const row = src.wrap.cloneNode(true);
+      row.removeAttribute(HIDE);
+      row.setAttribute(MORE, "");
+      for (const n of [row, ...row.querySelectorAll("*")]) {
+        for (const a of ["data-nav-item", "data-row-key", "aria-current", "data-selected", "data-active", "id", "href", "data-testid"]) n.removeAttribute(a);
+      }
+      const icon2 = row.querySelector('[data-cds="Icon"]');
+      if (icon2) {
+        if (this.moreIcon) icon2.innerHTML = this.moreIcon;
+        else icon2.innerHTML = DOTS;
+      }
+      const leaves = [...row.querySelectorAll("*")].filter((e) => !e.children.length && !e.closest('[data-cds="Icon"]') && e.textContent?.trim());
+      if (leaves[0]) leaves[0].textContent = "More";
+      for (const extra of leaves.slice(1)) extra.remove();
+      const button = row.querySelector("button") ?? row;
+      button.setAttribute("aria-haspopup", "menu");
+      row.addEventListener("pointerenter", () => {
+        clearTimeout(this.closeTimer);
+        this.openMenu(row);
+      });
+      row.addEventListener("pointerleave", () => this.scheduleClose());
+      row.addEventListener(
+        "click",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openMenu(row);
+        },
+        true
+      );
+      return row;
+    }
+    scheduleClose() {
+      clearTimeout(this.closeTimer);
+      this.closeTimer = window.setTimeout(() => this.closeMenu(), 250);
+    }
+    closeMenu() {
+      this.menu?.closest(`[${LAYER}]`)?.remove();
+      this.menu = null;
+    }
+    openMenu(anchor) {
+      if (this.menu || this.dialog) return;
+      const keys = new Set(this.hidden().map((h2) => h2.key));
+      const hiddenNow = navItems().filter((i) => keys.has(i.key));
+      const menu = parse(templates_default.menu);
+      const scroll = menu.querySelector("[data-cds-sheet-scroll]");
+      const [itemT, editT] = [...menu.querySelectorAll('[role="menuitem"]')];
+      const sepT = menu.querySelector('[role="separator"]');
+      scroll.replaceChildren();
+      const wire = (el, run) => {
+        el.addEventListener("pointerenter", () => {
+          for (const o of menu.querySelectorAll("[data-highlighted]")) o.removeAttribute("data-highlighted");
+          el.setAttribute("data-highlighted", "");
+        });
+        el.addEventListener("pointerleave", () => el.removeAttribute("data-highlighted"));
+        el.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeMenu();
+          run();
+        });
+        el.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && el.click());
+      };
+      const setLabel = (el, text) => {
+        const l = el.querySelector(".truncate");
+        if (l) l.textContent = text;
+      };
+      for (const it of hiddenNow) {
+        const el = itemT.cloneNode(true);
+        setLabel(el, it.label);
+        const ic = el.querySelector('[data-cds="Icon"]');
+        if (ic) ic.innerHTML = it.icon;
+        wire(el, () => press(it.el));
+        scroll.append(el);
+      }
+      if (hiddenNow.length) scroll.append(sepT.cloneNode(true));
+      const edit = editT.cloneNode(true);
+      setLabel(edit, "Edit sidebar…");
+      wire(edit, () => this.openDialog());
+      scroll.append(edit);
+      const layer = portal();
+      layer.style.position = "fixed";
+      layer.style.zIndex = "140";
+      layer.append(menu);
+      layer.addEventListener("pointerenter", () => clearTimeout(this.closeTimer));
+      layer.addEventListener("pointerleave", () => this.scheduleClose());
+      document.body.append(layer);
+      const a = anchor.getBoundingClientRect();
+      const r = layer.getBoundingClientRect();
+      layer.style.left = `${Math.min(a.right + 6, innerWidth - r.width - 8)}px`;
+      layer.style.top = `${Math.max(8, Math.min(a.top - 6, innerHeight - r.height - 8))}px`;
+      this.menu = menu;
+    }
+    closeDialog() {
+      this.dialog?.closest(`[${LAYER}]`)?.remove();
+      this.dialog = null;
+    }
+    openDialog() {
+      this.closeDialog();
+      const items = navItems();
+      const keys = () => new Set(this.hidden().map((h2) => h2.key));
+      const dlg = parse(templates_default.dialog);
+      const group = dlg.querySelector('[role="group"]');
+      const spans = [...group.querySelectorAll(':scope > [role="checkbox"]')];
+      const inputs = [...group.querySelectorAll(":scope > input")];
+      const checkedIdx = spans.findIndex((s) => s.hasAttribute("data-checked"));
+      const uncheckedIdx = spans.findIndex((s) => s.hasAttribute("data-unchecked"));
+      const base = { span: spans[checkedIdx >= 0 ? checkedIdx : 0], input: inputs[checkedIdx >= 0 ? checkedIdx : 0] };
+      group.replaceChildren();
+      const setState = (span, input, on) => {
+        span.removeAttribute("data-checked");
+        span.removeAttribute("data-unchecked");
+        span.setAttribute(on ? "data-checked" : "data-unchecked", "");
+        span.setAttribute("aria-checked", String(on));
+        input.checked = on;
+      };
+      void uncheckedIdx;
+      for (const it of items) {
+        const span = base.span.cloneNode(true);
+        const input = base.input.cloneNode(true);
+        const lab = span.querySelector(".ps-1");
+        if (lab) {
+          const ic = lab.querySelector('[data-cds="Icon"]');
+          if (ic) ic.innerHTML = it.icon;
+          for (const n of [...lab.childNodes]) if (n.nodeType === Node.TEXT_NODE) n.remove();
+          lab.append(it.label);
+        }
+        setState(span, input, !keys().has(it.key));
+        const toggle = () => {
+          const wasOn = span.hasAttribute("data-checked");
+          const rest = this.hidden().filter((h2) => h2.key !== it.key);
+          this.save(wasOn ? [...rest, { key: it.key, label: it.label }] : rest);
+          setState(span, input, !wasOn);
+        };
+        span.addEventListener("click", (e) => {
+          e.preventDefault();
+          toggle();
+        });
+        span.addEventListener("keydown", (e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            toggle();
+          }
+        });
+        group.append(span, input);
+      }
+      const layer = portal();
+      const backdrop = document.createElement("div");
+      backdrop.className = templates_default.backdropClass;
+      backdrop.addEventListener("pointerdown", () => this.closeDialog());
+      layer.append(backdrop, dlg);
+      for (const b of dlg.querySelectorAll("button")) b.addEventListener("click", () => this.closeDialog());
+      document.body.append(layer);
+      this.dialog = dlg;
+      dlg.focus();
+    }
+  };
+
+  // src/renderer/entryPoints.ts
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var MARK = "data-claudia-entry";
+  var STYLE4 = `
+[${MARK}] svg { width: 1em; height: 1em; display: block; }
+[${MARK}$="-label"] { font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; white-space: nowrap; }
+`;
+  function icon(d = "M3 6h4.5a3 3 0 1 1 6 0H18v4.5a3 3 0 1 1 0 6V21h-4.5a3 3 0 1 0-6 0H3z") {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.7");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+    return svg;
+  }
+  function swapIcon(el, d) {
+    const glyph = el.querySelector('[data-cds="Icon"]');
+    if (!glyph) return;
+    glyph.textContent = "";
+    glyph.append(icon(d));
+  }
+  function labelOf2(el) {
+    for (const c of el.querySelectorAll("span")) {
+      if (c.querySelector("span, kbd, svg") || c.closest('[data-cds="Shortcut"], [data-cds="Icon"]')) continue;
+      if (c.textContent?.trim()) return c;
+    }
+    return null;
+  }
+  function strip(el, attrs) {
+    for (const a of attrs) el.removeAttribute(a);
+    for (const d of el.querySelectorAll("[id]")) d.removeAttribute("id");
+  }
+  function addSettingsNavSection(nav, mark, entries, opts = {}) {
+    if (!entries.length || nav.querySelector(`[${MARK}="${mark}"]`)) return;
+    const lists = [...nav.querySelectorAll("ul")].filter((u) => !u.hasAttribute(MARK));
+    const lastList = lists[lists.length - 1];
+    if (!lastList) return;
+    const sample = [...lastList.children].find((li) => li.querySelector("button") && !li.querySelector("[aria-current]")) ?? lastList.lastElementChild;
+    const divider = [...nav.querySelectorAll('ul + div[aria-hidden="true"]')][0];
+    if (!sample) return;
+    const list = lastList.cloneNode(false);
+    list.setAttribute(MARK, mark);
+    for (const entry of entries) {
+      const li = sample.cloneNode(true);
+      strip(li, ["data-testid"]);
+      const button = li.querySelector("button");
+      if (!button) continue;
+      strip(button, ["aria-current", "data-selected", "aria-controls"]);
+      const label = labelOf2(button);
+      if (label) label.textContent = entry.label;
+      swapIcon(button, entry.icon);
+      if (entry.id) button.setAttribute("data-claudia-tab", entry.id);
+      if (entry.title) button.title = entry.title;
+      button.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        entry.run();
+      });
+      list.append(li);
+    }
+    const parts = [];
+    if (divider) {
+      const line = () => {
+        const d = divider.cloneNode(true);
+        strip(d, [MARK]);
+        return d;
+      };
+      if (opts.heading) {
+        const cs = getComputedStyle(divider);
+        const row = document.createElement("div");
+        row.setAttribute(MARK, `${mark}-divider`);
+        row.setAttribute("aria-hidden", "true");
+        row.style.cssText = `display:flex;align-items:center;gap:8px;margin:0 ${cs.marginRight} 0 ${cs.marginLeft}`;
+        const label = document.createElement("span");
+        label.setAttribute(MARK, `${mark}-label`);
+        label.textContent = opts.heading;
+        const l = line();
+        const r = line();
+        for (const x of [l, r]) x.style.cssText = "flex:1 1 0;min-width:0;margin:0";
+        row.append(l, label, r);
+        parts.push(row);
+      } else {
+        const d = line();
+        d.setAttribute(MARK, `${mark}-divider`);
+        parts.push(d);
+      }
+    }
+    parts.push(list);
+    const claudia = nav.querySelector(`[${MARK}="settings-nav-divider"]`) ?? nav.querySelector(`[${MARK}="settings-nav"]`);
+    if (claudia && mark !== "settings-nav") claudia.before(...parts);
+    else ([...nav.querySelectorAll(`ul[${MARK}]`)].pop() ?? lastList).after(...parts);
+  }
+  var CLAUDIA_TABS = [
+    { id: "plugins", label: "Claudia plugins", icon: void 0 },
+    { id: "themes", label: "Themes", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 0 1 0 10z" },
+    { id: "updates", label: "Updates", icon: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5" }
+  ];
+  function settingsNavEntry(nav, open) {
+    addSettingsNavSection(nav, "settings-nav", CLAUDIA_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, run: () => open(t.id) })), { heading: "Claudia" });
+  }
+  function installEntryPoints(open) {
+    const sheet2 = new CSSStyleSheet();
+    sheet2.replaceSync(STYLE4);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet2];
+    let queued = false;
+    const scan = () => {
+      queued = false;
+      try {
+        const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
+        if (nav) settingsNavEntry(nav, open);
+      } catch {
+      }
+    };
+    const mo = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(scan);
+    });
+    mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
+    scan();
+  }
+
+  // src/plugins/TidyAccountMenu/index.ts
+  var KINDS2 = ["language", "help", "plans", "apps"];
+  var LABELS = { language: "Language", help: "Help", plans: "View all plans", apps: "Get apps and extensions" };
+  var ICONS = {
+    language: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z",
+    help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5h.01",
+    plans: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+    apps: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14"
+  };
+  var ATTR = "data-claudia-tidy";
+  var REVEAL = "data-claudia-tidy-reveal";
+  var TEXT = {
+    language: /^(language|taal|sprache|langue|idioma|lingua|言語|语言|언어)\b/i,
+    help: /^(help|hulp|hilfe|aide|ayuda|aiuto|ajuda|ヘルプ|帮助|도움)/i,
+    plans: /(plans|abonnementen|pläne|forfaits|planes|piani|プラン|套餐|요금제)/i,
+    apps: /(apps|extensions|extensies|erweiterungen|aplicaciones|app\b|アプリ|应用|앱)/i
+  };
+  function classify(el) {
+    const id = (el.getAttribute("data-testid") ?? "").toLowerCase();
+    const href = (el.getAttribute("href") ?? el.querySelector("a[href]")?.getAttribute("href") ?? "").toLowerCase();
+    if (/language|locale/.test(id)) return "language";
+    if (/help|learn-more/.test(id)) return "help";
+    if (/plan|upgrade|pricing/.test(id) || /\/(upgrade|pricing|plans)/.test(href)) return "plans";
+    if (/download|apps|extension/.test(id) || /\/download/.test(href)) return "apps";
+    const text = (el.innerText ?? el.textContent ?? "").trim().split("\n")[0].trim();
+    for (const k of KINDS2) if (TEXT[k].test(text)) return k;
+    return null;
+  }
+  function isDeadFeedback(el) {
+    const id = (el.getAttribute("data-testid") ?? "").toLowerCase();
+    const text = (el.innerText ?? el.textContent ?? "").replace(/[\uE000-\uF8FF]/g, "").trim().toLowerCase();
+    if (!/feedback/.test(id) && !/^(send )?feedback\b/.test(text)) return false;
+    return true;
+  }
+  var SEP = '[role="separator"]';
+  var SEP_HIDDEN = "data-claudia-tidy-sep";
+  function collapseSeparators(menu) {
+    const parents = /* @__PURE__ */ new Set();
+    for (const s of menu.querySelectorAll(SEP)) if (s.parentElement) parents.add(s.parentElement);
+    for (const parent of parents) {
+      let prev = "start";
+      const seps = [];
+      for (const c of [...parent.children]) {
+        const isSep = c.matches(SEP);
+        if (isSep) c.removeAttribute(SEP_HIDDEN);
+        const gone = c.hasAttribute(ATTR) || !isSep && c.offsetParent === null && c.getClientRects().length === 0;
+        if (gone) continue;
+        if (isSep) {
+          if (prev !== "item") c.setAttribute(SEP_HIDDEN, "");
+          else {
+            prev = "sep";
+            seps.push(c);
+          }
+        } else prev = "item";
+      }
+      if (prev === "sep") seps[seps.length - 1]?.setAttribute(SEP_HIDDEN, "");
+    }
+  }
+  function itemsOf(menu) {
+    return [...menu.querySelectorAll('[role="menuitem"], [role="menuitem"] + a, a[role="menuitem"]')].filter((el) => !el.hasAttribute("data-claudia-entry"));
+  }
+  var TidyAccountMenu = class extends ClaudiaPlugin {
+    pending = null;
+    start() {
+      this.api.setStyle(
+        `:root:not([${REVEAL}]) [${ATTR}], [${SEP_HIDDEN}] { display: none !important; }
+` + KINDS2.map((k) => `:root[${REVEAL}="${k}"] [${ATTR}]:not([${ATTR}="${k}"]) { display: none !important; }`).join("\n"),
+        "tidy"
+      );
+      this.api.observe(() => this.scan(), { root: document.body, debounceMs: 0 });
+      this.scan();
+    }
+    onSettingsChange() {
+      for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
+      for (const el of document.querySelectorAll('[data-claudia-entry="tidy"], [data-claudia-entry="tidy-divider"]')) el.remove();
+      this.scan();
+    }
+    stop() {
+      for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
+      for (const el of document.querySelectorAll('[data-claudia-entry="tidy"], [data-claudia-entry="tidy-divider"]')) el.remove();
+      document.documentElement.removeAttribute(REVEAL);
+    }
+    enabled(k) {
+      return !!this.config[k];
+    }
+    scan() {
+      const menu = document.querySelector('[role="menu"][data-account-menu]');
+      if (menu) {
+        for (const el of itemsOf(menu)) {
+          const k = classify(el);
+          if (k && this.enabled(k)) el.setAttribute(ATTR, k);
+          else if (this.config.feedback && isDeadFeedback(el)) el.setAttribute(ATTR, "feedback");
+        }
+        collapseSeparators(menu);
+        if (this.pending) this.activate(menu, this.pending);
+      } else if (document.documentElement.hasAttribute(REVEAL) && !this.pending) {
+        document.documentElement.removeAttribute(REVEAL);
+      }
+      const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
+      if (nav) {
+        const entries = KINDS2.filter((k) => this.enabled(k)).map((k) => ({ label: LABELS[k], icon: ICONS[k], run: () => this.open(k) }));
+        addSettingsNavSection(nav, "tidy", entries);
+      }
+    }
+    /** Closes Settings, then opens the account menu to use the moved item. */
+    open(k) {
+      const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", esc));
+      document.dispatchEvent(new KeyboardEvent("keydown", esc));
+      this.pending = k;
+      setTimeout(() => {
+        const trigger = document.querySelector('[data-testid="user-menu-button"]') ?? [...document.querySelectorAll('nav button[aria-haspopup="menu"]')].pop() ?? null;
+        if (!trigger) {
+          this.pending = null;
+          this.log("account menu button not found");
+          return;
+        }
+        document.documentElement.setAttribute(REVEAL, k);
+        press(trigger);
+        setTimeout(() => {
+          if (this.pending === k) {
+            this.pending = null;
+            document.documentElement.removeAttribute(REVEAL);
+          }
+        }, 3e3);
+      }, 150);
+    }
+    activate(menu, k) {
+      const el = menu.querySelector(`[${ATTR}="${k}"]`);
+      if (!el) return;
+      this.pending = null;
+      el.focus();
+      if (el.getAttribute("aria-haspopup") || el.hasAttribute("aria-expanded")) {
+        el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+        el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight", bubbles: true, cancelable: true }));
+      } else {
+        press(el);
+      }
+    }
+  };
+
   // src/plugins/Oneko/index.ts
   var SPRITE_SETS = {
     idle: [[-3, -3]],
@@ -1472,7 +2084,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   };
 
   // claudia:claudia:plugins/renderer
-  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "Oneko": Oneko };
+  var plugins = { "Themes": Themes, "CustomFonts": CustomFonts, "AutoSend": AutoSend, "Tabs": Tabs, "OpenInNewWindow": OpenInNewWindow, "SlimComposer": SlimComposer, "StreamerMode": StreamerMode, "NoUpsell": NoUpsell, "SidebarTrim": SidebarTrim, "TidyAccountMenu": TidyAccountMenu, "Oneko": Oneko };
 
   // src/shared/updates.ts
   var DEFAULT_UPDATES = { channel: "stable", pr: 0, auto: true };
@@ -1583,148 +2195,742 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     return Object.assign(close, { update: (t) => void (label.textContent = t) });
   }
 
-  // src/renderer/entryPoints.ts
-  var SVG_NS = "http://www.w3.org/2000/svg";
-  var MARK = "data-claudia-entry";
-  var STYLE3 = `
-[${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
-[${MARK}] svg { width: 1em; height: 1em; display: block; }
+  // src/renderer/kit.snapshot.json
+  var kit_snapshot_default = {
+    titled: "mb-xl last:mb-0 ",
+    outer: "flex flex-col",
+    scroll: "relative min-h-0 flex-1 overflow-x-hidden [&_.settings-row-title]:scroll-mt-(--cds-pad-lg) overflow-y-auto p-lg focus-visible:rounded-b-dialog focus-visible:-outline-offset-2 [scrollbar-gutter:stable] [&_[data-settings-section]]:gap-4 [&_[data-settings-section]]:mb-4 [&_[data-settings-section]]:pb-4 max-sm:@container/settings-pane",
+    groupHeader: '<div data-settings-group-header="" class="settings-group-header flex items-start justify-between gap-lg @max-md/settings-pane:flex-col @max-md/settings-pane:items-stretch @max-md/settings-pane:justify-start @max-md/settings-pane:gap-sm"><div class="flex min-w-0 flex-col gap-1"><h3 data-settings-group-title="" class="text-heading-semibold text-primary settings-row-title self-start rounded outline-none focus-visible:shadow-focus focus-visible:outline-hidden">{{title}}</h3></div></div>',
+    groupBody: "settings-group-body settings-group-dividers [&>:not([role=group]):not([data-cds=DataTable]):not([data-settings-table]):not([role=treegrid]):not([data-settle-slot])]:py-md",
+    row: "flex items-center justify-between gap-lg @max-md/settings-pane:flex-col @max-md/settings-pane:items-stretch @max-md/settings-pane:justify-start @max-md/settings-pane:gap-sm  py-md  ",
+    text: "flex flex-col justify-center gap-1 min-w-0 flex-1 break-words",
+    titleWrap: "max-w-full text-body text-primary",
+    titleSpan: "settings-row-title inline-block max-w-full align-top",
+    control: "flex shrink-0 items-center",
+    desc: "text-body text-secondary",
+    switchHtml: '<span data-unchecked="" role="switch" tabindex="0" aria-checked="false" data-cds="Switch" class="cds-reset relative inline-flex shrink-0 rounded-full border-0 outline-none focus-visible:outline-hidden bg-[var(--cds-switch-track)] hover:bg-[var(--cds-switch-track-hover)] data-[checked]:bg-fill-accent data-[checked]:hover:bg-fill-accent-hover data-[disabled]:opacity-disabled data-[disabled]:hover:bg-[var(--cds-switch-track)] data-[checked]:data-[disabled]:hover:bg-fill-accent focus-visible:shadow-focus forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] forced-colors:data-[checked]:border-[color:Highlight] forced-colors:data-[checked]:!bg-[color:Highlight] h-[var(--cds-switch-h)] w-[calc(var(--cds-switch-h,1.25rem)*1.8)] p-[2px] forced-colors:p-px"><span data-unchecked="" class="block rounded-full bg-[var(--cds-switch-knob)] shadow-sm transition-transform duration-snap ease-overshoot motion-reduce:transition-none forced-colors:bg-[color:CanvasText] forced-colors:data-[checked]:bg-[color:HighlightText] size-[calc(var(--cds-switch-h,1.25rem)-4px)] data-[checked]:translate-x-[calc(var(--cds-switch-h,1.25rem)*0.8)] data-[checked]:[&amp;:where(:root[dir=rtl]_:dir(rtl))]:-translate-x-[calc(var(--cds-switch-h,1.25rem)*0.8)]"></span></span>',
+    buttonHtml: '<button type="button" data-cds="Button" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden cds-btn-wraps py-[calc((var(--cds-h-control)-1lh)/2)] font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-primary font-normal font-control aria-pressed:text-accent focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] cds-btn-cap"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-fill-secondary group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary group-hover/btn:layers-1-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:layers-2-fill-ghost-hover group-hover/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-3-fill-ghost-hover group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:layers-1-accent-layer button-held:layers-2-fill-ghost-hover group-data-[cds-let-go]/btn:bg-none! shadow-[0_0_0_var(--cds-flat-edge,0)_var(--cds-border)] forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]"></span></span><span class="inline-flex min-w-0 items-center gap-1 cds-btn-label ">{{label}}</span></button>',
+    inputHtml: '<input data-cds="TextInput" class="cds-input cds-reset h-control ps-md rounded bg-fill-field shadow-field-ring field-fill data-[invalid]:shadow-field-invalid forced-colors:[&amp;:not(:focus-visible)]:[outline:1px_solid_CanvasText] forced-colors:[&amp;:not(:focus-visible)]:[outline-offset:-1px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-width:2px] forced-colors:data-[invalid]:[&amp;:not(:focus-visible)]:[outline-offset:-2px] font-sans text-body font-normal text-primary transition duration-fast pe-md placeholder:text-placeholder outline-none focus-visible:outline-hidden enabled:[&amp;:hover:not(:focus):not([data-invalid])]:shadow-field-hover disabled:opacity-disabled field-fill-hover focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger w-56">'
+  };
+
+  // src/renderer/kit.ts
+  var clean2 = (el) => {
+    const c = el.cloneNode(true);
+    for (const n of [c, ...c.querySelectorAll("*")]) {
+      for (const a of [...n.attributes]) {
+        if (/^(id|for|aria-labelledby|aria-describedby|data-base-ui-.*|data-drill-in-opener|data-initial-focus|data-highlighted|data-pressed|data-popup-open)$/.test(a.name)) n.removeAttribute(a.name);
+      }
+    }
+    return c;
+  };
+  var cls = (el) => el?.getAttribute("class") ?? "";
+  function readKit(root) {
+    const out = {};
+    try {
+      const titled = root.querySelector("section[data-settings-section-titled]");
+      if (titled) {
+        out.titled = cls(titled);
+        out.outer = cls(titled.parentElement);
+        out.scroll = cls(titled.parentElement?.parentElement);
+        const header = titled.querySelector("[data-settings-group-header]");
+        if (header) {
+          const h2 = clean2(header);
+          const title = h2.querySelector("[data-settings-group-title]");
+          if (title) title.textContent = "{{title}}";
+          out.groupHeader = h2.outerHTML;
+          out.groupBody = cls(header.nextElementSibling);
+        }
+      }
+      const row = [...root.querySelectorAll("[data-settings-row]")].find(
+        (r) => r.querySelector(":scope > [data-settings-text]") && r.querySelector(":scope > [data-settings-control]")
+      );
+      if (row) {
+        const text = row.querySelector(":scope > [data-settings-text]");
+        out.row = cls(row);
+        out.text = cls(text);
+        out.titleWrap = cls(text.firstElementChild);
+        out.titleSpan = cls(text.firstElementChild?.querySelector("span"));
+        out.control = cls(row.querySelector(":scope > [data-settings-control]"));
+        const desc = root.querySelector("[data-settings-desc]");
+        if (desc) out.desc = cls(desc);
+      }
+      const sw = root.querySelector('[data-cds="Switch"]');
+      if (sw) out.switchHtml = clean2(sw).outerHTML;
+      const btn = [...root.querySelectorAll('button[data-cds="Button"]')].find(
+        (b) => !b.hasAttribute("data-cds-icon-only") && !b.hasAttribute("aria-haspopup") && !b.querySelector('[data-cds="Icon"]') && (b.textContent ?? "").trim() && b.querySelector('[data-cds-part="paint"]')
+      );
+      if (btn) {
+        const b = clean2(btn);
+        const label = [...b.querySelectorAll("span")].reverse().find((s) => !s.children.length && s.textContent?.trim());
+        if (label) label.textContent = "{{label}}";
+        out.buttonHtml = b.outerHTML;
+      }
+      const input = root.querySelector('input[data-cds="TextInput"]');
+      if (input) {
+        const i = clean2(input);
+        i.removeAttribute("value");
+        i.removeAttribute("placeholder");
+        i.removeAttribute("aria-label");
+        out.inputHtml = i.outerHTML;
+      }
+    } catch {
+    }
+    return out;
+  }
+  var fresh = {};
+  function currentKit(root) {
+    if (root) {
+      const live = readKit(root);
+      if (live.scroll && !/overflow-y-auto/.test(live.scroll)) delete live.scroll;
+      if (live.outer && !/\bflex\b/.test(live.outer)) delete live.outer;
+      for (const [k, v] of Object.entries(live)) if (v) fresh[k] = v;
+    }
+    return { ...kit_snapshot_default, ...fresh };
+  }
+  var tpl = document.createElement("template");
+  function fromHtml(html, vars = {}) {
+    tpl.innerHTML = html.trim();
+    const el = tpl.content.firstElementChild.cloneNode(true);
+    for (const [k, v] of Object.entries(vars)) {
+      const mark = `{{${k}}}`;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue?.includes(mark)) n.nodeValue = n.nodeValue.replace(mark, v);
+    }
+    return el;
+  }
+
+  // src/renderer/settingsPane.ts
+  var MARK2 = "data-claudia-pane";
+  var HIDDEN = "data-claudia-hidden";
+  var STYLE5 = `
+[${HIDDEN}] { display: none !important; }
+[${MARK2}] .claudia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding-block: 12px; }
+[${MARK2}] .claudia-tile {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px;
+  background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); color: var(--cds-text-primary, inherit);
+}
+[${MARK2}] .claudia-tile:hover { box-shadow: inset 0 0 0 1px var(--cds-border-strong, rgba(127,127,127,.5)); }
+[${MARK2}] .claudia-tile[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--cds-fill-accent, currentColor); }
+[${MARK2}] .claudia-tile:focus-visible { outline: 2px solid var(--cds-fill-accent, currentColor); outline-offset: 2px; }
+[${MARK2}] .claudia-tile small, [${MARK2}] .claudia-note { color: var(--cds-text-secondary, inherit); font-size: 12px; }
+[${MARK2}] .claudia-swatches { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-bottom: 6px; box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); }
+[${MARK2}] .claudia-swatches i { flex: 1; }
+[${MARK2}] .claudia-tile img { width: 56px; height: 56px; margin-bottom: 4px; }
+[${MARK2}] .claudia-tile.add .plus { width: 56px; height: 56px; margin-bottom: 4px; display: grid; place-items: center; font-size: 26px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.4)); }
+[${MARK2}] .claudia-sub { padding-inline-start: 16px; border-inline-start: 2px solid var(--cds-border, rgba(127,127,127,.25)); margin-inline-start: 4px; }
+[${MARK2}] .claudia-controls { display: flex; align-items: center; gap: 10px; }
+[${MARK2}] .claudia-warn { color: var(--cds-text-warning, var(--cds-text-accent, inherit)); font-size: 12px; margin: 6px 0 0; }
+[${MARK2}] .claudia-pull { box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+[${MARK2}] .claudia-banner { background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+[${MARK2}] textarea.claudia-area { height: auto; min-height: 110px; padding-block: 8px; width: 100%; font-family: var(--cds-font-mono, monospace); font-size: 12px; resize: vertical; }
+[${MARK2}] select.claudia-select { width: 14rem; }
+[${MARK2}] progress { width: 160px; accent-color: var(--cds-fill-accent, currentColor); }
+[${MARK2}] dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; padding-block: 12px; }
+[${MARK2}] dt { color: var(--cds-text-secondary, inherit); }
+[${MARK2}] dd { margin: 0; word-break: break-all; }
+[${MARK2}] input[type=color] { width: 44px; height: 28px; padding: 2px; border-radius: 8px; border: 0; background: transparent; }
+[data-claudia-overlay] { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+[data-claudia-overlay] > div {
+  width: min(880px, 92vw); height: min(720px, 86vh); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  background: var(--cds-surface-popover, var(--cds-surface-2, Canvas)); color: var(--cds-text-primary, CanvasText);
+  box-shadow: 0 24px 80px rgba(0,0,0,.4), inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.3)); font: 14px/1.5 var(--cds-font-sans, system-ui, sans-serif);
+}
+[data-claudia-overlay] header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; font-weight: 600; font-size: 16px; }
+[data-claudia-overlay] header button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 8px; }
+[data-claudia-overlay] header button:hover { background: var(--cds-alpha-1, rgba(127,127,127,.15)); }
 `;
-  function icon() {
-    const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.7");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    const p = document.createElementNS(SVG_NS, "path");
-    p.setAttribute("d", "M6 8h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v3h-3a2 2 0 1 0-4 0H6z");
-    svg.append(p);
-    return svg;
-  }
-  function swapIcon(el) {
-    const glyph = el.querySelector('[data-cds="Icon"]');
-    if (!glyph) return;
-    glyph.textContent = "";
-    glyph.append(icon());
-  }
-  function labelOf(el) {
-    for (const c of el.querySelectorAll("span")) {
-      if (c.querySelector("span, kbd, svg") || c.closest('[data-cds="Shortcut"], [data-cds="Icon"]')) continue;
-      if (c.textContent?.trim()) return c;
+  function h(tag, props = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === void 0 || v === null || v === false) continue;
+      if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (k === "className") el.className = v;
+      else if (k in el && k !== "list") el[k] = v;
+      else el.setAttribute(k, String(v));
     }
-    return null;
+    for (const c of children.flat()) if (c !== null && c !== void 0 && c !== false) el.append(c);
+    return el;
   }
-  function strip(el, attrs) {
-    for (const a of attrs) el.removeAttribute(a);
-    for (const d of el.querySelectorAll("[id]")) d.removeAttribute("id");
-  }
-  function closeMenu2(menu) {
-    const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
-    menu.dispatchEvent(new KeyboardEvent("keydown", esc));
-  }
-  function addShift(shortcut) {
-    const keys = shortcut.querySelectorAll("kbd");
-    const last = keys[keys.length - 1];
-    if (!last) return;
-    const mac = /⌘/.test(shortcut.textContent ?? "");
-    const shift = last.cloneNode(false);
-    shift.textContent = mac ? "⇧" : "Shift";
-    const plus = keys[0]?.nextElementSibling;
-    if (!mac && plus && plus.tagName !== "KBD") {
-      last.before(shift, plus.cloneNode(true));
-    } else {
-      keys[0].before(shift);
+  var IMPORT_ERRORS = {
+    unreadable: "That file isn't a picture Claudia can read. Try a PNG or JPEG.",
+    failed: "Couldn't save that picture. See the logs."
+  };
+  var TAB_IDS = ["plugins", "themes", "updates"];
+  var asTab = (t) => TAB_IDS.includes(t ?? "") ? t : "plugins";
+  var Pane = class {
+    /** One page per Claudia tab in Claude's Settings nav; the fallback overlay shows them all ('all'). */
+    constructor(ui2, dialog, tab = "plugins") {
+      this.ui = ui2;
+      this.tab = tab;
+      this.kit = currentKit(dialog);
+      this.scroll = h("div", { className: this.kit.scroll, style: "flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:var(--cds-pad-lg,16px);scrollbar-gutter:stable" });
     }
-  }
-  function accountItem(menu, open) {
-    if (menu.querySelector(`[${MARK}]`)) return;
-    const settings = menu.querySelector('[role="menuitem"][data-testid="user-menu-settings"]');
-    if (!settings) return;
-    const item = settings.cloneNode(true);
-    strip(item, ["id", "data-testid", "data-highlighted", "data-cds-opens-dialog", "aria-describedby"]);
-    item.setAttribute(MARK, "account");
-    item.setAttribute("aria-keyshortcuts", "Control+Shift+,");
-    item.setAttribute("data-cds-shortcut", "Control+Shift+,");
-    const label = labelOf(item);
-    if (label) label.textContent = "Claudia Settings";
-    swapIcon(item);
-    const shortcut = item.querySelector('[data-cds="Shortcut"]');
-    if (shortcut) addShift(shortcut);
-    const activate = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closeMenu2(menu);
-      open();
-    };
-    item.addEventListener("click", activate);
-    item.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") activate(e);
-    });
-    item.addEventListener("pointerenter", () => {
-      for (const other of menu.querySelectorAll("[data-highlighted]")) other.removeAttribute("data-highlighted");
-      item.setAttribute("data-highlighted", "");
-    });
-    item.addEventListener("pointerleave", () => item.removeAttribute("data-highlighted"));
-    settings.after(item);
-  }
-  function settingsNavEntry(nav, open) {
-    if (nav.querySelector(`[${MARK}]`)) return;
-    const lists = nav.querySelectorAll("ul");
-    const lastList = lists[lists.length - 1];
-    if (!lastList) return;
-    const sample = [...lastList.children].find((li2) => li2.querySelector("button") && !li2.querySelector("[aria-current]")) ?? lastList.lastElementChild;
-    const divider = [...nav.querySelectorAll('ul + div[aria-hidden="true"]')][0];
-    if (!sample) return;
-    const list = lastList.cloneNode(false);
-    list.setAttribute(MARK, "settings-nav");
-    const li = sample.cloneNode(true);
-    strip(li, ["data-testid"]);
-    const button = li.querySelector("button");
-    if (!button) return;
-    strip(button, ["aria-current", "data-selected", "aria-controls"]);
-    const label = labelOf(button);
-    if (label) label.textContent = "Claudia";
-    swapIcon(button);
-    button.title = "Opens Claudia Settings";
-    button.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      open();
-    });
-    list.append(li);
-    const parts = [];
-    if (divider) {
-      const d = divider.cloneNode(true);
-      d.setAttribute(MARK, "settings-nav-divider");
-      parts.push(d);
+    state;
+    updates = null;
+    kit;
+    scroll;
+    expanded = /* @__PURE__ */ new Set();
+    query = "";
+    pr = { open: false, input: "", busy: false, info: null, error: "" };
+    icons = { data: null, key: "", loading: "", error: "" };
+    timer = 0;
+    async start() {
+      const [s, u] = await Promise.all([this.ui("get"), this.ui("updates")]);
+      if (!s) {
+        this.scroll.replaceChildren(h("p", {}, "Claudia Settings could not load. See the logs."));
+        return;
+      }
+      this.state = s;
+      this.updates = u;
+      this.render();
     }
-    parts.push(list);
-    lastList.after(...parts);
-  }
-  function installEntryPoints(open) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(STYLE3);
+    onEvent(event, payload) {
+      if (!this.state) return;
+      if (event === "changed") {
+        this.state.settings = payload;
+        const a = document.activeElement;
+        if (a && this.scroll.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
+        this.render();
+      } else if (event === "updates") {
+        this.updates = payload;
+        const a = document.activeElement;
+        if (a && this.scroll.contains(a) && a.tagName === "INPUT" && a.type === "text") return;
+        this.render();
+      }
+    }
+    dispose() {
+      clearTimeout(this.timer);
+    }
+    // ---- Claude's parts ----
+    group(title, ...children) {
+      const k = this.kit;
+      const section = h("section", { className: k.titled, "data-settings-section-titled": "" });
+      section.append(fromHtml(k.groupHeader, { title }), h("div", { className: k.groupBody }, children));
+      return section;
+    }
+    row(title, desc, control, opts = {}) {
+      const k = this.kit;
+      const text = h(
+        "div",
+        { className: k.text, "data-settings-text": "" },
+        h("div", { className: k.titleWrap }, h("span", { className: k.titleSpan }, title)),
+        desc ? h("div", { className: k.desc, "data-settings-desc": "" }, desc) : null,
+        opts.note ? h("div", { className: "claudia-note" }, opts.note) : null
+      );
+      const ctl = h("div", { className: k.control, "data-settings-control": "" }, control);
+      const row = h("div", { className: k.row, role: "group", "data-settings-row": "", "data-settings-item": "" });
+      if (opts.wide) {
+        row.style.flexDirection = "column";
+        row.style.alignItems = "stretch";
+        ctl.style.display = "block";
+        ctl.style.width = "100%";
+      }
+      row.append(text, ctl);
+      return row;
+    }
+    toggle(checked, onChange, label) {
+      const el = fromHtml(this.kit.switchHtml);
+      let on = checked;
+      const paint = () => {
+        for (const n of [el, ...el.querySelectorAll("span")]) {
+          n.toggleAttribute("data-checked", on);
+          n.toggleAttribute("data-unchecked", !on);
+        }
+        el.setAttribute("aria-checked", String(on));
+      };
+      el.setAttribute("aria-label", label);
+      el.setAttribute("tabindex", "0");
+      paint();
+      const flip = () => {
+        on = !on;
+        paint();
+        onChange(on);
+      };
+      el.addEventListener("click", flip);
+      el.addEventListener("keydown", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          flip();
+        }
+      });
+      return el;
+    }
+    button(label, onclick, opts = {}) {
+      const b = fromHtml(this.kit.buttonHtml, { label });
+      if (opts.title) b.title = opts.title;
+      if (opts.disabled) {
+        b.disabled = true;
+        b.setAttribute("data-disabled", "");
+      }
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (!opts.disabled) onclick();
+      });
+      return b;
+    }
+    /** Claude's text input, as an <input>, <select> or <textarea>. */
+    field(tag, props = {}) {
+      const base = fromHtml(this.kit.inputHtml);
+      const el = h(tag, props);
+      el.className = base.className;
+      for (const a of ["data-cds"]) if (base.hasAttribute(a)) el.setAttribute(a, base.getAttribute(a));
+      return el;
+    }
+    // ---- Controls for plugin settings ----
+    control(meta, key, s, value) {
+      const set = (v) => void this.ui("set-plugin", meta.id, key, v);
+      switch (s.type) {
+        case "boolean":
+          return this.toggle(value, set, s.label);
+        case "number": {
+          const el = this.field("input", { type: "number", value: String(value), min: s.min, max: s.max, step: s.step ?? 1, onchange: (e) => set(Number(e.target.value)) });
+          el.style.width = "8rem";
+          return el;
+        }
+        case "text":
+          return this.field("input", { type: "text", value: String(value), placeholder: s.placeholder ?? "", maxLength: s.maxLength ?? 1e4, onchange: (e) => set(e.target.value) });
+        case "textarea":
+          return this.field("textarea", { value: String(value), placeholder: s.placeholder ?? "", spellcheck: false, className: "claudia-area", onchange: (e) => set(e.target.value) });
+        case "color":
+          return h("input", { type: "color", value: String(value), onchange: (e) => set(e.target.value) });
+        case "select": {
+          const options = s.dynamicOptions === "themes" ? [{ value: "none", label: "None (Claude default)" }, ...this.state.themes.map((t) => ({ value: t.id, label: t.name + (t.source === "user" ? " (yours)" : "") }))] : s.options;
+          const el = this.field("select", { onchange: (e) => set(e.target.value) });
+          el.classList.add("claudia-select");
+          el.append(...options.map((o) => h("option", { value: o.value, selected: o.value === value }, o.label)));
+          return el;
+        }
+        case "file": {
+          const input = this.field("input", { type: "text", value: String(value), placeholder: "No file chosen", onchange: (e) => set(e.target.value) });
+          return h("div", { className: "claudia-controls" }, input, this.button("Browse…", async () => {
+            const file = await this.ui("pick-file", s.accept ?? []);
+            if (file) set(file);
+          }));
+        }
+      }
+    }
+    // ---- Groups ----
+    pluginsGroup() {
+      const rows = [];
+      const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
+      const matches = (meta) => {
+        const hay = [meta.pluginName, meta.description, ...Object.values(meta.settings).flatMap((x) => [x.label, x.description ?? ""])].join(" ").toLowerCase();
+        return words.every((w) => hay.includes(w));
+      };
+      const search = this.field("input", {
+        type: "search",
+        value: this.query,
+        placeholder: "Search plugins",
+        "aria-label": "Search plugins",
+        "data-claudia-search": "",
+        oninput: (e) => {
+          this.query = e.target.value;
+          this.render();
+          const el = this.scroll.querySelector("[data-claudia-search]");
+          el?.focus();
+          el?.setSelectionRange(el.value.length, el.value.length);
+        }
+      });
+      rows.push(this.row("Search", null, search));
+      for (const meta of this.state.metas) {
+        if (words.length && !matches(meta)) continue;
+        const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
+        const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k].hidden);
+        const open = this.expanded.has(meta.id);
+        const more = keys.length ? this.button(open ? "Hide settings" : `Settings (${keys.length})`, () => {
+          if (open) this.expanded.delete(meta.id);
+          else this.expanded.add(meta.id);
+          this.render();
+        }) : null;
+        rows.push(
+          this.row(meta.pluginName, meta.description, h("div", { className: "claudia-controls" }, more, this.toggle(cfg.enabled, (v) => void this.ui("set-plugin", meta.id, "enabled", v), `Turn ${meta.pluginName} on or off`)), { note: meta.note })
+        );
+        if (open) {
+          rows.push(
+            h("div", { className: "claudia-sub" }, keys.map((k) => {
+              const s = meta.settings[k];
+              return this.row(s.label, s.description ?? null, this.control(meta, k, s, cfg[k]), { wide: s.type === "textarea" });
+            }))
+          );
+        }
+      }
+      if (words.length && rows.length === 1) rows.push(h("p", { className: "claudia-note" }, "No plugin matches that."));
+      return this.group("Claudia plugins", ...rows);
+    }
+    themesGroup() {
+      const meta = this.state.metas.find((m) => m.id === "Themes");
+      const cfg = meta && pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins.Themes);
+      const current = cfg?.enabled ? String(cfg.theme) : "none";
+      const pick = async (id) => {
+        await this.ui("set-plugin", "Themes", "theme", id);
+        if (id !== "none" && !cfg?.enabled) await this.ui("set-plugin", "Themes", "enabled", true);
+      };
+      const tile = (id, name, desc, swatches) => h(
+        "button",
+        { type: "button", role: "radio", "aria-checked": String(id === current), className: "claudia-tile", onclick: () => void pick(id) },
+        h("div", { className: "claudia-swatches" }, (swatches.length ? swatches : ["#faf9f5", "#f0eee6", "#1f1e1d", "#c96442"]).map((c) => {
+          const i = h("i");
+          i.style.background = c;
+          return i;
+        })),
+        h("b", {}, name),
+        h("small", {}, desc)
+      );
+      return this.group(
+        "Themes",
+        h("div", { className: "claudia-grid", role: "radiogroup", "aria-label": "Theme" }, tile("none", "Claude default", "No theme", []), this.state.themes.map((t) => tile(t.id, t.name, t.description || (t.source === "user" ? "Your theme" : ""), t.swatches))),
+        this.row("Your own themes", "Drop .json theme files into the themes folder. They show up here after you reopen Settings.", this.button("Open themes folder", () => void this.ui("action", "open-themes-folder")))
+      );
+    }
+    async loadIcons(appearance, force = false) {
+      const ic = this.icons;
+      if (!force && (ic.key === appearance || ic.loading === appearance)) return;
+      ic.loading = appearance;
+      const data = await this.ui("app-icon", "tiles", appearance);
+      ic.loading = "";
+      ic.data = data;
+      ic.key = appearance;
+      this.render();
+    }
+    appIconGroup() {
+      const meta = this.state.metas.find((m) => m.id === "AppIcon");
+      if (!meta) return null;
+      const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins.AppIcon);
+      const appearance = String(cfg.appearance);
+      const selected = cfg.enabled ? String(cfg.icon) : "claudia";
+      const ic = this.icons;
+      if (ic.key !== appearance) void this.loadIcons(appearance);
+      const data = ic.key === appearance ? ic.data : null;
+      const set = (key, value) => this.ui("set-plugin", "AppIcon", key, value);
+      const pick = async (id) => {
+        await set("icon", id);
+        if (!cfg.enabled) await set("enabled", true);
+      };
+      const upload = async () => {
+        const r = await this.ui("app-icon", "import");
+        ic.error = IMPORT_ERRORS[r] ?? "";
+        await this.loadIcons(appearance, true);
+      };
+      const remove = async () => {
+        if (!confirm("Remove your picture? Claudia goes back to its own icon if you were using it.")) return;
+        const ok = await this.ui("app-icon", "remove");
+        ic.error = ok ? "" : "Couldn't remove your picture. See the logs.";
+        await this.loadIcons(appearance, true);
+      };
+      const tile = (id, label, detail, src, onMenu) => h(
+        "button",
+        { type: "button", role: "radio", "aria-checked": String(selected === id), className: "claudia-tile", onclick: () => void pick(id), oncontextmenu: onMenu && ((e) => (e.preventDefault(), onMenu())) },
+        h("img", { src, alt: "" }),
+        h("b", {}, label),
+        h("small", {}, detail)
+      );
+      const grid = data ? h(
+        "div",
+        { className: "claudia-grid", role: "radiogroup", "aria-label": "App icon" },
+        data.tiles.map((t) => tile(t.id, t.label, t.detail, this.assetSrc(t.src))),
+        data.custom && tile("custom", "Your picture", "Right-click to remove", data.custom, () => void remove()),
+        h("button", { type: "button", className: "claudia-tile add", onclick: () => void upload() }, h("span", { className: "plus" }, "+"), h("b", {}, data.custom ? "Another picture…" : "Your picture…"), h("small", {}, "PNG or JPEG, square works best"))
+      ) : h("p", { className: "claudia-note" }, "Loading…");
+      const light = this.field("select", { onchange: (e) => void set("appearance", e.target.value) });
+      light.classList.add("claudia-select");
+      light.append(...[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => h("option", { value: v, selected: v === appearance }, l)));
+      return this.group(
+        "App icon",
+        grid,
+        ic.error ? h("p", { className: "claudia-warn" }, ic.error) : null,
+        this.row("Light or dark", "System follows your taskbar, and switches when it does.", light),
+        this.row("In the tray too", "Shows it instead of Claude's tray icon. Claude's own icon keeps Claude's.", this.toggle(cfg.tray === true, (v) => void set("tray", v), "Use it in the tray too")),
+        this.row("Use the App Icon plugin", "Off: Claudia's own icon, and Claude's tray icon.", this.toggle(cfg.enabled, (v) => void set("enabled", v), "Use the App Icon plugin")),
+        this.state.info.platform === "win32" ? h("p", { className: "claudia-note" }, "Pinned and Start menu shortcuts follow a few seconds later. If a pinned Claudia keeps its old icon, unpin it and pin it again.") : null
+      );
+    }
+    /** Built-in tiles name files in Claudia's app folder; the page reaches them over claudia://. */
+    assetSrc(src) {
+      if (/^(data:|https?:|claudia:)/.test(src)) return src;
+      return (window.__claudiaRuntime?.data.assetBase ?? "") + src.replace(/^assets\//, "").split("/").map(encodeURIComponent).join("/");
+    }
+    ago(t) {
+      if (!t) return "";
+      const m = Math.round((Date.now() - t) / 6e4);
+      return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+    }
+    buildLine(b, builtin) {
+      if (!b) return `v${builtin}, the installed copy`;
+      return b.label + (b.title ? ` · ${b.title}` : "") + (b.author ? ` (by ${b.author})` : "");
+    }
+    async lookupPr() {
+      const pr = this.pr;
+      const n = Number(pr.input.replace(/^#/, "").trim());
+      pr.info = null;
+      pr.error = "";
+      if (!Number.isInteger(n) || n <= 0) {
+        pr.error = "Type a pull request number, like 12.";
+        return this.render();
+      }
+      pr.busy = true;
+      this.render();
+      const r = await this.ui("update", "lookup-pr", n);
+      pr.busy = false;
+      if (r && typeof r === "object" && "error" in r) pr.error = String(r.error);
+      else pr.info = r;
+      this.render();
+    }
+    pullCard(p) {
+      return h(
+        "div",
+        { className: "claudia-pull" },
+        h("b", {}, `#${p.number} ${p.title}`),
+        h("div", { className: "claudia-note" }, `by ${p.author} · ${p.state} · ${p.sha.slice(0, 7)}`, p.url && " · ", p.url && h("a", { href: p.url, target: "_blank" }, "view on GitHub")),
+        h("p", { className: "claudia-warn" }, p.problem || "This runs the code from this pull request inside your Claude window, with full access to the page. Only switch to pull requests you trust."),
+        h("div", { style: "margin-top:8px" }, this.button(`Switch to PR #${p.number}`, () => {
+          this.pr.open = false;
+          this.pr.info = null;
+          void this.ui("update", "switch", { channel: "pr", pr: p.number });
+        }, { disabled: !p.installable }))
+      );
+    }
+    updatesGroup() {
+      const u = this.updates;
+      if (!u) return this.group("Updates", h("p", { className: "claudia-note" }, "Loading…"));
+      const sel = u.settings;
+      const busy = u.phase !== "idle";
+      const recentRevert = u.reverted && Date.now() - u.reverted.at < 7 * 864e5;
+      const pr = this.pr;
+      const channel = this.field("select", {
+        disabled: !u.supported || busy,
+        onchange: (e) => {
+          const ch = e.target.value;
+          if (ch === "pr") {
+            pr.open = true;
+            if (!pr.input && sel.pr) pr.input = String(sel.pr);
+            this.render();
+          } else {
+            pr.open = false;
+            void this.ui("update", "switch", { channel: ch });
+          }
+        }
+      });
+      channel.classList.add("claudia-select");
+      const shown = sel.channel === "pr" || pr.open ? "pr" : sel.channel;
+      channel.append(...[["stable", "Stable"], ["main", "Latest main"], ["pr", "Pull request"]].map(([v, l]) => h("option", { value: v, selected: v === shown }, l)));
+      const prField = (sel.channel === "pr" || pr.open) && h(
+        "div",
+        { style: "padding-block:8px" },
+        h(
+          "div",
+          { className: "claudia-controls" },
+          this.field("input", { type: "text", value: pr.input, placeholder: "Pull request number, like 12", disabled: !u.supported, oninput: (e) => pr.input = e.target.value, onkeydown: (e) => e.key === "Enter" && void this.lookupPr() }),
+          this.button(pr.busy ? "Looking…" : "Look up", () => void this.lookupPr(), { disabled: pr.busy || !u.supported })
+        ),
+        pr.error ? h("p", { className: "claudia-warn" }, pr.error) : null,
+        pr.info ? this.pullCard(pr.info) : null
+      );
+      const status = h(
+        "div",
+        { className: "claudia-controls", style: "padding-block:8px" },
+        u.phase === "downloading" ? h("progress", { max: 1, value: u.progress }) : null,
+        h("span", { className: u.error ? "claudia-warn" : "claudia-note" }, u.phase === "checking" ? "Checking…" : u.message || "Not checked yet.", u.lastCheck > 0 && u.phase === "idle" ? ` · checked ${this.ago(u.lastCheck)}` : "")
+      );
+      return this.group(
+        "Updates",
+        !u.supported ? h("div", { className: "claudia-banner" }, u.message) : null,
+        recentRevert ? h("div", { className: "claudia-banner" }, `${u.reverted.label} couldn't start, so Claudia went back to the version before it (${new Date(u.reverted.at).toLocaleString()}). It won't be installed again by itself.`) : null,
+        this.row(
+          "Running now",
+          this.buildLine(u.running, u.builtinVersion) + (u.pendingRestart ? ` — next start: ${this.buildLine(u.next, u.builtinVersion)}` : ""),
+          h(
+            "div",
+            { className: "claudia-controls" },
+            sel.channel !== "stable" && u.supported ? this.button("Back to stable", () => {
+              pr.open = false;
+              void this.ui("update", "switch", { channel: "stable" });
+            }, { disabled: busy }) : null,
+            u.pendingRestart ? this.button("Restart now", () => void this.ui("update", "restart")) : null
+          )
+        ),
+        this.row("Channel", "Stable is releases published on GitHub (recommended). Latest main is everything merged, as soon as it lands.", channel),
+        prField || null,
+        this.row("Download updates by themselves", "Off: Claudia only tells you when there's one. Claudia checks GitHub when it starts and every 6 hours, and updates only replace Claudia's own files, never Claude.", this.toggle(sel.auto, (v) => void this.ui("update", "auto", v), "Download updates by themselves")),
+        status,
+        this.row("Check for updates", null, h(
+          "div",
+          { className: "claudia-controls" },
+          this.button("Check now", () => void this.ui("update", "check"), { disabled: busy }),
+          u.available && u.supported ? this.button(`Download ${u.available.label}`, () => void this.ui("update", "install"), { disabled: busy }) : null
+        ))
+      );
+    }
+    aboutGroup() {
+      const i = this.state.info;
+      const fs = i.lastFailSafe;
+      const a = (label, name) => this.button(label, () => void this.ui("action", name));
+      return this.group(
+        "About Claudia",
+        this.state.info.safeMode ? h("div", { className: "claudia-banner" }, "Running without plugins (safe mode). Restart Claudia to turn them back on.") : null,
+        fs && Date.now() - fs.at < 3 * 864e5 ? h("div", { className: "claudia-banner" }, `Last time Claudia stepped aside and opened plain Claude (${new Date(fs.at).toLocaleString()}): ${fs.detail}`) : null,
+        this.row("Open claude:// links in Claudia", "Off gives links back to the official Claude app.", this.toggle(this.state.settings.loader.ownClaudeLinks, async (v) => {
+          if (!await this.ui("set-loader", "ownClaudeLinks", v)) alert("Could not change the link handler. See the logs.");
+        }, "Open claude:// links in Claudia")),
+        this.row("Reload Claude", null, a("Reload", "reload-pages")),
+        this.row("Restart Claudia", null, h("div", { className: "claudia-controls" }, a("Restart", "restart"), a("Restart without plugins", "restart-safe"))),
+        this.row("Official Claude", "Opens the official app, which updates Claude itself.", a("Open official Claude", "open-official")),
+        this.row("Files", null, h("div", { className: "claudia-controls" }, a("Open logs", "open-logs"), a("Open Claudia folder", "open-home"))),
+        h("dl", {}, h("dt", {}, "Claudia"), h("dd", {}, i.claudiaVersion), h("dt", {}, "Claude"), h("dd", {}, `${i.claudeVersion} (${i.claudeKind})`), h("dt", {}, "Claude folder"), h("dd", {}, i.claudePath), h("dt", {}, "Electron"), h("dd", {}, i.electron), h("dt", {}, "Claudia folder"), h("dd", {}, i.home)),
+        h("p", { className: "claudia-note" }, "Claudia is GPL-3.0 and is based on Slick by 3kh0 (github.com/3kh0/slick).")
+      );
+    }
+    render() {
+      if (!this.state) return;
+      const top = this.scroll.scrollTop;
+      const t = this.tab;
+      const groups = [];
+      if (t === "plugins" || t === "all") groups.push(this.pluginsGroup());
+      if (t === "themes" || t === "all") groups.push(this.themesGroup(), this.appIconGroup());
+      if (t === "updates" || t === "all") groups.push(this.updatesGroup(), this.aboutGroup());
+      const list = h("section", { className: this.kit.outer }, ...groups);
+      this.scroll.replaceChildren(list);
+      this.scroll.scrollTop = top;
+    }
+  };
+  var sheet = null;
+  function ensureStyle() {
+    if (sheet) return;
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(STYLE5);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    let queued = false;
-    const scan = () => {
-      queued = false;
-      try {
-        const menu = document.querySelector('[role="menu"][data-account-menu]');
-        if (menu) accountItem(menu, open);
-        const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
-        if (nav) settingsNavEntry(nav, open);
-      } catch {
+  }
+  var active = null;
+  var ui = null;
+  function installSettingsPane(call) {
+    ui = call;
+  }
+  function paneEvent(event, payload) {
+    if (event === "open") void openClaudiaSettings();
+    else active?.pane.onEvent(event, payload);
+  }
+  var NAV2 = 'nav[data-perf-region="settings_nav"]';
+  var PANEL = '[data-perf-region="settings_panel"]';
+  var dialogEl = () => document.querySelector('[data-perf-overlay="settings_modal"]');
+  var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function waitFor(get, ms) {
+    for (let t = 0; t < ms; t += 50) {
+      const v = get();
+      if (v) return v;
+      await sleep2(50);
+    }
+    return get();
+  }
+  async function ensureClaudeDialog() {
+    let d = dialogEl();
+    if (d) return d;
+    const key = { key: ",", code: "Comma", ctrlKey: true, bubbles: true, cancelable: true };
+    document.dispatchEvent(new KeyboardEvent("keydown", key));
+    d = await waitFor(dialogEl, 1200);
+    if (d) return d;
+    const mac = /Mac/.test(navigator.platform);
+    window.dispatchEvent(new KeyboardEvent("keydown", { ...key, ctrlKey: !mac, metaKey: mac }));
+    d = await waitFor(dialogEl, 600);
+    if (d) return d;
+    const trigger = document.querySelector('[data-testid="user-menu-button"]');
+    if (!trigger) return null;
+    press(trigger);
+    const item = await waitFor(() => document.querySelector('[role="menu"][data-account-menu] [data-testid="user-menu-settings"]'), 1500);
+    if (item) press(item);
+    return waitFor(dialogEl, 1500);
+  }
+  async function openClaudiaSettings(tabId) {
+    const tab = asTab(tabId);
+    if (!ui) return;
+    if (active) {
+      active.close();
+      active = null;
+    }
+    ensureStyle();
+    const dialog = await ensureClaudeDialog();
+    const nav = dialog?.querySelector(NAV2);
+    const panel = dialog?.querySelector(PANEL);
+    if (dialog && nav && panel) return showInDialog(dialog, nav, panel, tab);
+    showOverlay();
+  }
+  function showInDialog(dialog, nav, panel, tab) {
+    const pane = new Pane(ui, dialog, tab);
+    const container = h("div", { [MARK2]: "", className: "flex min-h-0 flex-1 flex-col", style: "display:flex;flex-direction:column;flex:1 1 auto;min-height:0" }, pane.scroll);
+    const hidden = [];
+    for (const c of [...panel.children]) {
+      c.setAttribute(HIDDEN, "");
+      hidden.push(c);
+    }
+    panel.append(container);
+    const mine = nav.querySelector(`[data-claudia-entry="settings-nav"] button[data-claudia-tab="${tab}"]`);
+    const was = nav.querySelector('[aria-current="page"]');
+    const mineClass = mine?.getAttribute("class") ?? "";
+    const wasClass = was?.getAttribute("class") ?? "";
+    if (was && mine && was !== mine) {
+      was.removeAttribute("aria-current");
+      was.setAttribute("class", mineClass);
+      mine.setAttribute("class", wasClass);
+    }
+    mine?.setAttribute("aria-current", "page");
+    const ac = new AbortController();
+    let closed = false;
+    const close = (clicked) => {
+      if (closed) return;
+      closed = true;
+      ac.abort();
+      pane.dispose();
+      container.remove();
+      for (const c of hidden) c.removeAttribute(HIDDEN);
+      mine?.removeAttribute("aria-current");
+      mine?.setAttribute("class", mineClass);
+      if (was && (!clicked || clicked === was)) {
+        was.setAttribute("class", wasClass);
+        was.setAttribute("aria-current", "page");
+      } else if (was) {
+        was.setAttribute("class", mineClass);
+      }
+      if (active?.pane === pane) active = null;
+    };
+    nav.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b && b !== mine && !b.closest('[data-claudia-entry="settings-nav"]')) close(b);
+    }, { capture: true, signal: ac.signal });
+    new MutationObserver(() => {
+      if (!dialog.isConnected) close();
+    }).observe(document.body, { childList: true, subtree: true });
+    const keep = new MutationObserver(() => {
+      if (closed) return;
+      for (const b of nav.querySelectorAll('[aria-current="page"]')) if (b !== mine) b.removeAttribute("aria-current");
+      if (mine && !mine.hasAttribute("aria-current")) mine.setAttribute("aria-current", "page");
+    });
+    keep.observe(nav, { attributes: true, attributeFilter: ["aria-current"], subtree: true });
+    ac.signal.addEventListener("abort", () => keep.disconnect());
+    active = { pane, close };
+    void pane.start();
+  }
+  function showOverlay() {
+    const pane = new Pane(ui, null, "all");
+    const close = () => {
+      pane.dispose();
+      overlay.remove();
+      document.removeEventListener("keydown", onKey, true);
+      if (active?.pane === pane) active = null;
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
       }
     };
-    const mo = new MutationObserver(() => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(scan);
-    });
-    mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
-    scan();
+    const body = h("div", { [MARK2]: "", style: "flex:1;min-height:0;display:flex;flex-direction:column" }, pane.scroll);
+    const overlay = h(
+      "div",
+      { "data-claudia-overlay": "", role: "presentation", onmousedown: (e) => e.target === overlay && close() },
+      h("div", { role: "dialog", "aria-label": "Claudia Settings" }, h("header", {}, "Claudia Settings", h("button", { type: "button", "aria-label": "Close", onclick: close }, "✕")), body)
+    );
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(overlay);
+    active = { pane, close };
+    void pane.start();
   }
 
   // src/renderer/runtime.ts
@@ -1765,7 +2971,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     setInterval(fireNav, 1e3);
     function applySheets() {
       const ours = /* @__PURE__ */ new Set();
-      for (const id of order) for (const sheet of running.get(id)?.sheets.values() ?? []) ours.add(sheet);
+      for (const id of order) for (const sheet2 of running.get(id)?.sheets.values() ?? []) ours.add(sheet2);
       const others = document.adoptedStyleSheets.filter((s) => !s.__claudia);
       document.adoptedStyleSheets = [...others, ...ours];
     }
@@ -1788,13 +2994,13 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         setStyle(css, key = "default") {
           if (css == null) r.sheets.delete(key);
           else {
-            let sheet = r.sheets.get(key);
-            if (!sheet) {
-              sheet = new CSSStyleSheet();
-              sheet.__claudia = id;
-              r.sheets.set(key, sheet);
+            let sheet2 = r.sheets.get(key);
+            if (!sheet2) {
+              sheet2 = new CSSStyleSheet();
+              sheet2.__claudia = id;
+              r.sheets.set(key, sheet2);
             }
-            sheet.replaceSync(css);
+            sheet2.replaceSync(css);
           }
           applySheets();
         },
@@ -1950,6 +3156,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       else if (message?.kind === "toast" && typeof message.text === "string") {
         const action = message.action && typeof message.action.id === "string" ? { label: String(message.action.label), run: () => bridge.toastAction?.(message.action.id) } : void 0;
         showToast(message.text, { timeoutMs: typeof message.timeoutMs === "number" ? message.timeoutMs : 8e3, action });
+      } else if (message?.kind === "ui" && typeof message.event === "string") {
+        paneEvent(message.event, message.payload);
       } else if (message?.kind === "plugin") {
         for (const cb of running.get(message.plugin)?.eventHandlers.get(message.event) ?? []) {
           try {
@@ -1960,13 +3168,14 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         }
       }
     });
+    installSettingsPane((name, ...args) => bridge.ui(name, ...args));
     window.addEventListener(
       "keydown",
       (e) => {
         if (e.key === "," || e.code === "Comma") {
           if (e.shiftKey && (e.ctrlKey || e.metaKey) && !e.altKey) {
             e.preventDefault();
-            bridge.openSettings();
+            void openClaudiaSettings();
           }
         }
       },
@@ -1975,10 +3184,11 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     window.__claudiaRuntime = Object.freeze({
       version: data.claudiaVersion,
       data,
-      plugins: () => [...running.keys()]
+      plugins: () => [...running.keys()],
+      readKit: () => readKit(document)
     });
     const go = () => {
-      whenBody(() => installEntryPoints(() => bridge.openSettings()));
+      whenBody(() => installEntryPoints((tab) => void openClaudiaSettings(tab)));
       for (const id of order) void startPlugin(id);
       bridge.log("info", `runtime up on ${location.origin}${location.pathname} with ${[...running.keys()].join(", ") || "no plugins"}`);
     };

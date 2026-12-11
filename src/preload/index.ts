@@ -6,6 +6,8 @@
 
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
 
+const UI_CALLS = new Set(['get', 'set-plugin', 'set-loader', 'pick-file', 'app-icon', 'action', 'updates', 'update']);
+
 type Boot = { code: string; data: unknown } | null;
 
 function start() {
@@ -41,6 +43,9 @@ function start() {
     setSetting: (id: string, key: string, value: unknown) => ipcRenderer.invoke('claudia:setting-set', id, key, value),
     userFile: (id: string, key: string) => ipcRenderer.invoke('claudia:user-file', id, key),
     openSettings: () => ipcRenderer.send('claudia:open-settings'),
+    // Claudia Settings (shown inside Claude's Settings dialog) talks to main through these.
+    ui: (name: string, ...args: unknown[]) =>
+      UI_CALLS.has(name) ? ipcRenderer.invoke(`claudia-ui:${name}`, ...args) : Promise.reject(new Error(`no such call: ${name}`)),
     toastAction: (id: string) => ipcRenderer.send('claudia:toast-action', id),
     log: (level: string, text: string) => ipcRenderer.send('claudia:log', level, text),
     onEvent: (cb: (message: unknown) => void) => {

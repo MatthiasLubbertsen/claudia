@@ -239,7 +239,44 @@ export function tokenSelector(dark: boolean): string {
   return list.join(',\n');
 }
 
-export function compileTheme(theme: Theme, mode: 'light' | 'dark'): string {
+/**
+ * Claude Code's view doesn't show the browser's selection. It makes ::selection transparent
+ * inside the reply, draws its own bands behind the selected text (.epitaxy-selection-band-layer,
+ * in `highlight` / #0041c6 / `selecteditem` blues) or, anchored, paints it with the CSS Custom
+ * Highlight API. All of that gets the theme's selection color here. The highlight names are the
+ * ones Claude 19.x registers; the Themes plugin also scans Claude's stylesheets for new ones.
+ */
+export const KNOWN_HIGHLIGHTS = [
+  'epitaxy-reply-selection',
+  'epitaxy-plan-selection',
+  'epitaxy-reply-selection-recolor-builtin',
+  'epitaxy-plan-selection-recolor-builtin',
+  'epitaxy-reply-selection-own-color',
+  'epitaxy-plan-selection-own-color',
+  'epitaxy-reply-selection-own-color-dark',
+  'epitaxy-plan-selection-own-color-dark',
+  'epitaxy-reply-selection-text',
+  'epitaxy-plan-selection-text',
+  'epitaxy-reply-selection-text-recolor-builtin',
+  'epitaxy-plan-selection-text-recolor-builtin',
+];
+
+export function highlightCss(selection: string, text: string, extra: readonly string[] = []): string {
+  const names = [...new Set([...KNOWN_HIGHLIGHTS, ...extra.filter((n) => /^[\w-]+$/.test(n))])];
+  // "-text" highlights only carry the text color, the others the background.
+  const bg = names.filter((n) => !/-text(-|$)/.test(n)).map((n) => `::highlight(${n})`);
+  const fg = names.filter((n) => /-text(-|$)/.test(n)).map((n) => `::highlight(${n})`);
+  return (
+    `${bg.join(', ')} { background-color: ${selection} !important; color: ${text} !important; }\n` +
+    `${fg.join(', ')} { color: ${text} !important; }\n` +
+    // The bands sit behind the text, so the theme's (translucent) color is drawn like a normal selection.
+    `.epitaxy-selection-band-layer > div, [data-epitaxy-band] > div { background-color: ${selection} !important; }\n` +
+    `[data-epitaxy-band] { opacity: 1 !important; }\n` +
+    `[data-epitaxy-live-selection]::selection, [data-epitaxy-live-selection] ::selection { color: ${text} !important; }\n`
+  );
+}
+
+export function compileTheme(theme: Theme, mode: 'light' | 'dark', extraHighlights: readonly string[] = []): string {
   const palette = pickPalette(theme, mode);
   const decls: string[] = palette ? paletteVars(palette) : [];
   const fonts = theme.fonts ?? {};
@@ -255,6 +292,7 @@ export function compileTheme(theme: Theme, mode: 'light' | 'dark'): string {
   if (palette) {
     const sel = palette.selection ?? withAlpha(palette.accent, 0.3);
     css += `::selection { background: ${sel} !important; }\n`;
+    css += highlightCss(sel, palette.text, extraHighlights);
     css += `html, body { background-color: ${palette.background} !important; }\n`;
   }
   const extra = Array.isArray(theme.css) ? theme.css.join('\n') : typeof theme.css === 'string' ? theme.css : '';

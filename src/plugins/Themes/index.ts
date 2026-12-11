@@ -4,6 +4,25 @@
 import { ClaudiaPlugin } from '../../shared/Plugin.ts';
 import { compileTheme, isDark, type Theme } from './compile.ts';
 
+/** Selection highlight names Claude's own stylesheets define (so a renamed one is still themed). */
+function highlightNames(): string[] {
+  const names = new Set<string>();
+  const walk = (rules: CSSRuleList) => {
+    for (const r of rules) {
+      for (const m of r.cssText.matchAll(/::highlight\(([\w-]*selection[\w-]*)\)/g)) names.add(m[1]!);
+      if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try {
+      walk(sheet.cssRules);
+    } catch {
+      // cross-origin sheet
+    }
+  }
+  return [...names];
+}
+
 export default class Themes extends ClaudiaPlugin {
   private media = matchMedia('(prefers-color-scheme: dark)');
   private requested: string | null | undefined = undefined;
@@ -35,7 +54,7 @@ export default class Themes extends ClaudiaPlugin {
     let css = '';
     if (entry) {
       try {
-        css = compileTheme(entry.theme as Theme, mode);
+        css = compileTheme(entry.theme as Theme, mode, highlightNames());
       } catch (e) {
         this.log('theme failed to compile', id, e);
       }
