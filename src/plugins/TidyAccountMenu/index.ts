@@ -44,9 +44,9 @@ export function classify(el: Element): Kind | null {
 /** "Send feedback" greyed out (it can't be used on this account): no point showing it. */
 function isDeadFeedback(el: Element): boolean {
   const id = (el.getAttribute('data-testid') ?? '').toLowerCase();
-  const text = ((el as HTMLElement).innerText ?? el.textContent ?? '').trim().toLowerCase();
+  const text = ((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim().toLowerCase();
   if (!/feedback/.test(id) && !/^(send )?feedback\b/.test(text)) return false;
-  return el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled');
+  return true;
 }
 
 const SEP = '[role="separator"]';
@@ -116,7 +116,7 @@ export default class TidyAccountMenu extends ClaudiaPlugin {
       for (const el of itemsOf(menu)) {
         const k = classify(el);
         if (k && this.enabled(k)) el.setAttribute(ATTR, k);
-        else if (isDeadFeedback(el)) el.setAttribute(ATTR, 'feedback');
+        else if (this.config.feedback && isDeadFeedback(el)) el.setAttribute(ATTR, 'feedback');
       }
       collapseSeparators(menu);
       if (this.pending) this.activate(menu, this.pending);

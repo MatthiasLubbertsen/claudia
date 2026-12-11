@@ -1741,9 +1741,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   }
   function isDeadFeedback(el) {
     const id = (el.getAttribute("data-testid") ?? "").toLowerCase();
-    const text = (el.innerText ?? el.textContent ?? "").trim().toLowerCase();
+    const text = (el.innerText ?? el.textContent ?? "").replace(/[\uE000-\uF8FF]/g, "").trim().toLowerCase();
     if (!/feedback/.test(id) && !/^(send )?feedback\b/.test(text)) return false;
-    return el.getAttribute("aria-disabled") === "true" || el.hasAttribute("data-disabled");
+    return true;
   }
   var SEP = '[role="separator"]';
   var SEP_HIDDEN = "data-claudia-tidy-sep";
@@ -1802,7 +1802,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         for (const el of itemsOf(menu)) {
           const k = classify(el);
           if (k && this.enabled(k)) el.setAttribute(ATTR, k);
-          else if (isDeadFeedback(el)) el.setAttribute(ATTR, "feedback");
+          else if (this.config.feedback && isDeadFeedback(el)) el.setAttribute(ATTR, "feedback");
         }
         collapseSeparators(menu);
         if (this.pending) this.activate(menu, this.pending);

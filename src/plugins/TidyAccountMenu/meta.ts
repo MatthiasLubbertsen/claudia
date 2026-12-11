@@ -12,6 +12,7 @@ export default {
     help: item('Help'),
     plans: item('View all plans'),
     apps: item('Get apps and extensions'),
+    feedback: { type: 'boolean' as const, label: 'Hide “Send feedback”', default: true },
   },
-  liveSettings: ['language', 'help', 'plans', 'apps'],
+  liveSettings: ['language', 'help', 'plans', 'apps', 'feedback'],
 } satisfies PluginMeta;

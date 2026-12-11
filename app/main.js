@@ -3668,9 +3668,10 @@ var meta_default11 = {
     language: item("Language"),
     help: item("Help"),
     plans: item("View all plans"),
-    apps: item("Get apps and extensions")
+    apps: item("Get apps and extensions"),
+    feedback: { type: "boolean", label: "Hide “Send feedback”", default: true }
   },
-  liveSettings: ["language", "help", "plans", "apps"]
+  liveSettings: ["language", "help", "plans", "apps", "feedback"]
 };
 
 // src/plugins/Oneko/meta.ts
