@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isClaudeTrayFile, readDesigns, renameTitle, themeFor, trayFileFor } from '../../src/main/appIcon.ts';
-import { shortcutScript } from '../../src/main/shortcuts.ts';
+import { parseShortcutResult, shortcutScript } from '../../src/main/shortcuts.ts';
+import { officialExes } from '../../src/main/officialClaude.ts';
 import { psString } from '../../src/main/powershell.ts';
 
 test('themeFor: an explicit choice wins, System follows the taskbar', () => {
@@ -56,4 +57,33 @@ test('appIcon: PowerShell strings double curly quotes too (PowerShell ends strin
   assert.equal(psString("O'Neil"), "'O''Neil'");
   assert.equal(psString('D’Angelo ‘a‚b‛c'), "'D’’Angelo ‘‘a‚‚b‛‛c'");
   assert.equal(psString('plain $x `y'), "'plain $x `y'");
+});
+
+test('shortcutScript: a curly apostrophe in the profile path stays inside the string', () => {
+  const script = shortcutScript('C:\\Users\\O\u2019Brien\\Claudia\\Claudia.exe', 'C:\\Users\\O\u2018Brien\\x.ico', 'Claudia.Claudia');
+  assert.match(script, /\$exe = 'C:\\Users\\O\u2019\u2019Brien\\Claudia\\Claudia\.exe'/);
+  assert.match(script, /\$icon = 'C:\\Users\\O\u2018\u2018Brien\\x\.ico'/);
+});
+
+test('parseShortcutResult: no output is a failure, not success', () => {
+  assert.equal(parseShortcutResult(''), null);
+  assert.equal(parseShortcutResult('Add-Type : something broke'), null);
+  assert.equal(parseShortcutResult('{}'), null);
+  assert.deepEqual(parseShortcutResult('noise\r\n{"changed":2,"failed":0}\r\n'), { changed: 2, failed: 0 });
+  assert.deepEqual(parseShortcutResult('{"changed":0,"failed":1}'), { changed: 0, failed: 1 });
+});
+
+test("officialExes: Squirrel's running claude.exe is the app-x.y.z one, not the stub", () => {
+  const base = 'C:\\Users\\a\\AppData\\Local\\AnthropicClaude';
+  const claude = {
+    kind: 'squirrel' as const,
+    resources: `${base}\\app-1.2.0\\resources`,
+    asar: `${base}\\app-1.2.0\\resources\\app.asar`,
+    exe: `${base}\\claude.exe`,
+    version: '1.2.0',
+    electron: '',
+  };
+  const exes = officialExes(claude, () => ['app-1.1.0', 'app-1.2.0', 'packages', 'Update.exe'], 'win32');
+  assert.deepEqual(exes.sort(), [`${base}\\app-1.1.0\\claude.exe`, `${base}\\app-1.2.0\\claude.exe`, `${base}\\claude.exe`].sort());
+  assert.deepEqual(officialExes(claude, () => [], 'linux'), []);
 });

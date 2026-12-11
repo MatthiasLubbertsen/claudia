@@ -49,8 +49,10 @@ export type UpdaterStatus = {
   progress: number;
   message: string;
   error: boolean;
-  /** Found, but not downloaded because automatic updates are off. */
+  /** Found, but not downloaded because automatic updates are off (or it needs approving). */
   available: Remote | null;
+  /** available is a pull request commit you haven't approved yet. */
+  needsApproval: boolean;
   lastCheck: number;
   reverted: UpdateState['reverted'];
 };
@@ -108,6 +110,7 @@ export function createUpdater(deps: UpdaterDeps) {
     message: deps.supported ? '' : 'This Claudia was installed before it could update itself. Run install.cmd once more to turn updates on.',
     error: false,
     available: null,
+    needsApproval: false,
     lastCheck: 0,
   };
 
@@ -175,6 +178,7 @@ export function createUpdater(deps: UpdaterDeps) {
   async function run(install: boolean) {
     status.phase = 'checking';
     status.error = false;
+    status.needsApproval = false;
     emit();
     try {
       const sel = deps.settings();
@@ -198,6 +202,13 @@ export function createUpdater(deps: UpdaterDeps) {
           say(d.reason);
           break;
         }
+        case 'approve':
+          // Never by itself, not even with automatic updates on or "Download" clicked:
+          // only approve() installs a pull request commit.
+          status.available = d.remote;
+          status.needsApproval = true;
+          say(d.reason);
+          break;
         case 'builtin':
           writeState(activate(st, null));
           status.available = null;
@@ -235,10 +246,24 @@ export function createUpdater(deps: UpdaterDeps) {
       return busy;
     },
     /** Change channel (from Settings) and get that build right away. */
-    async switchTo(next: Pick<UpdateSettings, 'channel' | 'pr'>): Promise<void> {
+    async switchTo(next: Pick<UpdateSettings, 'channel' | 'pr'> & { sha?: string }): Promise<void> {
       await busy;
-      deps.saveSettings({ ...deps.settings(), channel: next.channel, pr: next.channel === 'pr' ? next.pr : 0 });
+      const pr = next.channel === 'pr' ? next.pr : 0;
+      // For a pull request: exactly the commit you looked at, nothing pushed after it.
+      const prSha = pr && next.sha && /^[0-9a-f]{40}$/.test(next.sha) ? next.sha : '';
+      deps.saveSettings({ ...deps.settings(), channel: next.channel, pr, prSha });
       return updater.check({ install: true });
+    },
+    /** Approves the pull request commit Settings showed (sha) and installs it. */
+    async approve(sha: string): Promise<boolean> {
+      await busy;
+      const sel = deps.settings();
+      const a = status.available;
+      if (sel.channel !== 'pr' || !status.needsApproval || !a || a.sha !== sha || a.pr !== sel.pr) return false;
+      deps.saveSettings({ ...sel, prSha: sha });
+      deps.log.info(`updates: approved PR #${sel.pr} at ${sha}`);
+      await updater.check({ install: true });
+      return true;
     },
     setAuto(auto: boolean) {
       deps.saveSettings({ ...deps.settings(), auto });

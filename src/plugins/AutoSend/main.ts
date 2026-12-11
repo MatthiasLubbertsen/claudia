@@ -8,6 +8,11 @@ import type { MainCtx, MainPlugin } from '../../shared/Plugin.ts';
 
 /** Claude cuts q to this many characters before putting it in the page URL (18.57950). */
 const CLAUDE_Q_LIMIT = 14336;
+/**
+ * Longer link prompts are left in the box for you to read and send yourself: a long one
+ * can hide what it really asks for below what fits on screen during the countdown.
+ */
+export const MAX_AUTO_CHARS = 2000;
 /** A link prompt that nobody claimed in this time is dropped. */
 const FRESH_MS = 60_000;
 
@@ -18,6 +23,11 @@ let log: MainCtx['log'] = () => {};
 
 export function normalize(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
+}
+
+export function countdownMs(setting: unknown): number {
+  const delay = Number(setting);
+  return Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1000;
 }
 
 /** The prompt of a claude://claude.ai/new?q=... link, or null. */
@@ -92,8 +102,11 @@ export default {
       if (!p || typeof text !== 'string') return null;
       if (normalize(text) !== normalize(p.prompt)) return null;
       pending = null;
-      const delay = Number(ctx.settings().delay);
-      const delayMs = Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1000;
+      if (p.prompt.length > MAX_AUTO_CHARS) {
+        log(`link prompt is ${p.prompt.length} chars (over ${MAX_AUTO_CHARS}); not sending it by itself`);
+        return null;
+      }
+      const delayMs = countdownMs(ctx.settings().delay);
       armed = { contentsId: sender.id, until: Date.now() + delayMs + 15_000 };
       return { delayMs };
     },

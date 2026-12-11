@@ -40,7 +40,10 @@ const build = (c: string, extra: Partial<Build> = {}): Build => ({
 
 test('update settings are normalized', () => {
   assert.deepEqual(normalizeUpdates(undefined), DEFAULT_UPDATES);
-  assert.deepEqual(normalizeUpdates({ channel: 'pr', pr: 12, auto: false }), { channel: 'pr', pr: 12, auto: false });
+  assert.deepEqual(normalizeUpdates({ channel: 'pr', pr: 12, auto: false }), { channel: 'pr', pr: 12, prSha: '', auto: false });
+  assert.equal(normalizeUpdates({ channel: 'pr', pr: 12, prSha: sha('a') }).prSha, sha('a'));
+  assert.equal(normalizeUpdates({ channel: 'pr', pr: 12, prSha: 'main' }).prSha, '', 'only a full commit id');
+  assert.equal(normalizeUpdates({ channel: 'main', prSha: sha('a') }).prSha, '', 'only on the PR channel');
   assert.equal(normalizeUpdates({ channel: 'pr' }).channel, 'stable', 'a PR channel without a number falls back');
   assert.equal(normalizeUpdates({ channel: 'nightly' }).channel, 'stable');
   assert.equal(normalizeUpdates({ pr: -3 }).pr, 0);
@@ -115,7 +118,7 @@ test('versions compare like semver', () => {
 
 test('decide: stable, main and pull requests', () => {
   const remote = (over: Partial<Remote>): Remote => ({ channel: 'main', sha: sha('9'), version: '0.2.0', updater: 1, label: 'x', ...over });
-  const stable: UpdateSettings = { channel: 'stable', pr: 0, auto: true };
+  const stable: UpdateSettings = { channel: 'stable', pr: 0, prSha: '', auto: true };
   const cur = (active: Build | null, bad: string[] = []) => ({ active, builtinVersion: '0.1.0', bad });
 
   assert.equal(decide(stable, cur(null), null).action, 'none', 'no releases yet');
@@ -124,7 +127,7 @@ test('decide: stable, main and pull requests', () => {
   assert.equal(decide(stable, cur(build('a')), remote({ channel: 'stable', version: '0.0.9' })).action, 'builtin');
   assert.equal(decide(stable, cur(null), remote({ channel: 'stable', version: '0.2.0' })).action, 'install');
 
-  const main: UpdateSettings = { channel: 'main', pr: 0, auto: true };
+  const main: UpdateSettings = { channel: 'main', pr: 0, prSha: '', auto: true };
   assert.equal(decide(main, cur(null), remote({})).action, 'install', 'installed copy → main');
   assert.equal(decide(main, cur(build('9')), remote({})).action, 'none', 'same commit');
   assert.equal(decide(main, cur(build('9', { channel: 'stable' })), remote({})).action, 'relabel');
@@ -132,12 +135,13 @@ test('decide: stable, main and pull requests', () => {
   assert.equal(decide(main, cur(null), remote({ updater: 0 })).action, 'none', 'too old to switch back');
   assert.equal(decide(main, cur(null, [sha('9').slice(0, 12)]), remote({})).action, 'none', 'failed before');
 
-  const pr: UpdateSettings = { channel: 'pr', pr: 7, auto: true };
-  assert.equal(decide(pr, cur(null), remote({ channel: 'pr', pr: 7, state: 'open' })).action, 'install');
+  const pr: UpdateSettings = { channel: 'pr', pr: 7, prSha: sha('9'), auto: true };
+  assert.equal(decide(pr, cur(null), remote({ channel: 'pr', pr: 7, state: 'open' })).action, 'install', 'the approved commit');
   assert.equal(decide(pr, cur(null), remote({ channel: 'pr', pr: 7, state: 'merged' })).action, 'none');
   const onPr = build('8', { channel: 'pr', pr: 7 });
-  const d = decide(pr, cur(onPr), remote({ channel: 'pr', pr: 7, state: 'open' }));
-  assert.equal(d.action, 'install', 'new commits on the PR');
+  const d = decide({ ...pr, prSha: sha('8') }, cur(onPr), remote({ channel: 'pr', pr: 7, state: 'open' }));
+  assert.equal(d.action, 'approve', 'new commits on the PR are never installed without asking');
+  assert.equal(decide({ ...pr, prSha: '' }, cur(null), remote({ channel: 'pr', pr: 7, state: 'open' })).action, 'approve', 'nothing approved yet');
 });
 
 test('only plain paths inside app/ are written', () => {
@@ -311,9 +315,22 @@ test('updater: pull requests, then back to stable', async () => {
   assert.match((await t.u.lookupPull(14))?.problem ?? '', /before Claudia could update itself/);
   assert.equal(await t.u.lookupPull(99), null);
 
-  await t.u.switchTo({ channel: 'pr', pr: 12 });
+  await t.u.switchTo({ channel: 'pr', pr: 12, sha: prSha });
   assert.equal(t.state().active?.label, `PR #12 · ${prSha.slice(0, 7)}`);
   assert.equal(t.state().active?.author, 'someone');
+
+  // Someone pushes to the PR: nothing is downloaded until it's approved again.
+  const pushed = t.gh.commit('b', t.gh.app('0.1.1'));
+  t.gh.setPull(12, { sha: pushed, title: 'Try a thing', author: 'someone', state: 'open' });
+  await t.u.check();
+  await t.u.check({ install: true });
+  assert.equal(t.state().active?.sha, prSha, 'a new PR commit is not installed by itself, even when Download is clicked');
+  assert.equal(t.u.status().needsApproval, true);
+  assert.equal(t.u.status().available?.sha, pushed);
+  assert.equal(await t.u.approve(sha('c')), false, 'only the commit that was shown');
+  assert.equal(await t.u.approve(pushed), true);
+  assert.equal(t.state().active?.sha, pushed);
+  assert.equal(t.u.status().needsApproval, false);
 
   // No releases yet: back to stable is the installed copy.
   await t.u.switchTo({ channel: 'stable', pr: 0 });

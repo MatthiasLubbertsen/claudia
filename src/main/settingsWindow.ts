@@ -190,14 +190,19 @@ export function setupSettingsWindow(opts: SettingsWindowOptions) {
         updater.setAuto(arg);
         return true;
       case 'switch': {
-        const a = arg && typeof arg === 'object' ? (arg as { channel?: unknown; pr?: unknown }) : {};
+        const a = arg && typeof arg === 'object' ? (arg as { channel?: unknown; pr?: unknown; sha?: unknown }) : {};
         if (!CHANNELS.includes(a.channel as Channel)) return false;
         const pr = typeof a.pr === 'number' && Number.isInteger(a.pr) && a.pr > 0 ? a.pr : 0;
         if (a.channel === 'pr' && !pr) return false;
         log.info(`updates: switching to ${a.channel}${pr ? ` #${pr}` : ''} (from Settings)`);
-        void updater.switchTo({ channel: a.channel as Channel, pr });
+        const sha = typeof a.sha === 'string' ? a.sha : undefined;
+        if (a.channel === 'pr' && !sha) return false;
+        void updater.switchTo({ channel: a.channel as Channel, pr, sha });
         return true;
       }
+      case 'approve':
+        if (typeof arg !== 'string') return false;
+        return updater.approve(arg);
       case 'lookup-pr': {
         if (typeof arg !== 'number' || !Number.isInteger(arg) || arg <= 0) return { error: 'Type a pull request number.' };
         try {

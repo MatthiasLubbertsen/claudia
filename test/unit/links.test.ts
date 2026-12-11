@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { linkPrompt, normalize } from '../../src/plugins/AutoSend/main.ts';
+import { app } from 'electron';
+import AutoSend, { countdownMs, linkPrompt, MAX_AUTO_CHARS, normalize } from '../../src/plugins/AutoSend/main.ts';
 import { findNavigateChannel } from '../../src/plugins/Tabs/main.ts';
 
 test('linkPrompt only takes claude://claude.ai/new?q= links', () => {
@@ -35,4 +36,31 @@ test('findNavigateChannel reads the channel from a preload', () => {
 const real = process.env.CLAUDIA_MAINVIEW;
 test('findNavigateChannel on the real mainView.js', { skip: !real || !fs.existsSync(real) }, () => {
   assert.match(findNavigateChannel(fs.readFileSync(real!, 'utf8')) ?? '', /^\$eipc_message\$_[0-9a-f-]{36}_\$_claude\.web_\$_Navigation_\$_navigate$/);
+});
+
+test('Auto Send: the countdown is the setting, clamped to 0..30 s', () => {
+  assert.equal(countdownMs(0), 0);
+  assert.equal(countdownMs(-5), 0);
+  assert.equal(countdownMs('x'), 3000);
+  assert.equal(countdownMs(5), 5000);
+  assert.equal(countdownMs(999), 30_000);
+});
+
+test('Auto Send: long link prompts are never sent by themselves', () => {
+  Object.assign(app, { on: () => app, off: () => app });
+  const ctx = { settings: () => ({ delay: 0 }), log: () => {} } as never;
+  const sender = { id: 1 } as never;
+  const receive = (q: string) => {
+    process.argv.push(`claude://claude.ai/new?q=${encodeURIComponent(q)}`);
+    try {
+      AutoSend.boot!(ctx);
+    } finally {
+      process.argv.pop();
+    }
+  };
+  const long = 'a'.repeat(MAX_AUTO_CHARS + 1);
+  receive(long);
+  assert.equal(AutoSend.rpc!.claim!(ctx, [long], sender), null);
+  receive('short');
+  assert.deepEqual(AutoSend.rpc!.claim!(ctx, ['short'], sender), { delayMs: 0 });
 });

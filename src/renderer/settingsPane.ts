@@ -57,6 +57,10 @@ const STYLE = `
 [${MARK}] .claudia-banner { background: var(--cds-surface-2, transparent); box-shadow: inset 0 0 0 1px var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
 [${MARK}] textarea.claudia-area { height: auto; min-height: 110px; padding-block: 8px; width: 100%; font-family: var(--cds-font-mono, monospace); font-size: 12px; resize: vertical; }
 [${MARK}] select.claudia-select { width: 14rem; }
+[${MARK}] button.claudia-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; cursor: pointer; }
+[${MARK}] button.claudia-select:disabled { opacity: .5; cursor: default; }
+[${MARK}] button.claudia-select svg { flex: none; opacity: .7; }
+[data-claudia-menu] { position: fixed; z-index: 2147483001; }
 [${MARK}] progress { width: 160px; accent-color: var(--cds-fill-accent, currentColor); }
 [${MARK}] dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; padding-block: 12px; }
 [${MARK}] dt { color: var(--cds-text-secondary, inherit); }
@@ -149,6 +153,81 @@ class Pane {
 
   dispose() {
     clearTimeout(this.timer);
+    this.closeMenu();
+  }
+
+  // ---- A dropdown like Claude's model selector ----
+  // A native <select> opens an OS popup that ignores the theme. This is Claude's own menu markup
+  // (copied into the kit) under a button, so it follows the theme and looks like the model selector.
+
+  private closeMenu: () => void = () => {};
+
+  dropdown(options: { value: string; label: string }[], value: string, onChange: (v: string) => void, opts: { disabled?: boolean } = {}): HTMLButtonElement {
+    const current = options.find((o) => o.value === value)?.label ?? value;
+    const chevron = '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>';
+    const check = '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
+    const field = fromHtml<HTMLInputElement>(this.kit.inputHtml);
+    const trigger = h('button', { type: 'button', className: `${field.className} claudia-select`, disabled: !!opts.disabled, 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
+    if (field.hasAttribute('data-cds')) trigger.setAttribute('data-cds', field.getAttribute('data-cds')!);
+    trigger.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>${chevron}`;
+    trigger.firstElementChild!.textContent = current;
+
+    const open = () => {
+      this.closeMenu();
+      const items: HTMLElement[] = [];
+      const scroll = h('div', { className: this.kit.menuScroll, role: 'group' });
+      for (const o of options) {
+        const item = h('div', { className: this.kit.menuItem, role: 'menuitemradio', 'aria-checked': String(o.value === value), tabindex: '-1' });
+        item.innerHTML = `<span style="flex:1;min-width:0"></span><span style="display:flex;width:16px;margin-inline-start:12px;color:var(--cds-fill-accent)">${o.value === value ? check : ''}</span>`;
+        item.firstElementChild!.textContent = o.label;
+        item.addEventListener('mouseenter', () => highlight(item));
+        item.addEventListener('click', () => (close(), o.value !== value && onChange(o.value)));
+        items.push(item);
+        scroll.append(item);
+      }
+      const menu = h('div', { className: this.kit.menu, role: 'menu', 'data-claudia-menu': '', tabindex: '-1' }, scroll);
+      const highlight = (item: HTMLElement | undefined) => {
+        for (const i of items) i.toggleAttribute('data-highlighted', i === item);
+        item?.scrollIntoView({ block: 'nearest' });
+      };
+      const rect = trigger.getBoundingClientRect();
+      menu.style.minWidth = `${Math.round(rect.width)}px`;
+      menu.style.maxHeight = `${Math.max(120, window.innerHeight - rect.bottom - 16)}px`;
+      menu.style.left = `${Math.round(rect.left)}px`;
+      menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+      // Inside Claude's Settings dialog: it makes everything outside itself inert.
+      (dialogEl() ?? document.body).append(menu);
+      trigger.setAttribute('aria-expanded', 'true');
+      highlight(items[Math.max(0, options.findIndex((o) => o.value === value))]);
+      const onDown = (e: Event) => {
+        if (!menu.contains(e.target as Node) && !trigger.contains(e.target as Node)) close();
+      };
+      const onKey = (e: KeyboardEvent) => {
+        const at = items.findIndex((i) => i.hasAttribute('data-highlighted'));
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); trigger.focus(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); highlight(items[Math.min(items.length - 1, at + 1)]); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(items[Math.max(0, at - 1)]); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); items[Math.max(0, at)]?.click(); }
+        else if (e.key === 'Tab') close();
+      };
+      const onScroll = (e: Event) => !menu.contains(e.target as Node) && close();
+      const close = () => {
+        document.removeEventListener('pointerdown', onDown, true);
+        document.removeEventListener('keydown', onKey, true);
+        document.removeEventListener('scroll', onScroll, true);
+        window.removeEventListener('resize', close);
+        menu.remove();
+        trigger.setAttribute('aria-expanded', 'false');
+        this.closeMenu = () => {};
+      };
+      document.addEventListener('pointerdown', onDown, true);
+      document.addEventListener('keydown', onKey, true);
+      document.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', close);
+      this.closeMenu = close;
+    };
+    trigger.addEventListener('click', () => (trigger.getAttribute('aria-expanded') === 'true' ? this.closeMenu() : open()));
+    return trigger;
   }
 
   // ---- Claude's parts ----
@@ -254,10 +333,7 @@ class Pane {
         const options = s.dynamicOptions === 'themes'
           ? [{ value: 'none', label: 'None (Claude default)' }, ...this.state.themes.map((t) => ({ value: t.id, label: t.name + (t.source === 'user' ? ' (yours)' : '') }))]
           : s.options;
-        const el = this.field('select', { onchange: (e: Event) => set((e.target as HTMLSelectElement).value) });
-        el.classList.add('claudia-select');
-        el.append(...options.map((o) => h('option', { value: o.value, selected: o.value === value }, o.label)));
-        return el;
+        return this.dropdown(options, String(value), set);
       }
       case 'file': {
         const input = this.field('input', { type: 'text', value: String(value), placeholder: 'No file chosen', onchange: (e: Event) => set((e.target as HTMLInputElement).value) });
@@ -401,9 +477,7 @@ class Pane {
           h('button', { type: 'button', className: 'claudia-tile add', onclick: () => void upload() }, h('span', { className: 'plus' }, '+'), h('b', {}, data.custom ? 'Another picture…' : 'Your picture…'), h('small', {}, 'PNG or JPEG, square works best')),
         )
       : h('p', { className: 'claudia-note' }, 'Loading…');
-    const light = this.field('select', { onchange: (e: Event) => void set('appearance', (e.target as HTMLSelectElement).value) });
-    light.classList.add('claudia-select');
-    light.append(...[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => h('option', { value: v, selected: v === appearance }, l)));
+    const light = this.dropdown([{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], String(appearance), (v) => void set('appearance', v));
     return this.group(
       'App icon',
       grid,
@@ -460,7 +534,7 @@ class Pane {
       h('div', { style: 'margin-top:8px' }, this.button(`Switch to PR #${p.number}`, () => {
         this.pr.open = false;
         this.pr.info = null;
-        void this.ui('update', 'switch', { channel: 'pr', pr: p.number });
+        void this.ui('update', 'switch', { channel: 'pr', pr: p.number, sha: p.sha });
       }, { disabled: !p.installable })),
     );
   }
@@ -472,10 +546,12 @@ class Pane {
     const busy = u.phase !== 'idle';
     const recentRevert = u.reverted && Date.now() - u.reverted.at < 7 * 86400_000;
     const pr = this.pr;
-    const channel = this.field('select', {
-      disabled: !u.supported || busy,
-      onchange: (e: Event) => {
-        const ch = (e.target as HTMLSelectElement).value as Channel;
+    const shown = sel.channel === 'pr' || pr.open ? 'pr' : sel.channel;
+    const channel = this.dropdown(
+      [{ value: 'stable', label: 'Stable' }, { value: 'main', label: 'Latest main' }, { value: 'pr', label: 'Pull request' }],
+      shown,
+      (v) => {
+        const ch = v as Channel;
         if (ch === 'pr') {
           pr.open = true;
           if (!pr.input && sel.pr) pr.input = String(sel.pr);
@@ -485,10 +561,8 @@ class Pane {
           void this.ui('update', 'switch', { channel: ch });
         }
       },
-    });
-    channel.classList.add('claudia-select');
-    const shown = sel.channel === 'pr' || pr.open ? 'pr' : sel.channel;
-    channel.append(...([['stable', 'Stable'], ['main', 'Latest main'], ['pr', 'Pull request']] as const).map(([v, l]) => h('option', { value: v, selected: v === shown }, l)));
+      { disabled: !u.supported || busy },
+    );
     const prField = (sel.channel === 'pr' || pr.open) && h(
       'div',
       { style: 'padding-block:8px' },
@@ -522,7 +596,13 @@ class Pane {
       status,
       this.row('Check for updates', null, h('div', { className: 'claudia-controls' },
         this.button('Check now', () => void this.ui('update', 'check'), { disabled: busy }),
-        u.available && u.supported ? this.button(`Download ${u.available.label}`, () => void this.ui('update', 'install'), { disabled: busy }) : null)),
+        u.available && u.supported && !u.needsApproval ? this.button(`Download ${u.available.label}`, () => void this.ui('update', 'install'), { disabled: busy }) : null,
+        u.available && u.supported && u.needsApproval && u.available.url
+          ? h('a', { href: `${u.available.url}/commits`, target: '_blank', className: 'claudia-note' }, 'See the new commits')
+          : null,
+        u.available && u.supported && u.needsApproval
+          ? this.button(`Approve and download ${u.available.label}`, () => void this.ui('update', 'approve', u.available!.sha), { disabled: busy })
+          : null)),
     );
   }
 

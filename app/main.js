@@ -23,7 +23,7 @@ var __toESM = (mod, isNodeMode, target2) => (target2 = mod != null ? __create(__
 ));
 
 // src/main/index.ts
-var import_node_fs18 = __toESM(require("node:fs"));
+var import_node_fs19 = __toESM(require("node:fs"));
 var import_node_path20 = __toESM(require("node:path"));
 var import_electron13 = require("electron");
 
@@ -490,6 +490,16 @@ if ($changed -gt 0) {
 '{"changed":' + $changed + ',"failed":' + $failed + '}'
 `;
 }
+function parseShortcutResult(out) {
+  const last = out.trim().split(/\r?\n/).pop() ?? "";
+  try {
+    const r = JSON.parse(last);
+    if (typeof r?.changed !== "number" || typeof r.failed !== "number") return null;
+    return { changed: r.changed, failed: r.failed };
+  } catch {
+    return null;
+  }
+}
 var iconsDir = () => import_node_path5.default.join(paths.home, "icons");
 var markerFile = () => import_node_path5.default.join(iconsDir(), "shortcuts.json");
 function installedAt() {
@@ -536,9 +546,12 @@ async function sync() {
   running = true;
   try {
     const out = await powershell(shortcutScript(process.execPath, target2, CLAUDIA_AUMID), 9e4);
-    const result = JSON.parse(out.split(/\r?\n/).pop() || "{}");
-    log.info(`shortcut icons: ${result.changed ?? 0} changed, ${result.failed ?? 0} failed → ${marker.icon}`);
-    if (!result.failed) {
+    const result = parseShortcutResult(out);
+    if (!result) {
+      return log.warn(`shortcut icons: no result from PowerShell (${JSON.stringify(out.slice(-200))}); will retry`);
+    }
+    log.info(`shortcut icons: ${result.changed} changed, ${result.failed} failed → ${marker.icon}`);
+    if (result.failed === 0) {
       import_node_fs2.default.writeFileSync(markerFile(), JSON.stringify(marker));
       for (const f of import_node_fs2.default.readdirSync(iconsDir())) {
         if (/^app-[0-9a-f]+\.ico$/.test(f) && f !== marker.icon) import_node_fs2.default.rmSync(import_node_path5.default.join(iconsDir(), f), { force: true });
@@ -1225,7 +1238,7 @@ function repairInProgress() {
 }
 function runRepair(script, background) {
   const ps = import_node_path8.default.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", ...background ? ["-NonInteractive"] : [], "-File", script, "-Repair"];
+  const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", ...background ? ["-NonInteractive"] : [], "-File", script, "-Repair", "-Target", import_node_path8.default.dirname(script)];
   let stdio = "ignore";
   if (background) {
     args.push("-Background");
@@ -1257,7 +1270,7 @@ function offerRepair(detail, claude, argv, script) {
     const background = canRepairInBackground(script);
     const intro = `${detail}
 
-Claudia needs the Electron that matches (about 110 MB) before it can run Claude again.`;
+Claudia needs the Electron that matches (about 150 MB) before it can run Claude again.`;
     let choice2;
     if (background) {
       choice2 = import_electron3.dialog.showMessageBoxSync({
@@ -1373,10 +1386,28 @@ function writeServers(file2, current3, servers) {
   import_node_fs6.default.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
   import_node_fs6.default.renameSync(tmp, file2);
 }
-function startMcpSync(officialOverride) {
+function startMcpSync(officialOverride, stateFile = import_node_path9.default.join(paths.home, "mcp-sync.json")) {
   const official = officialOverride || officialConfigCandidates()[0];
   const local = import_node_path9.default.join(paths.profile, CONFIG_NAME);
-  let last = null;
+  const loadLast = () => {
+    try {
+      const v = JSON.parse(import_node_fs6.default.readFileSync(stateFile, "utf8"));
+      return v && v.official === official && typeof v.last === "string" ? v.last : null;
+    } catch {
+      return null;
+    }
+  };
+  let last = loadLast();
+  const remember = (value) => {
+    if (value === last) return;
+    last = value;
+    try {
+      import_node_fs6.default.mkdirSync(import_node_path9.default.dirname(stateFile), { recursive: true });
+      import_node_fs6.default.writeFileSync(stateFile, JSON.stringify({ official, last: value }) + "\n");
+    } catch (e) {
+      log.warn("could not save the MCP sync state:", e);
+    }
+  };
   const sync2 = (why) => {
     const o = readJson(official);
     const l = readJson(local);
@@ -1386,21 +1417,21 @@ function startMcpSync(officialOverride) {
     const co = canon(os5);
     const cl = canon(ls);
     if (co === cl) {
-      last = co;
+      remember(co);
       return;
     }
     if (o === null) {
-      last = cl;
+      remember(cl);
       return;
     }
     try {
       if (last === null || co !== last) {
         writeServers(local, l, os5);
-        last = co;
+        remember(co);
         log.info(`MCP servers synced official → Claudia (${why})`);
       } else {
         writeServers(official, o, ls);
-        last = cl;
+        remember(cl);
         log.info(`MCP servers synced Claudia → official (${why})`);
       }
     } catch (e) {
@@ -1422,6 +1453,7 @@ function startMcpSync(officialOverride) {
     stop() {
       import_node_fs6.default.unwatchFile(official, listener);
       import_node_fs6.default.unwatchFile(local, listener);
+      sync2("quit");
     }
   };
 }
@@ -1495,15 +1527,26 @@ function prepareNatives(claude) {
 }
 
 // src/main/readyMode.ts
-var import_node_fs8 = __toESM(require("node:fs"));
+var import_node_fs9 = __toESM(require("node:fs"));
 var import_node_path12 = __toESM(require("node:path"));
 var import_electron4 = require("electron");
 
 // src/main/officialClaude.ts
+var import_node_fs8 = __toESM(require("node:fs"));
 var import_node_path11 = __toESM(require("node:path"));
-function officialExes(claude) {
-  if (!claude?.exe || process.platform !== "win32") return [];
-  return [import_node_path11.default.resolve(claude.exe)];
+function officialExes(claude, readdir = (d) => import_node_fs8.default.readdirSync(d), platform = process.platform) {
+  if (!claude?.exe || platform !== "win32") return [];
+  const p = platform === process.platform ? import_node_path11.default : import_node_path11.default.win32;
+  const exes = /* @__PURE__ */ new Set([p.resolve(claude.exe)]);
+  if (claude.kind === "squirrel") {
+    exes.add(p.resolve(p.dirname(claude.resources), "claude.exe"));
+    const root = p.dirname(p.dirname(claude.resources));
+    try {
+      for (const d of readdir(root)) if (/^app-[\d.]+$/.test(d)) exes.add(p.resolve(root, d, "claude.exe"));
+    } catch {
+    }
+  }
+  return [...exes];
 }
 var FIND_MAIN = (exes) => `
 $exes = @(${exes.map(psString).join(", ")})
@@ -1576,7 +1619,7 @@ var LINGER_MS = 10 * 6e4;
 var MAX_MS = 12 * 36e5;
 function readRepairResult() {
   try {
-    const r = JSON.parse(import_node_fs8.default.readFileSync(paths.repairResult, "utf8").replace(/^﻿/, ""));
+    const r = JSON.parse(import_node_fs9.default.readFileSync(paths.repairResult, "utf8").replace(/^﻿/, ""));
     if (typeof r?.ok !== "boolean") return null;
     return { ok: r.ok, message: String(r.message ?? ""), at: Number(r.at) || 0 };
   } catch {
@@ -1585,7 +1628,7 @@ function readRepairResult() {
 }
 function claudiaStartedSince(since) {
   try {
-    const boot = JSON.parse(import_node_fs8.default.readFileSync(paths.state, "utf8")).boot;
+    const boot = JSON.parse(import_node_fs9.default.readFileSync(paths.state, "utf8")).boot;
     return typeof boot?.at === "number" && boot.at > since && boot.attempts === 0;
   } catch {
     return false;
@@ -1603,7 +1646,7 @@ function readyMode(claude) {
   const exes = officialExes(claude);
   const testing = process.env.CLAUDIA_NO_FAILSAFE_LAUNCH === "1";
   const iconFile = import_node_path12.default.join(__dirname, "assets", "brand", "icons", process.platform === "win32" ? "claudia-dark.ico" : "claudia-dark.png");
-  const icon = import_node_fs8.default.existsSync(iconFile) ? import_electron4.nativeImage.createFromPath(iconFile) : void 0;
+  const icon = import_node_fs9.default.existsSync(iconFile) ? import_electron4.nativeImage.createFromPath(iconFile) : void 0;
   let tray = null;
   let note = null;
   let switching = false;
@@ -1672,18 +1715,18 @@ function readyMode(claude) {
 }
 
 // src/main/pluginHost.ts
-var import_node_fs10 = __toESM(require("node:fs"));
+var import_node_fs11 = __toESM(require("node:fs"));
 var import_node_path14 = __toESM(require("node:path"));
 
 // src/main/settingsStore.ts
-var import_node_fs9 = __toESM(require("node:fs"));
+var import_node_fs10 = __toESM(require("node:fs"));
 var import_node_path13 = __toESM(require("node:path"));
 
 // src/shared/updates.ts
 var REPO = { owner: "MatthiasLubbertsen", name: "claudia" };
 var UPDATER_PROTOCOL = 1;
 var CHANNELS = ["stable", "main", "pr"];
-var DEFAULT_UPDATES = { channel: "stable", pr: 0, auto: true };
+var DEFAULT_UPDATES = { channel: "stable", pr: 0, prSha: "", auto: true };
 var record = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 function normalizeUpdates(v) {
   const src = record(v) ? v : {};
@@ -1692,6 +1735,7 @@ function normalizeUpdates(v) {
   return {
     channel: channel2 === "pr" && !pr ? "stable" : channel2,
     pr,
+    prSha: channel2 === "pr" && typeof src.prSha === "string" && /^[0-9a-f]{40}$/.test(src.prSha) ? src.prSha : "",
     auto: typeof src.auto === "boolean" ? src.auto : DEFAULT_UPDATES.auto
   };
 }
@@ -1795,6 +1839,13 @@ function decide(sel, cur, remote) {
     return { action: "none", reason: `${r.label} is from before Claudia could update itself, so it couldn't switch back. Not installing it.` };
   }
   if (cur.bad.includes(buildId(r.sha))) return { action: "none", reason: `${r.label} failed to start before, so Claudia won't install it by itself.` };
+  if (sel.channel === "pr" && r.sha !== sel.prSha) {
+    return {
+      action: "approve",
+      remote: r,
+      reason: `PR #${r.pr} has new commits since the one you approved (now ${shortSha(r.sha)}). Look at them on GitHub, then approve them here to install.`
+    };
+  }
   return { action: "install", remote: r, reason: `${r.label} is available.` };
 }
 function buildFrom(remote, now = Date.now()) {
@@ -1882,7 +1933,7 @@ var listeners = /* @__PURE__ */ new Set();
 function read() {
   let text;
   try {
-    text = import_node_fs9.default.readFileSync(paths.settings, "utf8");
+    text = import_node_fs10.default.readFileSync(paths.settings, "utf8");
   } catch {
     return structuredClone(DEFAULT_SETTINGS);
   }
@@ -1892,10 +1943,10 @@ function read() {
 }
 function write2(next) {
   const text = JSON.stringify(next, null, 2) + "\n";
-  import_node_fs9.default.mkdirSync(import_node_path13.default.dirname(paths.settings), { recursive: true });
+  import_node_fs10.default.mkdirSync(import_node_path13.default.dirname(paths.settings), { recursive: true });
   const tmp = `${paths.settings}.${process.pid}.tmp`;
-  import_node_fs9.default.writeFileSync(tmp, text);
-  import_node_fs9.default.renameSync(tmp, paths.settings);
+  import_node_fs10.default.writeFileSync(tmp, text);
+  import_node_fs10.default.renameSync(tmp, paths.settings);
   lastWritten = text;
 }
 function emit(next, prev) {
@@ -1910,10 +1961,10 @@ function emit(next, prev) {
 var settingsStore = {
   load() {
     current2 = read() ?? current2;
-    import_node_fs9.default.watchFile(paths.settings, { interval: 1500 }, () => {
+    import_node_fs10.default.watchFile(paths.settings, { interval: 1500 }, () => {
       let text = "";
       try {
-        text = import_node_fs9.default.readFileSync(paths.settings, "utf8");
+        text = import_node_fs10.default.readFileSync(paths.settings, "utf8");
       } catch {
       }
       if (text === lastWritten) return;
@@ -2081,7 +2132,7 @@ function loadStore(id) {
   let s = storeCache.get(id);
   if (s) return s;
   try {
-    s = JSON.parse(import_node_fs10.default.readFileSync(storeFile(id), "utf8"));
+    s = JSON.parse(import_node_fs11.default.readFileSync(storeFile(id), "utf8"));
     if (!s || typeof s !== "object" || Array.isArray(s)) s = {};
   } catch {
     s = {};
@@ -2100,10 +2151,10 @@ var pluginStorage = {
     if (value === void 0 || value === null) delete s[key];
     else s[key] = JSON.parse(text);
     try {
-      import_node_fs10.default.mkdirSync(paths.pluginData, { recursive: true });
+      import_node_fs11.default.mkdirSync(paths.pluginData, { recursive: true });
       const file2 = storeFile(id);
-      import_node_fs10.default.writeFileSync(`${file2}.tmp`, JSON.stringify(s));
-      import_node_fs10.default.renameSync(`${file2}.tmp`, file2);
+      import_node_fs11.default.writeFileSync(`${file2}.tmp`, JSON.stringify(s));
+      import_node_fs11.default.renameSync(`${file2}.tmp`, file2);
       return true;
     } catch (e) {
       log.warn(`storage write for ${id} failed:`, e);
@@ -2124,13 +2175,13 @@ var popouts = {
 };
 
 // src/main/session.ts
-var import_node_fs12 = __toESM(require("node:fs"));
+var import_node_fs13 = __toESM(require("node:fs"));
 var import_node_path16 = __toESM(require("node:path"));
 var import_electron5 = require("electron");
 var import_node_url = require("node:url");
 
 // src/main/themesStore.ts
-var import_node_fs11 = __toESM(require("node:fs"));
+var import_node_fs12 = __toESM(require("node:fs"));
 var import_node_path15 = __toESM(require("node:path"));
 var builtins = [];
 function setBuiltinThemes(list) {
@@ -2140,13 +2191,13 @@ function loadThemes() {
   const byId = new Map(builtins.map((t) => [t.id, t]));
   let names = [];
   try {
-    names = import_node_fs11.default.readdirSync(paths.userThemes).filter((n) => n.toLowerCase().endsWith(".json"));
+    names = import_node_fs12.default.readdirSync(paths.userThemes).filter((n) => n.toLowerCase().endsWith(".json"));
   } catch {
   }
   for (const name of names) {
     const id = name.slice(0, -5).toLowerCase().replace(/[^\w-]+/g, "-");
     try {
-      const text = import_node_fs11.default.readFileSync(import_node_path15.default.join(paths.userThemes, name), "utf8").replace(/^﻿/, "");
+      const text = import_node_fs12.default.readFileSync(import_node_path15.default.join(paths.userThemes, name), "utf8").replace(/^﻿/, "");
       if (text.length > 512e3) throw new Error("too big");
       const theme = JSON.parse(text);
       if (!theme || typeof theme !== "object" || Array.isArray(theme)) throw new Error("not an object");
@@ -2180,6 +2231,14 @@ function registerScheme() {
     }
   ]);
 }
+function fileAccepted(file2, accept) {
+  const ext = import_node_path16.default.extname(file2).replace(/^\./, "").toLowerCase();
+  return !!ext && !!accept?.some((a) => a.replace(/^\./, "").toLowerCase() === ext);
+}
+function clampForPage(setting, value) {
+  if (setting.type !== "number" || typeof value !== "number" || !Number.isFinite(value)) return value;
+  return Math.min(setting.max ?? Infinity, Math.max(setting.min ?? -Infinity, value));
+}
 var userFiles = /* @__PURE__ */ new Map();
 function shareUserFile(file2) {
   const key = Buffer.from(import_node_path16.default.resolve(file2)).toString("base64url").slice(-40) + import_node_path16.default.extname(file2).toLowerCase();
@@ -2197,7 +2256,7 @@ function serve(appDir3) {
     } else if (u.hostname === "user") {
       file2 = userFiles.get(decodeURIComponent(u.pathname.slice(1)));
     }
-    if (!file2 || !import_node_fs12.default.existsSync(file2)) return new Response("not found", { status: 404 });
+    if (!file2 || !import_node_fs13.default.existsSync(file2)) return new Response("not found", { status: 404 });
     return import_electron5.net.fetch((0, import_node_url.pathToFileURL)(file2).toString());
   });
 }
@@ -2209,7 +2268,7 @@ function setupSession(opts) {
   let cachedCode = "";
   const rendererCode = () => {
     if (!cachedCode || process.env.CLAUDIA_DEV === "1") {
-      cachedCode = import_node_fs12.default.readFileSync(import_node_path16.default.join(opts.appDir, "renderer.js"), "utf8");
+      cachedCode = import_node_fs13.default.readFileSync(import_node_path16.default.join(opts.appDir, "renderer.js"), "utf8");
     }
     return cachedCode;
   };
@@ -2263,7 +2322,9 @@ function setupSession(opts) {
     if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return;
     const meta = pluginHost.metas().find((m) => m.id === id);
     if (!meta || !Object.hasOwn(meta.settings, key)) return;
-    settingsStore.setPlugin(id, key, value);
+    const setting = meta.settings[key];
+    if (setting.type === "file") return;
+    settingsStore.setPlugin(id, key, clampForPage(setting, value));
   });
   import_electron5.ipcMain.on("claudia:open-settings", (e) => {
     if (fromClaudePage(e)) opts.openSettings();
@@ -2278,19 +2339,21 @@ function setupSession(opts) {
   import_electron5.ipcMain.handle("claudia:user-file", (e, id, key) => {
     if (!fromClaudePage(e) || typeof id !== "string" || typeof key !== "string") return null;
     const meta = pluginHost.metas().find((m) => m.id === id);
-    if (meta?.settings[key]?.type !== "file") return null;
+    const setting = meta?.settings[key];
+    if (setting?.type !== "file" || !isEnabled(id)) return null;
     const file2 = configFor(id)[key];
-    return typeof file2 === "string" && file2 && import_node_fs12.default.existsSync(file2) ? shareUserFile(file2) : null;
+    if (typeof file2 !== "string" || !file2 || !fileAccepted(file2, setting.accept) || !import_node_fs13.default.existsSync(file2)) return null;
+    return shareUserFile(file2);
   });
 }
 
 // src/main/settingsWindow.ts
-var import_node_fs14 = __toESM(require("node:fs"));
+var import_node_fs15 = __toESM(require("node:fs"));
 var import_electron7 = require("electron");
 
 // src/main/protocolOwner.ts
 var import_node_child_process5 = require("node:child_process");
-var import_node_fs13 = __toESM(require("node:fs"));
+var import_node_fs14 = __toESM(require("node:fs"));
 var import_electron6 = require("electron");
 var KEY = "HKCU\\Software\\Classes\\claude";
 function reg(args) {
@@ -2319,7 +2382,7 @@ function releaseClaudeLinks(claude) {
       reg(["delete", KEY, "/f"]);
     } catch {
     }
-    if (claude?.kind === "squirrel" && import_node_fs13.default.existsSync(claude.exe)) writeHandler(claude.exe, "Claude");
+    if (claude?.kind === "squirrel" && import_node_fs14.default.existsSync(claude.exe)) writeHandler(claude.exe, "Claude");
     return true;
   } catch (e) {
     log.warn("could not release claude:// links:", e);
@@ -2347,7 +2410,7 @@ function setupSettingsWindow(opts) {
   const readState2 = () => {
     let lastFailSafe = null;
     try {
-      lastFailSafe = JSON.parse(import_node_fs14.default.readFileSync(paths.state, "utf8")).lastFailSafe ?? null;
+      lastFailSafe = JSON.parse(import_node_fs15.default.readFileSync(paths.state, "utf8")).lastFailSafe ?? null;
     } catch {
     }
     return lastFailSafe;
@@ -2440,10 +2503,10 @@ function setupSettingsWindow(opts) {
     if (!fromUi(e)) return false;
     switch (name) {
       case "open-themes-folder":
-        import_node_fs14.default.mkdirSync(paths.userThemes, { recursive: true });
+        import_node_fs15.default.mkdirSync(paths.userThemes, { recursive: true });
         return await import_electron7.shell.openPath(paths.userThemes) === "";
       case "open-logs":
-        import_node_fs14.default.mkdirSync(paths.logs, { recursive: true });
+        import_node_fs15.default.mkdirSync(paths.logs, { recursive: true });
         return await import_electron7.shell.openPath(paths.logs) === "";
       case "open-home":
         return await import_electron7.shell.openPath(paths.home) === "";
@@ -2485,9 +2548,14 @@ function setupSettingsWindow(opts) {
         const pr = typeof a.pr === "number" && Number.isInteger(a.pr) && a.pr > 0 ? a.pr : 0;
         if (a.channel === "pr" && !pr) return false;
         log.info(`updates: switching to ${a.channel}${pr ? ` #${pr}` : ""} (from Settings)`);
-        void updater2.switchTo({ channel: a.channel, pr });
+        const sha = typeof a.sha === "string" ? a.sha : void 0;
+        if (a.channel === "pr" && !sha) return false;
+        void updater2.switchTo({ channel: a.channel, pr, sha });
         return true;
       }
+      case "approve":
+        if (typeof arg !== "string") return false;
+        return updater2.approve(arg);
       case "lookup-pr": {
         if (typeof arg !== "number" || !Number.isInteger(arg) || arg <= 0) return { error: "Type a pull request number." };
         try {
@@ -2508,7 +2576,7 @@ function setupSettingsWindow(opts) {
 }
 
 // src/main/updaterApp.ts
-var import_node_fs16 = __toESM(require("node:fs"));
+var import_node_fs17 = __toESM(require("node:fs"));
 var import_node_path18 = __toESM(require("node:path"));
 var import_electron8 = require("electron");
 
@@ -2654,7 +2722,7 @@ async function resolveChannel(gh, sel) {
 }
 
 // src/main/updater.ts
-var import_node_fs15 = __toESM(require("node:fs"));
+var import_node_fs16 = __toESM(require("node:fs"));
 var import_node_path17 = __toESM(require("node:path"));
 async function pool(items, size, fn) {
   let i = 0;
@@ -2671,18 +2739,18 @@ function createUpdater(deps) {
   const readState2 = () => {
     let text = null;
     try {
-      text = import_node_fs15.default.readFileSync(stateFile, "utf8");
+      text = import_node_fs16.default.readFileSync(stateFile, "utf8");
     } catch {
     }
     return parseState(text);
   };
   const writeState2 = (s) => {
-    import_node_fs15.default.mkdirSync(deps.versionsDir, { recursive: true });
+    import_node_fs16.default.mkdirSync(deps.versionsDir, { recursive: true });
     const tmp = `${stateFile}.${process.pid}.tmp`;
-    import_node_fs15.default.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
-    import_node_fs15.default.renameSync(tmp, stateFile);
+    import_node_fs16.default.writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n");
+    import_node_fs16.default.renameSync(tmp, stateFile);
   };
-  const complete = (id) => import_node_fs15.default.existsSync(import_node_path17.default.join(deps.versionsDir, id, "build.json")) && import_node_fs15.default.existsSync(import_node_path17.default.join(deps.versionsDir, id, "app", "main.js"));
+  const complete = (id) => import_node_fs16.default.existsSync(import_node_path17.default.join(deps.versionsDir, id, "build.json")) && import_node_fs16.default.existsSync(import_node_path17.default.join(deps.versionsDir, id, "app", "main.js"));
   const status = {
     supported: deps.supported,
     builtinVersion: deps.builtinVersion,
@@ -2692,6 +2760,7 @@ function createUpdater(deps) {
     message: deps.supported ? "" : "This Claudia was installed before it could update itself. Run install.cmd once more to turn updates on.",
     error: false,
     available: null,
+    needsApproval: false,
     lastCheck: 0
   };
   function snapshot() {
@@ -2730,20 +2799,20 @@ function createUpdater(deps) {
       say(`Downloading ${build.label}…`);
       const files = await deps.gh.appFiles(remote.sha);
       const part = `${dir}.part`;
-      import_node_fs15.default.rmSync(part, { recursive: true, force: true });
-      import_node_fs15.default.mkdirSync(part, { recursive: true });
+      import_node_fs16.default.rmSync(part, { recursive: true, force: true });
+      import_node_fs16.default.mkdirSync(part, { recursive: true });
       let done = 0;
       await pool(files, 6, async (f) => {
         const data = await deps.gh.file(remote.sha, f);
         const out = import_node_path17.default.join(part, ...f.path.split("/"));
-        await import_node_fs15.default.promises.mkdir(import_node_path17.default.dirname(out), { recursive: true });
-        await import_node_fs15.default.promises.writeFile(out, data);
+        await import_node_fs16.default.promises.mkdir(import_node_path17.default.dirname(out), { recursive: true });
+        await import_node_fs16.default.promises.writeFile(out, data);
         status.progress = ++done / files.length;
         if (done % 4 === 0) emit2();
       });
-      import_node_fs15.default.writeFileSync(import_node_path17.default.join(part, "build.json"), JSON.stringify({ ...build, files: files.length }, null, 2) + "\n");
-      import_node_fs15.default.rmSync(dir, { recursive: true, force: true });
-      import_node_fs15.default.renameSync(part, dir);
+      import_node_fs16.default.writeFileSync(import_node_path17.default.join(part, "build.json"), JSON.stringify({ ...build, files: files.length }, null, 2) + "\n");
+      import_node_fs16.default.rmSync(dir, { recursive: true, force: true });
+      import_node_fs16.default.renameSync(part, dir);
     }
     writeState2(activate(readState2(), build));
     status.available = null;
@@ -2755,6 +2824,7 @@ function createUpdater(deps) {
   async function run(install) {
     status.phase = "checking";
     status.error = false;
+    status.needsApproval = false;
     emit2();
     try {
       const sel = deps.settings();
@@ -2778,6 +2848,11 @@ function createUpdater(deps) {
           say(d.reason);
           break;
         }
+        case "approve":
+          status.available = d.remote;
+          status.needsApproval = true;
+          say(d.reason);
+          break;
         case "builtin":
           writeState2(activate(st, null));
           status.available = null;
@@ -2816,8 +2891,21 @@ function createUpdater(deps) {
     /** Change channel (from Settings) and get that build right away. */
     async switchTo(next) {
       await busy;
-      deps.saveSettings({ ...deps.settings(), channel: next.channel, pr: next.channel === "pr" ? next.pr : 0 });
+      const pr = next.channel === "pr" ? next.pr : 0;
+      const prSha = pr && next.sha && /^[0-9a-f]{40}$/.test(next.sha) ? next.sha : "";
+      deps.saveSettings({ ...deps.settings(), channel: next.channel, pr, prSha });
       return updater2.check({ install: true });
+    },
+    /** Approves the pull request commit Settings showed (sha) and installs it. */
+    async approve(sha) {
+      await busy;
+      const sel = deps.settings();
+      const a = status.available;
+      if (sel.channel !== "pr" || !status.needsApproval || !a || a.sha !== sha || a.pr !== sel.pr) return false;
+      deps.saveSettings({ ...sel, prSha: sha });
+      deps.log.info(`updates: approved PR #${sel.pr} at ${sha}`);
+      await updater2.check({ install: true });
+      return true;
     },
     setAuto(auto) {
       deps.saveSettings({ ...deps.settings(), auto });
@@ -2847,13 +2935,13 @@ function createUpdater(deps) {
       if (busy) return;
       let names = [];
       try {
-        names = import_node_fs15.default.readdirSync(deps.versionsDir);
+        names = import_node_fs16.default.readdirSync(deps.versionsDir);
       } catch {
         return;
       }
       for (const n of removable(names, readState2(), deps.running?.id ?? null)) {
         try {
-          import_node_fs15.default.rmSync(import_node_path17.default.join(deps.versionsDir, n), { recursive: true, force: true });
+          import_node_fs16.default.rmSync(import_node_path17.default.join(deps.versionsDir, n), { recursive: true, force: true });
           deps.log.info("updates: removed old build", n);
         } catch (e) {
           deps.log.warn("updates: could not remove", n, e);
@@ -2877,7 +2965,7 @@ var fetcher = (url, init) => import_electron8.session.fromPartition("claudia-upd
 function readVersion(dir, fallback) {
   if (!dir) return fallback;
   try {
-    const v = JSON.parse(import_node_fs16.default.readFileSync(import_node_path18.default.join(dir, "package.json"), "utf8")).version;
+    const v = JSON.parse(import_node_fs17.default.readFileSync(import_node_path18.default.join(dir, "package.json"), "utf8")).version;
     return typeof v === "string" ? v : fallback;
   } catch {
     return fallback;
@@ -2920,10 +3008,12 @@ function initUpdater(opts) {
   });
   return updater;
 }
+function confirmBuild() {
+  updater?.confirmStarted();
+}
 function startUpdateChecks() {
   const u = updater;
   if (!u) return;
-  u.confirmStarted();
   setTimeout(() => {
     u.cleanup();
     void u.check();
@@ -3099,7 +3189,7 @@ var meta_default3 = {
 var meta_default4 = {
   id: "AutoSend",
   pluginName: "Auto Send",
-  description: "When you open a claude:// link that starts a new chat with a prompt (claude://claude.ai/new?q=…), send that prompt for you after a short countdown you can cancel. Only prompts from links you opened, never anything else.",
+  description: "When you open a claude:// link that starts a new chat with a prompt (claude://claude.ai/new?q=…), send that prompt for you after a short countdown you can cancel. Only prompts from links you opened, never anything else. Prompts over 2,000 characters are left in the box for you to send.",
   defaultEnabled: false,
   mainWindowOnly: true,
   settings: {
@@ -3120,6 +3210,7 @@ var meta_default4 = {
 // src/plugins/AutoSend/main.ts
 var import_electron10 = require("electron");
 var CLAUDE_Q_LIMIT = 14336;
+var MAX_AUTO_CHARS = 2e3;
 var FRESH_MS = 6e4;
 var pending = null;
 var armed = null;
@@ -3127,6 +3218,10 @@ var log2 = () => {
 };
 function normalize(text) {
   return text.replace(/\s+/g, " ").trim();
+}
+function countdownMs(setting) {
+  const delay = Number(setting);
+  return Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1e3;
 }
 function linkPrompt(arg) {
   if (!/^claude:/i.test(arg)) return null;
@@ -3192,8 +3287,11 @@ var main_default3 = {
       if (!p || typeof text !== "string") return null;
       if (normalize(text) !== normalize(p.prompt)) return null;
       pending = null;
-      const delay = Number(ctx.settings().delay);
-      const delayMs = Math.max(0, Math.min(30, Number.isFinite(delay) ? delay : 3)) * 1e3;
+      if (p.prompt.length > MAX_AUTO_CHARS) {
+        log2(`link prompt is ${p.prompt.length} chars (over ${MAX_AUTO_CHARS}); not sending it by itself`);
+        return null;
+      }
+      const delayMs = countdownMs(ctx.settings().delay);
       armed = { contentsId: sender.id, until: Date.now() + delayMs + 15e3 };
       return { delayMs };
     },
@@ -3241,7 +3339,7 @@ var meta_default5 = {
 };
 
 // src/plugins/Tabs/main.ts
-var import_node_fs17 = __toESM(require("node:fs"));
+var import_node_fs18 = __toESM(require("node:fs"));
 var import_node_path19 = __toESM(require("node:path"));
 
 // src/plugins/Tabs/tabs.ts
@@ -3265,7 +3363,7 @@ function navigateChannel(ctx) {
   if (channel !== void 0) return channel;
   try {
     const file2 = import_node_path19.default.join(process.resourcesPath, "app.asar", ".vite", "build", "mainView.js");
-    channel = findNavigateChannel(import_node_fs17.default.readFileSync(file2, "utf8"));
+    channel = findNavigateChannel(import_node_fs18.default.readFileSync(file2, "utf8"));
   } catch (e) {
     ctx.log("could not read Claude’s preload:", e);
     channel = null;
@@ -3694,7 +3792,7 @@ var mains2 = [main_default, main_default2, main_default3, main_default4, main_de
 var claudia_themes_default = { "amoled": { "name": "AMOLED", "description": "True black, for OLED screens", "author": "Claudia", "palette": { "background": "#000000", "sidebar": "#000000", "surface": "#0a0a0a", "popover": "#121212", "text": "#ececec", "subtext": "#b4b4b4", "muted": "#7d7d7d", "border": "#222222", "accent": "#d97757", "brand": "#d97757", "userMessage": "#161616", "danger": "#ff6b6b", "success": "#5fd38d", "warning": "#f5c451" } }, "catppuccin-frappe": { "name": "Catppuccin Frappé", "description": "Soothing pastel, muted dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#303446", "sidebar": "#292c3c", "surface": "#292c3c", "popover": "#414559", "text": "#c6d0f5", "subtext": "#b5bfe2", "muted": "#737994", "border": "#414559", "accent": "#ca9ee6", "brand": "#ef9f76", "userMessage": "#414559", "danger": "#e78284", "success": "#a6d189", "warning": "#e5c890" } }, "catppuccin-latte": { "name": "Catppuccin Latte", "description": "Soothing pastel, light", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "catppuccin-macchiato": { "name": "Catppuccin Macchiato", "description": "Soothing pastel, medium dark", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#24273a", "sidebar": "#1e2030", "surface": "#1e2030", "popover": "#363a4f", "text": "#cad3f5", "subtext": "#b8c0e0", "muted": "#6e738d", "border": "#363a4f", "accent": "#c6a0f6", "brand": "#f5a97f", "userMessage": "#363a4f", "danger": "#ed8796", "success": "#a6da95", "warning": "#eed49f" } }, "catppuccin-mocha": { "name": "Catppuccin Mocha", "description": "Soothing pastel, darkest", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } }, "catppuccin": { "name": "Catppuccin (follows light/dark)", "description": "Latte in light mode, Mocha in dark mode", "author": "Palette by Catppuccin (MIT), github.com/catppuccin", "light": { "palette": { "background": "#eff1f5", "sidebar": "#e6e9ef", "surface": "#f5f6f9", "popover": "#ffffff", "text": "#4c4f69", "subtext": "#5c5f77", "muted": "#9ca0b0", "border": "#ccd0da", "accent": "#8839ef", "brand": "#fe640b", "userMessage": "#ccd0da", "danger": "#d20f39", "success": "#40a02b", "warning": "#df8e1d" } }, "dark": { "palette": { "background": "#1e1e2e", "sidebar": "#181825", "surface": "#181825", "popover": "#313244", "text": "#cdd6f4", "subtext": "#bac2de", "muted": "#6c7086", "border": "#313244", "accent": "#cba6f7", "brand": "#fab387", "userMessage": "#313244", "danger": "#f38ba8", "success": "#a6e3a1", "warning": "#f9e2af" } } }, "gruvbox-dark": { "name": "Gruvbox Dark", "description": "Warm retro colors", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#282828", "sidebar": "#1d2021", "surface": "#32302f", "popover": "#3c3836", "text": "#ebdbb2", "subtext": "#d5c4a1", "muted": "#928374", "border": "#504945", "accent": "#fabd2f", "brand": "#fe8019", "userMessage": "#3c3836", "danger": "#fb4934", "success": "#b8bb26", "warning": "#fabd2f" } }, "gruvbox-light": { "name": "Gruvbox Light", "description": "Warm retro colors, light", "author": "Palette by Pavel Pertsev (MIT), github.com/morhetz/gruvbox", "palette": { "background": "#fbf1c7", "sidebar": "#f2e5bc", "surface": "#f9f5d7", "popover": "#fbf1c7", "text": "#3c3836", "subtext": "#504945", "muted": "#7c6f64", "border": "#d5c4a1", "accent": "#076678", "brand": "#af3a03", "userMessage": "#ebdbb2", "danger": "#9d0006", "success": "#79740e", "warning": "#b57614" } }, "nord-light": { "name": "Nord Light", "description": "Snow Storm with Frost accents", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#eceff4", "sidebar": "#e5e9f0", "surface": "#f2f4f8", "popover": "#ffffff", "text": "#2e3440", "subtext": "#3b4252", "muted": "#6c7a92", "border": "#d8dee9", "accent": "#5e81ac", "brand": "#d08770", "userMessage": "#e5e9f0", "danger": "#bf616a", "success": "#6b8f4e", "warning": "#c08a2e" } }, "nord": { "name": "Nord", "description": "Arctic, north-bluish (dark)", "author": "Palette by Arctic Ice Studio (MIT), nordtheme.com", "palette": { "background": "#2e3440", "sidebar": "#272c36", "surface": "#3b4252", "popover": "#3b4252", "text": "#eceff4", "subtext": "#d8dee9", "muted": "#8a93a6", "border": "#434c5e", "accent": "#88c0d0", "brand": "#d08770", "userMessage": "#3b4252", "danger": "#bf616a", "success": "#a3be8c", "warning": "#ebcb8b" } } };
 
 // src/main/index.ts
-var CLAUDIA_VERSION = true ? "0.2.0" : "dev";
+var CLAUDIA_VERSION = true ? "0.2.1" : "dev";
 var appDir2 = __dirname;
 var OWN_FLAGS = ["--claudia-safe", "--claudia-official", "--claudia-retry", "--claudia-builtin", "--claudia-ready"];
 var flags = new Set(process.argv.filter((a) => OWN_FLAGS.includes(a)));
@@ -3702,15 +3800,15 @@ process.argv = process.argv.filter((a) => !OWN_FLAGS.includes(a));
 var safeMode2 = flags.has("--claudia-safe") || process.env.CLAUDIA_SAFE_MODE === "1";
 function readState() {
   try {
-    return JSON.parse(import_node_fs18.default.readFileSync(paths.state, "utf8"));
+    return JSON.parse(import_node_fs19.default.readFileSync(paths.state, "utf8"));
   } catch {
     return {};
   }
 }
 function writeState(patch) {
   try {
-    import_node_fs18.default.mkdirSync(paths.home, { recursive: true });
-    import_node_fs18.default.writeFileSync(paths.state, JSON.stringify({ ...readState(), ...patch }, null, 2));
+    import_node_fs19.default.mkdirSync(paths.home, { recursive: true });
+    import_node_fs19.default.writeFileSync(paths.state, JSON.stringify({ ...readState(), ...patch }, null, 2));
   } catch (e) {
     log.warn("could not write state.json:", e);
   }
@@ -3749,7 +3847,7 @@ function main() {
   if (crashLoop(claude)) {
     return failSafe("crash-loop", `Claude ${claude.version} failed to start in Claudia 3 times in a row.`, claude);
   }
-  import_node_fs18.default.mkdirSync(paths.profile, { recursive: true });
+  import_node_fs19.default.mkdirSync(paths.profile, { recursive: true });
   import_electron13.app.setPath("userData", paths.profile);
   import_electron13.app.setAppLogsPath(import_node_path20.default.join(paths.logs, "claude"));
   if (process.platform === "win32") import_electron13.app.setAppUserModelId(CLAUDIA_AUMID);
@@ -3760,7 +3858,8 @@ function main() {
     return failSafe("natives", `Could not copy Claude's native modules: ${String(e)}`, claude);
   }
   try {
-    startMcpSync();
+    const mcp = startMcpSync();
+    import_electron13.app.once("will-quit", () => mcp.stop());
   } catch (e) {
     log.warn("MCP config sync did not start:", e);
   }
@@ -3769,7 +3868,8 @@ function main() {
   applyPatches(claude, { ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
   registerScheme();
   let succeeded = false;
-  const succeed = (why) => {
+  const succeed = (why, reachedClaude) => {
+    if (reachedClaude) confirmBuild();
     if (succeeded) return;
     succeeded = true;
     writeState({ boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: 0, at: Date.now() } });
@@ -3821,7 +3921,7 @@ function main() {
       writeState({
         boot: { claudeVersion: claude.version, claudiaVersion: CLAUDIA_VERSION, attempts: (same ? prev.attempts : 0) + 1, at: Date.now() }
       });
-      setTimeout(() => succeed("still running after a minute"), 6e4).unref();
+      setTimeout(() => succeed("still running after a minute", !earlyError), 6e4).unref();
       setTimeout(() => {
         if (!succeeded && earlyError && import_electron13.BrowserWindow.getAllWindows().length === 0) {
           failSafe("no-window", `Claude did not open a window and threw: ${String(earlyError)}`, claude);
@@ -3835,7 +3935,7 @@ function main() {
         claudiaVersion: CLAUDIA_VERSION,
         safeMode: safeMode2,
         openSettings,
-        onPageBoot: () => succeed("claude.ai loaded")
+        onPageBoot: () => succeed("claude.ai loaded", true)
       });
       setupSettingsWindow({
         appDir: appDir2,
