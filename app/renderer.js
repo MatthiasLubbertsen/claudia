@@ -2647,7 +2647,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     /** Built-in tiles name files in Claudia's app folder; the page reaches them over claudia://. */
     assetSrc(src) {
       if (/^(data:|https?:|claudia:)/.test(src)) return src;
-      return (window.__claudiaRuntime?.data.assetBase ?? "") + src.split("/").map(encodeURIComponent).join("/");
+      return (window.__claudiaRuntime?.data.assetBase ?? "") + src.replace(/^assets\//, "").split("/").map(encodeURIComponent).join("/");
     }
     ago(t) {
       if (!t) return "";

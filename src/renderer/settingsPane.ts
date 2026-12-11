@@ -418,7 +418,7 @@ class Pane {
   /** Built-in tiles name files in Claudia's app folder; the page reaches them over claudia://. */
   private assetSrc(src: string) {
     if (/^(data:|https?:|claudia:)/.test(src)) return src;
-    return (window.__claudiaRuntime?.data.assetBase ?? '') + src.split('/').map(encodeURIComponent).join('/');
+    return (window.__claudiaRuntime?.data.assetBase ?? '') + src.replace(/^assets\//, '').split('/').map(encodeURIComponent).join('/');
   }
 
   private ago(t: number): string {
