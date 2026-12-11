@@ -13,7 +13,7 @@ const LABELS: Record<Kind, string> = { language: 'Language', help: 'Help', plans
 // 24x24 stroked glyphs, in the style of Claude's own icons.
 const ICONS: Record<Kind, string> = {
   language: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
-  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.1',
+  help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5h.01',
   plans: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   apps: 'M12 4v11m0 0-4-4m4 4 4-4M5 19h14',
 };

@@ -104,6 +104,7 @@ class Pane {
   kit: Kit;
   scroll: HTMLElement;
   expanded = new Set<string>();
+  query = '';
   pr: PullState = { open: false, input: '', busy: false, info: null, error: '' };
   icons: { data: IconData | null; key: string; loading: string; error: string } = { data: null, key: '', loading: '', error: '' };
   private timer = 0;
@@ -271,7 +272,28 @@ class Pane {
 
   pluginsGroup() {
     const rows: Child[] = [];
+    const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = (meta: PluginMeta) => {
+      const hay = [meta.pluginName, meta.description, ...Object.values(meta.settings).flatMap((x) => [x.label, x.description ?? ''])].join(' ').toLowerCase();
+      return words.every((w) => hay.includes(w));
+    };
+    const search = this.field('input', {
+      type: 'search',
+      value: this.query,
+      placeholder: 'Search plugins',
+      'aria-label': 'Search plugins',
+      'data-claudia-search': '',
+      oninput: (e: Event) => {
+        this.query = (e.target as HTMLInputElement).value;
+        this.render();
+        const el = this.scroll.querySelector<HTMLInputElement>('[data-claudia-search]');
+        el?.focus();
+        el?.setSelectionRange(el.value.length, el.value.length);
+      },
+    });
+    rows.push(this.row('Search', null, search));
     for (const meta of this.state.metas) {
+      if (words.length && !matches(meta)) continue;
       const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
       const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k]!.hidden);
       const open = this.expanded.has(meta.id);
@@ -294,7 +316,8 @@ class Pane {
         );
       }
     }
-    return this.group('Plugins', ...rows);
+    if (words.length && rows.length === 1) rows.push(h('p', { className: 'claudia-note' }, 'No plugin matches that.'));
+    return this.group('Claudia plugins', ...rows);
   }
 
   themesGroup() {

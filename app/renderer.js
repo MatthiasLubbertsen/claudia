@@ -1426,6 +1426,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     svg.setAttribute("stroke", "currentColor");
     svg.setAttribute("stroke-width", "1.7");
     svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("stroke-linecap", "round");
     svg.setAttribute("aria-hidden", "true");
     const p = document.createElementNS(SVG_NS, "path");
     p.setAttribute("d", d);
@@ -1591,7 +1592,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var LABELS = { language: "Language", help: "Help", plans: "View all plans", apps: "Get apps and extensions" };
   var ICONS = {
     language: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z",
-    help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.1",
+    help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5h.01",
     plans: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
     apps: "M12 4v11m0 0-4-4m4 4 4-4M5 19h14"
   };
@@ -2211,6 +2212,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     kit;
     scroll;
     expanded = /* @__PURE__ */ new Set();
+    query = "";
     pr = { open: false, input: "", busy: false, info: null, error: "" };
     icons = { data: null, key: "", loading: "", error: "" };
     timer = 0;
@@ -2352,7 +2354,28 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     // ---- Groups ----
     pluginsGroup() {
       const rows = [];
+      const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
+      const matches = (meta) => {
+        const hay = [meta.pluginName, meta.description, ...Object.values(meta.settings).flatMap((x) => [x.label, x.description ?? ""])].join(" ").toLowerCase();
+        return words.every((w) => hay.includes(w));
+      };
+      const search = this.field("input", {
+        type: "search",
+        value: this.query,
+        placeholder: "Search plugins",
+        "aria-label": "Search plugins",
+        "data-claudia-search": "",
+        oninput: (e) => {
+          this.query = e.target.value;
+          this.render();
+          const el = this.scroll.querySelector("[data-claudia-search]");
+          el?.focus();
+          el?.setSelectionRange(el.value.length, el.value.length);
+        }
+      });
+      rows.push(this.row("Search", null, search));
       for (const meta of this.state.metas) {
+        if (words.length && !matches(meta)) continue;
         const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
         const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k].hidden);
         const open = this.expanded.has(meta.id);
@@ -2373,7 +2396,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
           );
         }
       }
-      return this.group("Plugins", ...rows);
+      if (words.length && rows.length === 1) rows.push(h("p", { className: "claudia-note" }, "No plugin matches that."));
+      return this.group("Claudia plugins", ...rows);
     }
     themesGroup() {
       const meta = this.state.metas.find((m) => m.id === "Themes");

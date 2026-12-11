@@ -23,6 +23,7 @@ function icon(d = 'M3 6h4.5a3 3 0 1 1 6 0H18v4.5a3 3 0 1 1 0 6V21h-4.5a3 3 0 1 0
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-width', '1.7');
   svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS(SVG_NS, 'path');
   p.setAttribute('d', d);
