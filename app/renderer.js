@@ -1417,7 +1417,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var STYLE4 = `
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
-[${MARK}$="-heading"] { margin: -6px 0 -8px; padding: 0 12px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
+[${MARK}$="-label"] { font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; white-space: nowrap; }
 `;
   function icon(d = "M3 6h4.5a3 3 0 1 1 6 0H18v4.5a3 3 0 1 1 0 6V21h-4.5a3 3 0 1 0-6 0H3z") {
     const svg = document.createElementNS(SVG_NS, "svg");
@@ -1529,15 +1529,30 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
     const parts = [];
     if (divider) {
-      const d = divider.cloneNode(true);
-      d.setAttribute(MARK, `${mark}-divider`);
-      parts.push(d);
-    }
-    if (opts.heading) {
-      const head = document.createElement("div");
-      head.setAttribute(MARK, `${mark}-heading`);
-      head.textContent = opts.heading;
-      parts.push(head);
+      const line = () => {
+        const d = divider.cloneNode(true);
+        strip(d, [MARK]);
+        return d;
+      };
+      if (opts.heading) {
+        const cs = getComputedStyle(divider);
+        const row = document.createElement("div");
+        row.setAttribute(MARK, `${mark}-divider`);
+        row.setAttribute("aria-hidden", "true");
+        row.style.cssText = `display:flex;align-items:center;gap:8px;margin:0 ${cs.marginRight} 0 ${cs.marginLeft}`;
+        const label = document.createElement("span");
+        label.setAttribute(MARK, `${mark}-label`);
+        label.textContent = opts.heading;
+        const l = line();
+        const r = line();
+        for (const x of [l, r]) x.style.cssText = "flex:1 1 0;min-width:0;margin:0";
+        row.append(l, label, r);
+        parts.push(row);
+      } else {
+        const d = line();
+        d.setAttribute(MARK, `${mark}-divider`);
+        parts.push(d);
+      }
     }
     parts.push(list);
     const claudia = nav.querySelector(`[${MARK}="settings-nav-divider"]`) ?? nav.querySelector(`[${MARK}="settings-nav"]`);

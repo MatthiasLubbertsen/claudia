@@ -12,7 +12,7 @@ const MARK = 'data-claudia-entry';
 const STYLE = `
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
-[${MARK}$="-heading"] { margin: -6px 0 -8px; padding: 0 12px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
+[${MARK}$="-label"] { font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; white-space: nowrap; }
 `;
 
 /** A small puzzle piece: Claudia's "mods" mark, drawn in the current text color. */
@@ -146,15 +146,31 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
   }
   const parts: Node[] = [];
   if (divider) {
-    const d = divider.cloneNode(true) as HTMLElement;
-    d.setAttribute(MARK, `${mark}-divider`);
-    parts.push(d);
-  }
-  if (opts.heading) {
-    const head = document.createElement('div');
-    head.setAttribute(MARK, `${mark}-heading`);
-    head.textContent = opts.heading;
-    parts.push(head);
+    const line = () => {
+      const d = divider.cloneNode(true) as HTMLElement;
+      strip(d, [MARK]);
+      return d;
+    };
+    if (opts.heading) {
+      // ---- Claudia ----: the label sits in the middle of the divider line, with a gap either side.
+      const cs = getComputedStyle(divider);
+      const row = document.createElement('div');
+      row.setAttribute(MARK, `${mark}-divider`);
+      row.setAttribute('aria-hidden', 'true');
+      row.style.cssText = `display:flex;align-items:center;gap:8px;margin:0 ${cs.marginRight} 0 ${cs.marginLeft}`;
+      const label = document.createElement('span');
+      label.setAttribute(MARK, `${mark}-label`);
+      label.textContent = opts.heading;
+      const l = line();
+      const r = line();
+      for (const x of [l, r]) x.style.cssText = 'flex:1 1 0;min-width:0;margin:0';
+      row.append(l, label, r);
+      parts.push(row);
+    } else {
+      const d = line();
+      d.setAttribute(MARK, `${mark}-divider`);
+      parts.push(d);
+    }
   }
   parts.push(list);
   // Claudia's own entry stays last.
