@@ -1417,7 +1417,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var STYLE4 = `
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
-[${MARK}$="-heading"] { padding: 8px 12px 4px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
+[${MARK}$="-heading"] { margin: -6px 0 -8px; padding: 0 12px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
 `;
   function icon(d = "M3 6h4.5a3 3 0 1 1 6 0H18v4.5a3 3 0 1 1 0 6V21h-4.5a3 3 0 1 0-6 0H3z") {
     const svg = document.createElementNS(SVG_NS, "svg");

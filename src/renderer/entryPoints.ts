@@ -12,7 +12,7 @@ const MARK = 'data-claudia-entry';
 const STYLE = `
 [${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
-[${MARK}$="-heading"] { padding: 8px 12px 4px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
+[${MARK}$="-heading"] { margin: -6px 0 -8px; padding: 0 12px; font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; }
 `;
 
 /** A small puzzle piece: Claudia's "mods" mark, drawn in the current text color. */
