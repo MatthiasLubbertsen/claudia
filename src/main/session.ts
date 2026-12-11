@@ -11,6 +11,7 @@ import { configFor, isEnabled, pluginHost, pluginStorage } from './pluginHost.ts
 import type { Setting } from '../shared/settings.ts';
 import { settingsStore } from './settingsStore.ts';
 import { loadThemes } from './themesStore.ts';
+import { USER_PREFIX, userPlugins } from './userPlugins.ts';
 
 export const SCHEME = 'claudia';
 
@@ -156,6 +157,12 @@ export function setupSession(opts: {
   ipcMain.handle('claudia:rpc', async (e, id: unknown, method: unknown, args: unknown) => {
     if (!fromClaudePage(e) || typeof id !== 'string' || typeof method !== 'string') throw new Error('refused');
     return pluginHost.rpc(id, method, Array.isArray(args) ? args : [], e.sender);
+  });
+
+  // A user plugin's page code, only while it's turned on (never in safe mode).
+  ipcMain.handle('claudia:user-plugin', (e, id: unknown) => {
+    if (!fromClaudePage(e) || typeof id !== 'string' || !id.startsWith(USER_PREFIX) || !isEnabled(id)) return null;
+    return userPlugins.code(id);
   });
 
   ipcMain.handle('claudia:storage-get', (e, id: unknown, key: unknown) => {

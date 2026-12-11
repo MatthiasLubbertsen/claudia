@@ -18,6 +18,7 @@ export type HostOptions = {
 };
 
 const pages = new Set<Electron.WebContents>();
+let builtinMetas: PluginMeta[] = [];
 let metas: PluginMeta[] = [];
 const mains = new Map<string, MainPlugin>();
 const ctxs = new Map<string, MainCtx>();
@@ -85,7 +86,8 @@ function stopMain(id: string) {
 
 export const pluginHost = {
   init(opts: HostOptions) {
-    metas = opts.metas;
+    builtinMetas = opts.metas;
+    metas = [...builtinMetas];
     safeMode = opts.safeMode;
     isAllowed = opts.isAllowed;
     for (const m of opts.mains) mains.set(m.id, m);
@@ -132,6 +134,11 @@ export const pluginHost = {
       if (!isAllowed(url)) pages.delete(contents);
     });
     for (const [id, plugin] of mains) if (disposers.has(id)) guard(id, 'contents', () => plugin.contents?.(ctxFor(id), contents));
+  },
+  /** User plugins (renderer-only) next to the built-ins. An id a built-in has is ignored. */
+  setUserMetas(user: PluginMeta[]) {
+    const taken = new Set(builtinMetas.map((m) => m.id));
+    metas = [...builtinMetas, ...user.filter((m) => !taken.has(m.id))];
   },
   isPage: (contents: Electron.WebContents) => pages.has(contents),
   pages: () => [...pages],

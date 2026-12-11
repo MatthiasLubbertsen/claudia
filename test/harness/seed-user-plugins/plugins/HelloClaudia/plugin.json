@@ -1,0 +1,2 @@
+{ "name": "Hello Claudia", "description": "Says hello when Claude opens.", "version": "1.0.0", "author": "test",
+  "settings": { "greeting": { "type": "text", "label": "Greeting", "default": "Hello from your plugin" } }, "liveSettings": ["greeting"] }

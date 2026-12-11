@@ -9,10 +9,12 @@ import { showToast } from './toast.ts';
 import { installEntryPoints } from './entryPoints.ts';
 import { installSettingsPane, openClaudiaSettings, paneEvent } from './settingsPane.ts';
 import { readKit } from './kit.ts';
+import { userPluginLoader } from './userPlugins.ts';
 
 type Bridge = {
   data: BootData;
   rpc(id: string, method: string, args: unknown[]): Promise<unknown>;
+  loadUserPlugin(id: string): Promise<void>;
   storageGet(id: string, key: string): Promise<unknown>;
   storageSet(id: string, key: string, value: unknown): Promise<boolean>;
   setSetting(id: string, key: string, value: unknown): Promise<void>;
@@ -73,7 +75,8 @@ function boot() {
   let settings = data.settings;
 
   const metaById = new Map(data.metas.map((m) => [m.id, m]));
-  const order = data.metas.map((m) => m.id).filter((id) => plugins[id]);
+  const order = data.metas.map((m) => m.id).filter((id) => plugins[id] || metaById.get(id)?.source === 'user');
+  const loadUserPlugin = userPluginLoader(window, (id) => bridge.loadUserPlugin(id));
 
   // Navigation: the Navigation API sees pushState/replaceState/back/forward alike.
   const navListeners = new Set<(url: URL) => void>();
@@ -209,8 +212,9 @@ function boot() {
 
   async function startPlugin(id: string) {
     const meta = metaById.get(id);
-    const Plugin = plugins[id];
-    if (!meta || !Plugin || running.has(id)) return;
+    const builtin = plugins[id];
+    const user = meta?.source === 'user';
+    if (!meta || (!builtin && !user) || running.has(id)) return;
     const config = pluginConfig(meta.settings, meta.defaultEnabled, settings.plugins[id]);
     if (!config.enabled || data.safeMode) return;
     if (meta.mainWindowOnly && data.popout) return;
@@ -225,12 +229,16 @@ function boot() {
     };
     running.set(id, r);
     try {
+      const Plugin = builtin ?? (await loadUserPlugin(id));
+      // Turned off (or restarted) while its code was loading.
+      if (running.get(id) !== r) return;
       const instance = new Plugin(makeApi(r), config);
       r.instance = instance;
       await instance.start();
     } catch (e) {
       bridge.log('error', `[${id}] failed to start: ${fmt([e])}`);
-      await stopPlugin(id);
+      if (running.get(id) === r) await stopPlugin(id);
+      if (user && !data.popout) showToast(`${meta.pluginName} (your plugin) didn't start: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), { timeoutMs: 8000 });
     }
   }
 

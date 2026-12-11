@@ -37,6 +37,10 @@ export const paths = {
   get userThemes() {
     return path.join(claudiaHome(), 'themes');
   },
+  /** User plugins: one folder each, with plugin.json and index.js. */
+  get userPlugins() {
+    return path.join(claudiaHome(), 'plugins');
+  },
   get natives() {
     return path.join(claudiaHome(), 'native');
   },

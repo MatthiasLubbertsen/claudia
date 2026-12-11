@@ -1,6 +1,6 @@
 // Ways into Claudia Settings from Claude's own UI, the way Slick sits inside
 // Slack's Preferences (the page itself is settingsPane.ts):
-//   - a "Claudia" section (three tabs) at the bottom of Claude's Settings dialog;
+//   - a "Claudia" section (four tabs) at the bottom of Claude's Settings dialog;
 //   - Ctrl/Cmd+Shift+, (see runtime.ts).
 // The tabs are copies of Claude's own nav buttons, so they look native. They're found by
 // attributes, not text, so they work in any language. Part of the runtime,
@@ -126,6 +126,7 @@ export function addSettingsNavSection(nav: Element, mark: string, entries: NavEn
 /** Claudia's own section at the very bottom of Claude's Settings nav, after a divider, like Slick's tabs in Slack's Preferences. */
 export const CLAUDIA_TABS = [
   { id: 'plugins', label: 'Claudia plugins', icon: undefined },
+  { id: 'user-plugins', label: 'Your plugins', icon: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M12 10v6 M9 13h6' },
   { id: 'themes', label: 'Themes', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7a5 5 0 0 1 0 10z' },
   { id: 'updates', label: 'Updates', icon: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5' },
 ] as const;

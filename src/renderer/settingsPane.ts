@@ -17,6 +17,7 @@ type State = {
   settings: ClaudiaSettings;
   metas: (PluginMeta & { hasMain: boolean })[];
   themes: ThemeInfo[];
+  userPlugins: { folder: string; problems: { folder: string; error: string }[] };
   info: {
     claudiaVersion: string;
     claudeVersion: string;
@@ -98,8 +99,8 @@ const IMPORT_ERRORS: Record<string, string> = {
 };
 
 /** The page itself: state, rendering, and talking to main. One instance per open. */
-export type TabId = 'plugins' | 'themes' | 'updates';
-const TAB_IDS: readonly string[] = ['plugins', 'themes', 'updates'];
+export type TabId = 'plugins' | 'user-plugins' | 'themes' | 'updates';
+const TAB_IDS: readonly string[] = ['plugins', 'user-plugins', 'themes', 'updates'];
 const asTab = (t?: string): TabId => (TAB_IDS.includes(t ?? '') ? (t as TabId) : 'plugins');
 
 class Pane {
@@ -370,31 +371,54 @@ class Pane {
     });
     rows.push(this.row('Search', null, search));
     for (const meta of this.state.metas) {
-      if (words.length && !matches(meta)) continue;
-      const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
-      const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k]!.hidden);
-      const open = this.expanded.has(meta.id);
-      const more = keys.length
-        ? this.button(open ? 'Hide settings' : `Settings (${keys.length})`, () => {
-            if (open) this.expanded.delete(meta.id);
-            else this.expanded.add(meta.id);
-            this.render();
-          })
-        : null;
-      rows.push(
-        this.row(meta.pluginName, meta.description, h('div', { className: 'claudia-controls' }, more, this.toggle(cfg.enabled, (v) => void this.ui('set-plugin', meta.id, 'enabled', v), `Turn ${meta.pluginName} on or off`)), { note: meta.note }),
-      );
-      if (open) {
-        rows.push(
-          h('div', { className: 'claudia-sub' }, keys.map((k) => {
-            const s = meta.settings[k]!;
-            return this.row(s.label, s.description ?? null, this.control(meta, k, s, cfg[k] as SettingValue), { wide: s.type === 'textarea' });
-          })),
-        );
-      }
+      if (meta.source === 'user' || (words.length && !matches(meta))) continue;
+      rows.push(...this.pluginRows(meta));
     }
     if (words.length && rows.length === 1) rows.push(h('p', { className: 'claudia-note' }, 'No plugin matches that.'));
     return this.group('Claudia plugins', ...rows);
+  }
+
+  /** A plugin's row (switch, settings button) and, when open, its settings. */
+  pluginRows(meta: PluginMeta, opts: { note?: string } = {}): Child[] {
+    const rows: Child[] = [];
+    const cfg = pluginConfig(meta.settings, meta.defaultEnabled, this.state.settings.plugins[meta.id]);
+    const keys = Object.keys(meta.settings).filter((k) => !meta.settings[k]!.hidden);
+    const open = this.expanded.has(meta.id);
+    const more = keys.length
+      ? this.button(open ? 'Hide settings' : `Settings (${keys.length})`, () => {
+          if (open) this.expanded.delete(meta.id);
+          else this.expanded.add(meta.id);
+          this.render();
+        })
+      : null;
+    rows.push(
+      this.row(meta.pluginName, meta.description, h('div', { className: 'claudia-controls' }, more, this.toggle(cfg.enabled, (v) => void this.ui('set-plugin', meta.id, 'enabled', v), `Turn ${meta.pluginName} on or off`)), { note: [opts.note, meta.note].filter(Boolean).join(' · ') || undefined }),
+    );
+    if (open) {
+      rows.push(
+        h('div', { className: 'claudia-sub' }, keys.map((k) => {
+          const s = meta.settings[k]!;
+          return this.row(s.label, s.description ?? null, this.control(meta, k, s, cfg[k] as SettingValue), { wide: s.type === 'textarea' });
+        })),
+      );
+    }
+    return rows;
+  }
+
+  userPluginsGroup() {
+    const user = this.state.metas.filter((m) => m.source === 'user');
+    const { folder, problems } = this.state.userPlugins;
+    const a = (label: string, name: string) => this.button(label, () => void this.ui('action', name));
+    return this.group(
+      'Your plugins',
+      this.state.info.safeMode ? h('div', { className: 'claudia-banner' }, 'Running without plugins (safe mode). Restart Claudia to turn them back on.') : null,
+      h('p', { className: 'claudia-note', style: 'padding-block:8px' },
+        'Plugins you add yourself, each in its own folder in the plugins folder, with a plugin.json and an index.js. They run inside the Claude page with the same access as Claudia\'s own plugins, so only add plugins you trust. A new plugin starts turned off.'),
+      ...user.flatMap((meta) => this.pluginRows(meta, { note: [meta.version && `v${meta.version}`, meta.author && `by ${meta.author}`, meta.id.replace(/^user:/, '') + '/'].filter(Boolean).join(' · ') })),
+      !user.length && !problems.length ? h('p', { className: 'claudia-note' }, 'No plugins in the folder yet.') : null,
+      ...problems.map((p) => this.row(p.folder, h('span', { className: 'claudia-warn' }, `Not loaded: ${p.error}.`), null)),
+      this.row('Plugins folder', folder, h('div', { className: 'claudia-controls' }, a('Open folder', 'open-plugins-folder'), a('Reload plugins', 'reload-user-plugins')), { note: 'Reload plugins reads the folder again and reloads Claude.' }),
+    );
   }
 
   themesGroup() {
@@ -632,6 +656,7 @@ class Pane {
     const t = this.tab;
     const groups: Child[] = [];
     if (t === 'plugins' || t === 'all') groups.push(this.pluginsGroup());
+    if (t === 'user-plugins' || t === 'all') groups.push(this.userPluginsGroup());
     if (t === 'themes' || t === 'all') groups.push(this.themesGroup(), this.appIconGroup());
     if (t === 'updates' || t === 'all') groups.push(this.updatesGroup(), this.aboutGroup());
     const list = h('section', { className: this.kit.outer }, ...groups);

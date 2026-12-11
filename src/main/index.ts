@@ -23,6 +23,7 @@ import { allowedOrigin, registerScheme, setupSession } from './session.ts';
 import { openSettings, setupSettingsWindow } from './settingsWindow.ts';
 import { settingsStore } from './settingsStore.ts';
 import { setBuiltinThemes } from './themesStore.ts';
+import { userPlugins } from './userPlugins.ts';
 import { confirmBuild, initUpdater, startUpdateChecks } from './updaterApp.ts';
 import { metas, mains } from 'claudia:plugins/main';
 import builtinThemes from 'claudia:themes';
@@ -124,6 +125,14 @@ function main() {
 
   setBuiltinThemes(builtinThemes);
   pluginHost.init({ metas, mains, safeMode, isAllowed: allowedOrigin });
+  const rescanUserPlugins = () => {
+    try {
+      pluginHost.setUserMetas(userPlugins.rescan());
+    } catch (e) {
+      log.warn('could not read the user plugins folder:', e);
+    }
+  };
+  rescanUserPlugins();
   applyPatches(claude, { ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
   // After applyPatches: its scheme merger has to see this call, or Claude's own
   // registerSchemesAsPrivileged replaces it and claudia:// loses bypassCSP.
@@ -217,6 +226,7 @@ function main() {
         updater,
         actions: {
           reloadPages: () => pluginHost.pages().forEach((p) => p.reload()),
+          rescanUserPlugins,
           restart,
           openOfficial,
         },

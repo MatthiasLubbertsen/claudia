@@ -18,6 +18,10 @@ export type PluginMeta = {
   note?: string;
   /** Skip extra windows Claudia opens (Open in New Window); run in Claude's main window only. */
   mainWindowOnly?: boolean;
+  /** 'user': loaded from Claudia's plugins folder (renderer-only, off until turned on). Missing means built-in. */
+  source?: 'builtin' | 'user';
+  version?: string;
+  author?: string;
 };
 
 /** What a renderer plugin gets from Claudia. Everything registered here is undone on stop. */
