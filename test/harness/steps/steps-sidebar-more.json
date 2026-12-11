@@ -1,0 +1,73 @@
+[
+ {
+  "maximize": true
+ },
+ {
+  "waitText": "Continue"
+ },
+ {
+  "click": "Continue"
+ },
+ {
+  "wait": 4500
+ },
+ {
+  "plugin": "Themes",
+  "key": "theme",
+  "value": "nord"
+ },
+ {
+  "mode": "dark"
+ },
+ {
+  "wait": 1200
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const el=document.querySelector(\"[data-claudia-more]\"); if(!el) return null; const r=el.getBoundingClientRect(); return {x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2)}; })()`); if(!p) return 'not found'; wc.sendInputEvent({type:'mouseMove',x:p.x-5,y:p.y}); wc.sendInputEvent({type:'mouseMove',x:p.x,y:p.y}); return p;"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "t1-more-menu"
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); await wc.executeJavaScript(`[...document.querySelectorAll('[role=menuitem]')].find(e=>/Edit sidebar/.test(e.innerText)).click()`); return 1"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "t2-edit-dialog"
+ },
+ {
+  "eval": "(() => { const c=[...document.querySelectorAll('[data-claudia-trim-layer] [role=checkbox]')]; c[0].click(); return c.map(x=>x.innerText.trim()+':'+x.getAttribute('aria-checked')).join(',') })()"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "shot": "t3-unticked"
+ },
+ {
+  "eval": "[...document.querySelectorAll('[data-claudia-trim-layer] button')].find(b=>/Done/.test(b.innerText)).click()"
+ },
+ {
+  "wait": 500
+ },
+ {
+  "mainEval": "const wc = require('electron').webContents.getAllWebContents().find(w => w.getURL().startsWith('app://localhost')); const p = await wc.executeJavaScript(`(() => { const el=document.querySelector(\"[data-claudia-more]\"); if(!el) return null; const r=el.getBoundingClientRect(); return {x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2)}; })()`); if(!p) return 'not found'; wc.sendInputEvent({type:'mouseMove',x:p.x-5,y:p.y}); wc.sendInputEvent({type:'mouseMove',x:p.x,y:p.y}); return p;"
+ },
+ {
+  "wait": 800
+ },
+ {
+  "shot": "t4-more-with-hidden"
+ },
+ {
+  "eval": "[...document.querySelectorAll('[data-nav-item]')].map(e=>e.dataset.navItem+':'+(e.closest('[data-row]')||e).hasAttribute('data-claudia-trim')).join(',')"
+ },
+ {
+  "quit": true
+ }
+]

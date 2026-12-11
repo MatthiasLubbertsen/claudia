@@ -99,6 +99,9 @@ const fresh: Partial<Kit> = {};
 export function currentKit(root?: ParentNode | null): Kit {
   if (root) {
     const live = readKit(root);
+    // Another Settings page (Account, the Code view's...) can be nested differently: never let it replace the layout classes.
+    if (live.scroll && !/overflow-y-auto/.test(live.scroll)) delete live.scroll;
+    if (live.outer && !/\bflex\b/.test(live.outer)) delete live.outer;
     for (const [k, v] of Object.entries(live)) if (v) (fresh as Record<string, string>)[k] = v;
   }
   return { ...(snapshot as Kit), ...fresh };

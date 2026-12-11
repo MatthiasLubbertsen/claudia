@@ -3643,13 +3643,13 @@ var meta_default9 = {
 var meta_default10 = {
   id: "SidebarTrim",
   pluginName: "Sidebar Trim",
-  description: "Right-click an item in the sidebar (Projects, Artifacts, Design, Explore...) to hide it, like “Edit sidebar” in the Code tab.",
+  description: "Adds the Code tab’s “More” and “Edit sidebar” to the Chat sidebar: hover More, choose Edit sidebar…, and untick what you don’t use (Projects, Artifacts, Explore...).",
   defaultEnabled: true,
   settings: {
     hidden: {
       type: "text",
       label: "Hidden items",
-      description: "Managed from the sidebar’s right-click menu.",
+      description: "Managed from Edit sidebar… under the sidebar’s More.",
       default: "[]",
       hidden: true
     }

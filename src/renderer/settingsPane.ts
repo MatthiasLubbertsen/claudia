@@ -116,7 +116,8 @@ class Pane {
     private tab: TabId | 'all' = 'plugins',
   ) {
     this.kit = currentKit(dialog);
-    this.scroll = h('div', { className: this.kit.scroll });
+    // The layout is inline too: if Claude's utility classes aren't in this page's CSS the pane must still scroll and have padding.
+    this.scroll = h('div', { className: this.kit.scroll, style: 'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:var(--cds-pad-lg,16px);scrollbar-gutter:stable' });
   }
 
   async start() {
@@ -634,7 +635,7 @@ export async function openClaudiaSettings(tabId?: string) {
 
 function showInDialog(dialog: HTMLElement, nav: Element, panel: HTMLElement, tab: TabId) {
   const pane = new Pane(ui!, dialog, tab);
-  const container = h('div', { [MARK]: '', className: 'flex min-h-0 flex-1 flex-col' }, pane.scroll);
+  const container = h('div', { [MARK]: '', className: 'flex min-h-0 flex-1 flex-col', style: 'display:flex;flex-direction:column;flex:1 1 auto;min-height:0' }, pane.scroll);
   const hidden: Element[] = [];
   for (const c of [...panel.children]) {
     c.setAttribute(HIDDEN, '');

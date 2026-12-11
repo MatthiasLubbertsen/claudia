@@ -1282,32 +1282,43 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
   };
 
+  // src/renderer/press.ts
+  function press(el) {
+    const pointer = (type, buttons) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, pointerType: "mouse", isPrimary: true, pointerId: 1 }));
+    const mouse = (type, buttons) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons }));
+    pointer("pointerdown", 1);
+    mouse("mousedown", 1);
+    pointer("pointerup", 0);
+    mouse("mouseup", 0);
+    mouse("click", 0);
+  }
+
+  // src/plugins/SidebarTrim/templates.json
+  var templates_default = { menu: '<div data-side="right" data-align="start" role="menu" data-cds-overlay="menu" data-cds="Menu" class="grow cds-reset draggable-none relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] bg-surface-popover shadow-panel forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden rounded-[calc(var(--cds-radius)+var(--spacing,0.25rem)*1.5)]" data-cds-list="" style=""><div class="relative min-h-0 overflow-y-auto overflow-x-hidden scroll-fade-y rounded-[inherit] border-b-[length:var(--cds-ring-inner)] border-transparent forced-colors:border-b-0 p-1.5" data-cds-sheet-scroll="" style="--available-width: initial; --available-height: initial; --anchor-width: initial; --anchor-height: initial; --transform-origin: initial;"><div role="menuitem" tabindex="-1" data-cds-icon-row="" class="cds-reset flex w-full items-center gap-xs px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal font-control [--cds-shortcut-cap-ink:var(--cds-text-secondary)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none text-primary data-[disabled]:focus-visible:shadow-focus data-[highlighted]:bg-fill-ghost-selected contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:shadow-none contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-primary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-secondary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-pro:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-warning:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-success:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-danger:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-tint-green:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-checkbox-edge:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:bg-fill-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:text-on-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-fill-ghost-hover:var(--cds-fill-accent-hover)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_[data-cds=Icon]:not([data-cds=Button]_*)]:!text-on-accent not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:bg-current not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-on-accent:var(--cds-fill-accent)] not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-switch-knob:var(--cds-fill-accent)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:text-neutral-900 contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-danger:currentColor] active:bg-fill-ghost-selected active:![box-shadow:var(--tw-inset-shadow,0_0_#0000),var(--tw-inset-ring-shadow,0_0_#0000),var(--tw-ring-offset-shadow,0_0_#0000),var(--tw-ring-shadow,0_0_#0000),var(--tw-shadow,0_0_#0000),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover)),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover))] aria-disabled:active:[--menu-row-held-layer-override:transparent] data-[disabled]:active:[--menu-row-held-layer-override:transparent] disabled:active:[--menu-row-held-layer-override:transparent] has-[[data-cds=Button]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Switch]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Checkbox]:active]:[--menu-row-held-layer-override:transparent]"><span class="flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] ms-[calc((1rem*var(--cds-rem-scale,1)_-_var(--cds-icon))_/_2)]"><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span></span><span class="min-w-0 flex-1 truncate">Scheduled</span><span class="ms-md flex shrink-0 items-center gap-xs"></span></div><div data-orientation="horizontal" role="separator" aria-orientation="horizontal" data-slot="menu-separator" class="mx-2.5 my-1 h-px bg-[color:var(--cds-border-line-muted,var(--cds-border))] forced-colors:bg-[color:CanvasText]"></div><div role="menuitem" tabindex="-1" data-cds-icon-row="" class="cds-reset flex w-full items-center gap-xs px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal font-control [--cds-shortcut-cap-ink:var(--cds-text-secondary)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none text-primary data-[disabled]:focus-visible:shadow-focus data-[highlighted]:bg-fill-ghost-selected contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:shadow-none contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-primary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-secondary:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-pro:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-warning:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-success:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-danger:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-text-tint-green:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-checkbox-edge:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:bg-fill-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:text-on-accent contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])]:[--cds-fill-ghost-hover:var(--cds-fill-accent-hover)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_[data-cds=Icon]:not([data-cds=Button]_*)]:!text-on-accent not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:bg-current not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-on-accent:var(--cds-fill-accent)] not-forced-colors:contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is([data-cds=Switch],.bg-fill-accent):is([data-checked],[data-indeterminate])]:[--cds-switch-knob:var(--cds-fill-accent)] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:text-neutral-900 contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-accent:currentColor] contrast-more:[&amp;[data-cds-focus-by]:is(:focus,:is([data-highlighted],[data-popup-open]):hover):not([data-disabled])_:is(.bg-surface-3,.bg-surface-popover):not([class*=bg-transparent])]:[--cds-on-danger:currentColor] active:bg-fill-ghost-selected active:![box-shadow:var(--tw-inset-shadow,0_0_#0000),var(--tw-inset-ring-shadow,0_0_#0000),var(--tw-ring-offset-shadow,0_0_#0000),var(--tw-ring-shadow,0_0_#0000),var(--tw-shadow,0_0_#0000),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover)),inset_0_0_0_999px_var(--menu-row-held-layer-override,var(--cds-fill-ghost-hover))] aria-disabled:active:[--menu-row-held-layer-override:transparent] data-[disabled]:active:[--menu-row-held-layer-override:transparent] disabled:active:[--menu-row-held-layer-override:transparent] has-[[data-cds=Button]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Switch]:active]:[--menu-row-held-layer-override:transparent] has-[[data-cds=Checkbox]:active]:[--menu-row-held-layer-override:transparent]"><span class="flex size-icon shrink-0 items-center justify-center -my-[max(0px,calc((var(--cds-icon)_-_1lh)_/_2))] ms-[calc((1rem*var(--cds-rem-scale,1)_-_var(--cds-icon))_/_2)]"></span><span class="min-w-0 flex-1 truncate">Edit sidebar…</span></div></div></div>', dialog: '<div role="dialog" tabindex="-1" data-cds-overlay="" data-cds="Dialog" class="cds-dialog-regions data-[cds-short-window]:[--cds-dialog-title-size:var(--cds-font-size-heading)] data-[cds-short-window]:[--cds-dialog-title-leading:var(--cds-leading-heading)] data-[cds-short-window]:[--cds-dialog-header-pad:var(--cds-toolbar-pad-block)] data-[cds-short-window]:[--cds-dialog-footer-gap:var(--cds-pad-lg)] draggable-none data-[closed]:pointer-events-none after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:[app-region:initial] after:bg-backdrop after:opacity-0 after:z-50 after:transition-opacity after:duration-base after:ease-out data-[nested-dialog-open]:after:opacity-100 data-[cds-nested-unseen]:!blur-none data-[cds-nested-unseen]:after:hidden fixed left-1/2 top-1/2 -translate-x-1/2 translate-y-[calc(var(--cds-dialog-shift,0px)_-_50%)] flex flex-col supports-[width:1dvw]:[--dialog-window-width:100dvw] w-[calc(var(--dialog-window-width,100vw)_-_2rem_-_2*max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)))] max-h-[calc(100dvh_-_max(2rem,2*var(--desktop-titlebar-inset,0px))_-_2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))] bg-surface-popover forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText] rounded-dialog shadow-panel-lg cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden [--cds-band-bleed:var(--cds-pad-xl)] transition-[opacity,scale,filter] duration-base ease-[var(--cds-ease-fade),var(--cds-ease-out),var(--cds-ease-out),var(--cds-ease-out),var(--cds-ease-out)] motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] data-[ending-style]:ease-out data-[nested-dialog-open]:blur-[2px] max-w-[400px]" data-cds-tall-window="" style="--nested-dialogs: 0;"><div class="isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-[var(--cds-band-bleed)] break-words m-[var(--cds-ring-inner)] [:where([data-cds-tall-window])_&amp;]:has-[[data-cds-part=band]]:scroll-fade-hide-top [scroll-timeline:--cds-dialog-scroll_block,--cds-scroll-fade-y_block] [:where([data-cds-tall-window])_&amp;]:scroll-pt-[calc(var(--cds-h-control)_+_3_*_var(--cds-dialog-header-pad))]"><div data-cds-part="band" class="[--cds-band-inset:var(--cds-band-bleed,var(--cds-pad-xl))] [--cds-band-pad:var(--cds-dialog-header-pad)] [--cds-band-leading:var(--cds-dialog-title-leading)] -mx-[var(--cds-band-bleed,0px)] first:-mt-[var(--cds-band-bleed,0px)] mb-1 flex shrink-0 items-center gap-1 self-stretch justify-self-stretch ps-[var(--cds-band-inset)] pe-[var(--cds-band-pad)] pt-[var(--cds-band-pad)] [--cds-band-described:0] [--cds-band-overhang:calc(var(--cds-band-described)_*_max(0px,(var(--cds-h-control)_-_var(--cds-band-leading))_/_2))] min-h-[calc(var(--cds-h-control)_+_(2_-_var(--cds-band-described))_*_var(--cds-band-pad)_-_var(--cds-band-overhang))] pb-[calc((1_-_var(--cds-band-described))_*_var(--cds-band-pad))] sticky [:where([data-cds-tall-window])_&amp;]:top-[calc(-1_*_var(--cds-band-bleed))] z-[calc(var(--cds-layer-base,0)_+_1000)] bg-[var(--cds-scroll-fade-strip-color,var(--cds-page-bg))] supports-[animation-timeline:scroll()]:has-[+[data-cds-part=band-description]:not(.sr-only,[hidden])]:[--cds-band-described:1] supports-[animation-timeline:scroll()]:has-[+[data-cds-part=band-description]:not(.sr-only,[hidden])]:items-end supports-[animation-timeline:scroll()]:has-[+[data-cds-part=band-description]:not(.sr-only,[hidden])]:mb-[max(1.5_*_var(--spacing),var(--cds-band-overhang))] [:where([data-cds-tall-window])_&amp;]:after:[--cds-band-strip:calc((var(--cds-band-described)_*_var(--cds-band-pad)_+_var(--cds-band-overhang))_*_var(--cds-sticky-edge-start)_*_var(--cds-sticky-edge-active))] after:-z-1 after:h-[var(--cds-band-strip,0px)] after:bg-inherit after:absolute after:inset-x-0 after:bottom-[calc(-1_*_var(--cds-band-strip,0px))] [:where([data-cds-tall-window])_&amp;]:after:border-b after:border-divider supports-[animation-timeline:scroll()]:after:opacity-[calc(var(--cds-sticky-edge-start)_*_var(--cds-sticky-edge-active))] supports-[animation-timeline:scroll()]:after:[animation-name:cds-sticky-edge-start,cds-sticky-edge-active] after:[animation-timing-function:linear] after:[animation-fill-mode:both,none] after:[animation-duration:auto] after:[animation-timeline:--cds-dialog-scroll] after:[animation-range:0px_var(--spacing),0px_101%]"><h2 class="pointer-events-auto [[data-closed]_&amp;]:pointer-events-none min-w-0 flex-1 last:me-[calc(var(--cds-band-inset)_-_var(--cds-band-pad))] break-words text-primary text-[length:var(--cds-dialog-title-size)] leading-[var(--cds-dialog-title-leading)] font-semibold">Edit sidebar</h2><button type="button" data-cds="Button" data-cds-icon-only="" data-cds-ghost="" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden h-control font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-primary font-normal font-control aria-pressed:text-accent focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] aspect-square w-control px-0 [&amp;:disabled:not([aria-busy])]:not-in-data-[cds=SplitDropdownButton]:[--cds-text-button-disabled:var(--cds-text-button-icon-disabled)] pointer-events-auto [[data-closed]_&amp;]:pointer-events-none self-start -mb-[var(--cds-band-overhang)]" aria-label="Close" data-cds-header-close="" data-testid="dialog-close" tabindex="0"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-transparent group-hover/btn:bg-fill-button-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-button-ghost-hover group-hover/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:layers-1-fill-ghost-hover group-[:disabled:not([aria-busy])]/btn:bg-transparent group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-transparent group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:layers-1-accent-layer button-held:bg-fill-button-ghost-hover cds-btn-press-ghost not-forced-colors:button-held:after:content-(--_cds-held-box) button-held:bg-none! group-data-[cds-let-go]/btn:bg-transparent group-data-[cds-let-go]/btn:bg-none!  "></span></span><span class="inline-flex min-w-0 items-center gap-1 "><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span></span></button></div><div role="group" aria-label="Choose which items appear in your sidebar." class="flex flex-col"><span data-unchecked="" role="checkbox" tabindex="0" aria-checked="false" data-cds="Checkbox" class="cds-reset group/cb border-0 outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled inline-flex gap-xs text-start font-sans text-body font-normal text-primary items-start -mx-2 w-auto rounded px-2 py-1 hover:bg-alpha-1"><span class="flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] bg-transparent forced-colors:overflow-clip group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge-hover,var(--cds-border-stronger))] group-data-[checked]/cb:bg-fill-accent group-data-[checked]/cb:border-transparent group-data-[indeterminate]/cb:bg-fill-accent group-data-[indeterminate]/cb:border-transparent group-data-[checked]/cb:group-hover/cb:bg-fill-accent-hover group-data-[indeterminate]/cb:group-hover/cb:bg-fill-accent-hover group-data-[disabled]/cb:group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] group-focus-visible/cb:shadow-focus mt-[calc((1lh_-_var(--cds-checkbox,1rem))_/_2)]"><span class="text-on-accent [clip-path:inset(0_100%_0_0)] group-data-[checked]/cb:[clip-path:inset(0)] group-data-[indeterminate]/cb:[clip-path:inset(0)]"><span data-cds="Icon" aria-hidden="true" style="font-size: var(--cds-checkbox-glyph); font-weight: var(--cds-checkbox-glyph-wght, 533.3);"></span></span></span><span class="min-w-0"><span class="flex items-center gap-sm ps-1"><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span>Scheduled</span></span></span><input tabindex="-1" aria-hidden="true" type="checkbox" style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"><span data-checked="" role="checkbox" tabindex="0" aria-checked="true" data-cds="Checkbox" class="cds-reset group/cb border-0 outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled inline-flex gap-xs text-start font-sans text-body font-normal text-primary items-start -mx-2 w-auto rounded px-2 py-1 hover:bg-alpha-1"><span class="flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] bg-transparent forced-colors:overflow-clip group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge-hover,var(--cds-border-stronger))] group-data-[checked]/cb:bg-fill-accent group-data-[checked]/cb:border-transparent group-data-[indeterminate]/cb:bg-fill-accent group-data-[indeterminate]/cb:border-transparent group-data-[checked]/cb:group-hover/cb:bg-fill-accent-hover group-data-[indeterminate]/cb:group-hover/cb:bg-fill-accent-hover group-data-[disabled]/cb:group-data-[unchecked]/cb:group-hover/cb:border-[color:var(--cds-checkbox-edge,var(--cds-border-strong))] group-focus-visible/cb:shadow-focus mt-[calc((1lh_-_var(--cds-checkbox,1rem))_/_2)]"><span class="text-on-accent [clip-path:inset(0_100%_0_0)] group-data-[checked]/cb:[clip-path:inset(0)] group-data-[indeterminate]/cb:[clip-path:inset(0)]"><span data-cds="Icon" aria-hidden="true" style="font-size: var(--cds-checkbox-glyph); font-weight: var(--cds-checkbox-glyph-wght, 533.3);"></span></span></span><span class="min-w-0"><span class="flex items-center gap-sm ps-1"><span data-cds="Icon" aria-hidden="true" style="font-size: calc(1.25rem * var(--cds-rem-scale, 1)); font-weight: 433.3;"></span>Plugins</span></span></span><input tabindex="-1" aria-hidden="true" type="checkbox" checked="" style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: 0px; position: fixed; top: 0px; left: 0px;"></div><div data-cds-part="dialog-footer" class="flex flex-col-reverse gap-2 sm:flex-row mt-[var(--cds-dialog-footer-gap)] max-sm:[&amp;&gt;[data-cds-disabled-reason-wrapper]]:flex-col sm:justify-end"><button type="button" data-cds="Button" class="cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&amp;[data-initial-focus]:focus]:outline-hidden cds-btn-wraps py-[calc((var(--cds-h-control)-1lh)/2)] font-sans text-body disabled:pointer-events-none transition-shadow duration-fast rounded text-on-primary font-medium font-control [--cds-shortcut-cap-ink:currentColor] focus-visible:shadow-focus [&amp;[data-initial-focus]:focus]:shadow-focus [&amp;:disabled:not([aria-busy])]:opacity-100 [&amp;:disabled:not([aria-busy])]:text-button-disabled [&amp;:disabled:not([aria-busy])]:[--cds-shortcut-cap-ink:currentColor] [&amp;:disabled:not([aria-busy])]:[--cds-text-secondary:var(--cds-text-button-disabled,var(--cds-text-disabled))] px-[min(var(--cds-pad-md),var(--cds-button-pad-max,var(--cds-pad-md)))] cds-btn-cap" tabindex="0"><span aria-hidden="true" class="absolute -z-[1] rounded-[inherit] [contain:size_layout] inset-0"><span data-cds-part="paint" class="absolute inset-0 rounded-[inherit] transition-[box-shadow] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-ground-line,var(--cds-page-bg))] bg-fill-primary group-hover/btn:bg-fill-primary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-primary-hover group-[:disabled:not([aria-busy])]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-disabled group-[:disabled:not([aria-busy])]/btn:group-[[aria-haspopup][aria-expanded=true]]/btn:bg-none group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent button-held:bg-fill-primary-hover cds-btn-press-primary not-forced-colors:button-held:after:content-(--_cds-held-box) group-data-[cds-let-go]/btn:bg-fill-primary  forced-colors:border forced-colors:border-solid forced-colors:border-[color:CanvasText]"></span></span><span class="inline-flex min-w-0 items-center gap-1 cds-btn-label ">Done</span></button></div></div></div>', portalClass: "cds-root pointer-events-auto relative", backdropClass: "draggable-none fixed inset-0 bg-backdrop data-[closed]:pointer-events-none transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none starting:opacity-0 data-[cds-waited]:starting:!opacity-0 [&[data-cds-waited][data-starting-style]:not(.opacity-0)]:opacity-100" };
+
   // src/plugins/SidebarTrim/index.ts
   var HIDE = "data-claudia-trim";
-  var MENU = "data-claudia-trim-menu";
-  var STYLE3 = `
-[${HIDE}] { display: none !important; }
-[${MENU}] {
-  position: fixed; z-index: 2147483000; min-width: 190px; padding: 4px;
-  background: var(--cds-surface-popover, var(--cds-surface-3, #2b2a27)); color: var(--cds-text-primary, inherit);
-  border: 1px solid var(--cds-border, rgba(127,127,127,.25)); border-radius: 10px;
-  box-shadow: 0 8px 28px rgba(0,0,0,.28); font: 13px/1.4 var(--cds-font-sans, system-ui, sans-serif);
-}
-[${MENU}] button {
-  all: unset; display: block; box-sizing: border-box; width: 100%; padding: 6px 10px; border-radius: 6px; cursor: default;
-}
-[${MENU}] button:hover, [${MENU}] button:focus-visible { background: var(--cds-alpha-1, rgba(127,127,127,.15)); }
-[${MENU}] hr { border: 0; border-top: 1px solid var(--cds-border, rgba(127,127,127,.25)); margin: 4px 2px; }
-[${MENU}] small { display: block; padding: 4px 10px 2px; color: var(--cds-text-muted, #888); font-size: 11px; }
-`;
+  var MORE = "data-claudia-more";
+  var LAYER = "data-claudia-trim-layer";
   var NAV = "[data-nav-item]";
-  var labelOf = (el) => (el.innerText || el.textContent || el.getAttribute("aria-label") || "").split("\n").map((l) => l.trim()).filter(Boolean).pop()?.slice(0, 60) ?? "";
+  var STYLE3 = `[${HIDE}] { display: none !important; }`;
+  var DOTS = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
   var wrapperOf = (el) => el.closest("[data-row]") ?? el;
-  function itemAt(target) {
-    const el = target?.closest?.(NAV);
-    const id = el?.getAttribute("data-nav-item");
-    if (!el || !id || el.closest("[data-row-key]")) return null;
-    return { key: `nav:${id}`, label: labelOf(el) || id, el };
+  var iconOf = (el) => el.querySelector('[data-cds="Icon"]')?.innerHTML ?? "";
+  var PUA = /[\uE000-\uF8FF]/g;
+  function labelOf(el) {
+    const leaves = [...el.querySelectorAll("*")].filter((e) => !e.children.length && !e.closest('[data-cds="Icon"]') && e.textContent?.replace(PUA, "").trim());
+    const text = leaves[0]?.textContent ?? el.getAttribute("aria-label") ?? el.textContent ?? "";
+    return text.replace(PUA, "").trim().slice(0, 60);
+  }
+  function navItems() {
+    const out = [];
+    for (const el of document.querySelectorAll(NAV)) {
+      const id = el.getAttribute("data-nav-item");
+      if (!id || id === "more" || el.closest("[data-row-key]") || el.closest(`[${MORE}]`)) continue;
+      out.push({ key: `nav:${id}`, label: labelOf(el) || id, el, wrap: wrapperOf(el), icon: iconOf(el) });
+    }
+    return out;
   }
   function parseHidden(raw) {
     try {
@@ -1317,97 +1328,258 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       return [];
     }
   }
+  var parse = (html) => {
+    const t = document.createElement("template");
+    t.innerHTML = html.trim();
+    return t.content.firstElementChild;
+  };
+  function portal() {
+    const p = document.createElement("div");
+    p.className = templates_default.portalClass;
+    p.setAttribute(LAYER, "");
+    p.setAttribute("data-cds-portal", "");
+    p.setAttribute("data-mode", document.documentElement.getAttribute("data-mode") ?? "light");
+    p.setAttribute("data-platform", "desktop");
+    p.setAttribute("data-font", "system");
+    p.style.cssText = "--cds-layer-base:100;";
+    return p;
+  }
   var SidebarTrim = class extends ClaudiaPlugin {
     menu = null;
+    dialog = null;
+    closeTimer = 0;
+    moreIcon = "";
     start() {
       this.api.setStyle(STYLE3, "trim");
       const signal = this.api.signal;
       document.addEventListener(
-        "contextmenu",
+        "pointerdown",
         (e) => {
-          const item = itemAt(e.target);
-          if (!item) return;
-          e.preventDefault();
-          e.stopPropagation();
-          this.openMenu(e.clientX, e.clientY, item);
+          if (this.menu && !(e.target instanceof Node && (this.menu.contains(e.target) || e.target.closest?.(`[${MORE}]`)))) this.closeMenu();
         },
         { capture: true, signal }
       );
-      const close = (e) => {
-        if (this.menu && !(e.target instanceof Node && this.menu.contains(e.target))) this.closeMenu();
-      };
-      document.addEventListener("pointerdown", close, { capture: true, signal });
-      document.addEventListener("keydown", (e) => e.key === "Escape" && this.closeMenu(), { signal });
+      document.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key !== "Escape") return;
+          if (this.dialog) this.closeDialog();
+          else this.closeMenu();
+        },
+        { signal }
+      );
       window.addEventListener("blur", () => this.closeMenu(), { signal });
-      this.api.observe(() => this.apply(), { root: document.body, debounceMs: 50 });
-      this.apply();
+      this.api.observe(() => this.sync(), { root: document.body, debounceMs: 50 });
+      this.sync();
     }
     onSettingsChange() {
-      this.apply();
+      this.sync();
     }
     stop() {
+      clearTimeout(this.closeTimer);
       this.closeMenu();
+      this.closeDialog();
       for (const el of document.querySelectorAll(`[${HIDE}]`)) el.removeAttribute(HIDE);
+      document.querySelector(`[${MORE}]`)?.remove();
     }
     hidden() {
       return parseHidden(this.config.hidden);
     }
     save(list) {
       this.config.hidden = JSON.stringify(list);
-      this.apply();
+      this.sync();
       void this.api.settings.set("hidden", JSON.stringify(list));
+    }
+    sync() {
+      this.apply();
+      this.ensureMore();
     }
     /** Marks the hidden items' rows (so the gap goes too). */
     apply() {
       const keys = new Set(this.hidden().map((h2) => h2.key));
       const want = /* @__PURE__ */ new Set();
       if (keys.size) {
-        for (const el of document.querySelectorAll(NAV)) {
-          if (keys.has(`nav:${el.getAttribute("data-nav-item")}`)) want.add(wrapperOf(el));
-        }
+        for (const it of navItems()) if (keys.has(it.key)) want.add(it.wrap);
       }
       for (const el of document.querySelectorAll(`[${HIDE}]`)) if (!want.has(el)) el.removeAttribute(HIDE);
       for (const el of want) if (!el.hasAttribute(HIDE)) el.setAttribute(HIDE, "");
     }
+    /** The Chat sidebar's own "More" row, after the last item (the Code view has a native one). */
+    ensureMore() {
+      const mine = document.querySelector(`[${MORE}]`);
+      const native = document.querySelector(`${NAV}[data-nav-item="more"]`);
+      if (native) {
+        this.moreIcon = iconOf(native) || this.moreIcon;
+        mine?.remove();
+        return;
+      }
+      const items = navItems();
+      if (!items.length) {
+        mine?.remove();
+        return;
+      }
+      const last = items[items.length - 1].wrap;
+      if (mine && last.nextElementSibling === mine) return;
+      mine?.remove();
+      last.after(this.makeMore(items));
+    }
+    makeMore(items) {
+      const src = items.find((i) => !i.wrap.hasAttribute(HIDE) && i.label && [...i.el.querySelectorAll("*")].filter((e) => !e.children.length && !e.closest('[data-cds="Icon"]') && e.textContent?.replace(PUA, "").trim()).length === 1) ?? items[0];
+      const row = src.wrap.cloneNode(true);
+      row.removeAttribute(HIDE);
+      row.setAttribute(MORE, "");
+      for (const n of [row, ...row.querySelectorAll("*")]) {
+        for (const a of ["data-nav-item", "data-row-key", "aria-current", "data-selected", "data-active", "id", "href", "data-testid"]) n.removeAttribute(a);
+      }
+      const icon2 = row.querySelector('[data-cds="Icon"]');
+      if (icon2) {
+        if (this.moreIcon) icon2.innerHTML = this.moreIcon;
+        else icon2.innerHTML = DOTS;
+      }
+      const leaves = [...row.querySelectorAll("*")].filter((e) => !e.children.length && !e.closest('[data-cds="Icon"]') && e.textContent?.trim());
+      if (leaves[0]) leaves[0].textContent = "More";
+      for (const extra of leaves.slice(1)) extra.remove();
+      const button = row.querySelector("button") ?? row;
+      button.setAttribute("aria-haspopup", "menu");
+      row.addEventListener("pointerenter", () => {
+        clearTimeout(this.closeTimer);
+        this.openMenu(row);
+      });
+      row.addEventListener("pointerleave", () => this.scheduleClose());
+      row.addEventListener(
+        "click",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openMenu(row);
+        },
+        true
+      );
+      return row;
+    }
+    scheduleClose() {
+      clearTimeout(this.closeTimer);
+      this.closeTimer = window.setTimeout(() => this.closeMenu(), 250);
+    }
     closeMenu() {
-      this.menu?.remove();
+      this.menu?.closest(`[${LAYER}]`)?.remove();
       this.menu = null;
     }
-    openMenu(x, y, item) {
-      this.closeMenu();
-      const hidden = this.hidden();
-      const menu = document.createElement("div");
-      menu.setAttribute(MENU, "");
-      menu.setAttribute("role", "menu");
-      const add = (label, run) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.setAttribute("role", "menuitem");
-        b.textContent = label;
-        b.addEventListener("click", (e) => {
+    openMenu(anchor) {
+      if (this.menu || this.dialog) return;
+      const keys = new Set(this.hidden().map((h2) => h2.key));
+      const hiddenNow = navItems().filter((i) => keys.has(i.key));
+      const menu = parse(templates_default.menu);
+      const scroll = menu.querySelector("[data-cds-sheet-scroll]");
+      const [itemT, editT] = [...menu.querySelectorAll('[role="menuitem"]')];
+      const sepT = menu.querySelector('[role="separator"]');
+      scroll.replaceChildren();
+      const wire = (el, run) => {
+        el.addEventListener("pointerenter", () => {
+          for (const o of menu.querySelectorAll("[data-highlighted]")) o.removeAttribute("data-highlighted");
+          el.setAttribute("data-highlighted", "");
+        });
+        el.addEventListener("pointerleave", () => el.removeAttribute("data-highlighted"));
+        el.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
           this.closeMenu();
           run();
         });
-        menu.append(b);
-        return b;
+        el.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && el.click());
       };
-      add(`Hide “${item.label}”`, () => this.save([...hidden.filter((h2) => h2.key !== item.key), { key: item.key, label: item.label }]));
-      if (hidden.length) {
-        menu.append(document.createElement("hr"));
-        const head = document.createElement("small");
-        head.textContent = "Hidden";
-        menu.append(head);
-        for (const h2 of hidden) add(`Show “${h2.label}”`, () => this.save(this.hidden().filter((x2) => x2.key !== h2.key)));
-        if (hidden.length > 1) add("Show all", () => this.save([]));
+      const setLabel = (el, text) => {
+        const l = el.querySelector(".truncate");
+        if (l) l.textContent = text;
+      };
+      for (const it of hiddenNow) {
+        const el = itemT.cloneNode(true);
+        setLabel(el, it.label);
+        const ic = el.querySelector('[data-cds="Icon"]');
+        if (ic) ic.innerHTML = it.icon;
+        wire(el, () => press(it.el));
+        scroll.append(el);
       }
-      document.body.append(menu);
-      const r = menu.getBoundingClientRect();
-      menu.style.left = `${Math.max(4, Math.min(x, innerWidth - r.width - 4))}px`;
-      menu.style.top = `${Math.max(4, Math.min(y, innerHeight - r.height - 4))}px`;
-      menu.querySelector("button")?.focus();
+      if (hiddenNow.length) scroll.append(sepT.cloneNode(true));
+      const edit = editT.cloneNode(true);
+      setLabel(edit, "Edit sidebar…");
+      wire(edit, () => this.openDialog());
+      scroll.append(edit);
+      const layer = portal();
+      layer.style.position = "fixed";
+      layer.style.zIndex = "140";
+      layer.append(menu);
+      layer.addEventListener("pointerenter", () => clearTimeout(this.closeTimer));
+      layer.addEventListener("pointerleave", () => this.scheduleClose());
+      document.body.append(layer);
+      const a = anchor.getBoundingClientRect();
+      const r = layer.getBoundingClientRect();
+      layer.style.left = `${Math.min(a.right + 6, innerWidth - r.width - 8)}px`;
+      layer.style.top = `${Math.max(8, Math.min(a.top - 6, innerHeight - r.height - 8))}px`;
       this.menu = menu;
+    }
+    closeDialog() {
+      this.dialog?.closest(`[${LAYER}]`)?.remove();
+      this.dialog = null;
+    }
+    openDialog() {
+      this.closeDialog();
+      const items = navItems();
+      const keys = () => new Set(this.hidden().map((h2) => h2.key));
+      const dlg = parse(templates_default.dialog);
+      const group = dlg.querySelector('[role="group"]');
+      const spans = [...group.querySelectorAll(':scope > [role="checkbox"]')];
+      const inputs = [...group.querySelectorAll(":scope > input")];
+      const checkedIdx = spans.findIndex((s) => s.hasAttribute("data-checked"));
+      const uncheckedIdx = spans.findIndex((s) => s.hasAttribute("data-unchecked"));
+      const base = { span: spans[checkedIdx >= 0 ? checkedIdx : 0], input: inputs[checkedIdx >= 0 ? checkedIdx : 0] };
+      group.replaceChildren();
+      const setState = (span, input, on) => {
+        span.removeAttribute("data-checked");
+        span.removeAttribute("data-unchecked");
+        span.setAttribute(on ? "data-checked" : "data-unchecked", "");
+        span.setAttribute("aria-checked", String(on));
+        input.checked = on;
+      };
+      void uncheckedIdx;
+      for (const it of items) {
+        const span = base.span.cloneNode(true);
+        const input = base.input.cloneNode(true);
+        const lab = span.querySelector(".ps-1");
+        if (lab) {
+          const ic = lab.querySelector('[data-cds="Icon"]');
+          if (ic) ic.innerHTML = it.icon;
+          for (const n of [...lab.childNodes]) if (n.nodeType === Node.TEXT_NODE) n.remove();
+          lab.append(it.label);
+        }
+        setState(span, input, !keys().has(it.key));
+        const toggle = () => {
+          const wasOn = span.hasAttribute("data-checked");
+          const rest = this.hidden().filter((h2) => h2.key !== it.key);
+          this.save(wasOn ? [...rest, { key: it.key, label: it.label }] : rest);
+          setState(span, input, !wasOn);
+        };
+        span.addEventListener("click", (e) => {
+          e.preventDefault();
+          toggle();
+        });
+        span.addEventListener("keydown", (e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            toggle();
+          }
+        });
+        group.append(span, input);
+      }
+      const layer = portal();
+      const backdrop = document.createElement("div");
+      backdrop.className = templates_default.backdropClass;
+      backdrop.addEventListener("pointerdown", () => this.closeDialog());
+      layer.append(backdrop, dlg);
+      for (const b of dlg.querySelectorAll("button")) b.addEventListener("click", () => this.closeDialog());
+      document.body.append(layer);
+      this.dialog = dlg;
+      dlg.focus();
     }
   };
 
@@ -1415,7 +1587,6 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   var SVG_NS = "http://www.w3.org/2000/svg";
   var MARK = "data-claudia-entry";
   var STYLE4 = `
-[${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
 [${MARK}$="-label"] { font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; white-space: nowrap; }
 `;
@@ -1449,55 +1620,6 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   function strip(el, attrs) {
     for (const a of attrs) el.removeAttribute(a);
     for (const d of el.querySelectorAll("[id]")) d.removeAttribute("id");
-  }
-  function closeMenu2(menu) {
-    const esc = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
-    menu.dispatchEvent(new KeyboardEvent("keydown", esc));
-  }
-  function addShift(shortcut) {
-    const keys = shortcut.querySelectorAll("kbd");
-    const last = keys[keys.length - 1];
-    if (!last) return;
-    const mac = /⌘/.test(shortcut.textContent ?? "");
-    const shift = last.cloneNode(false);
-    shift.textContent = mac ? "⇧" : "Shift";
-    const plus = keys[0]?.nextElementSibling;
-    if (!mac && plus && plus.tagName !== "KBD") {
-      last.before(shift, plus.cloneNode(true));
-    } else {
-      keys[0].before(shift);
-    }
-  }
-  function accountItem(menu, open) {
-    if (menu.querySelector(`[${MARK}]`)) return;
-    const settings = menu.querySelector('[role="menuitem"][data-testid="user-menu-settings"]');
-    if (!settings) return;
-    const item = settings.cloneNode(true);
-    strip(item, ["id", "data-testid", "data-highlighted", "data-cds-opens-dialog", "aria-describedby"]);
-    item.setAttribute(MARK, "account");
-    item.setAttribute("aria-keyshortcuts", "Control+Shift+,");
-    item.setAttribute("data-cds-shortcut", "Control+Shift+,");
-    const label = labelOf2(item);
-    if (label) label.textContent = "Claudia Settings";
-    swapIcon(item);
-    const shortcut = item.querySelector('[data-cds="Shortcut"]');
-    if (shortcut) addShift(shortcut);
-    const activate = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closeMenu2(menu);
-      open();
-    };
-    item.addEventListener("click", activate);
-    item.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") activate(e);
-    });
-    item.addEventListener("pointerenter", () => {
-      for (const other of menu.querySelectorAll("[data-highlighted]")) other.removeAttribute("data-highlighted");
-      item.setAttribute("data-highlighted", "");
-    });
-    item.addEventListener("pointerleave", () => item.removeAttribute("data-highlighted"));
-    settings.after(item);
   }
   function addSettingsNavSection(nav, mark, entries, opts = {}) {
     if (!entries.length || nav.querySelector(`[${MARK}="${mark}"]`)) return;
@@ -1575,8 +1697,6 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     const scan = () => {
       queued = false;
       try {
-        const menu = document.querySelector('[role="menu"][data-account-menu]');
-        if (menu) accountItem(menu, open);
         const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
         if (nav) settingsNavEntry(nav, open);
       } catch {
@@ -1589,17 +1709,6 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     });
     mo.observe(document.body ?? document.documentElement, { childList: true, subtree: true });
     scan();
-  }
-
-  // src/renderer/press.ts
-  function press(el) {
-    const pointer = (type, buttons) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons, pointerType: "mouse", isPrimary: true, pointerId: 1 }));
-    const mouse = (type, buttons) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons }));
-    pointer("pointerdown", 1);
-    mouse("mousedown", 1);
-    pointer("pointerup", 0);
-    mouse("mouseup", 0);
-    mouse("click", 0);
   }
 
   // src/plugins/TidyAccountMenu/index.ts
@@ -1630,6 +1739,36 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     for (const k of KINDS2) if (TEXT[k].test(text)) return k;
     return null;
   }
+  function isDeadFeedback(el) {
+    const id = (el.getAttribute("data-testid") ?? "").toLowerCase();
+    const text = (el.innerText ?? el.textContent ?? "").trim().toLowerCase();
+    if (!/feedback/.test(id) && !/^(send )?feedback\b/.test(text)) return false;
+    return el.getAttribute("aria-disabled") === "true" || el.hasAttribute("data-disabled");
+  }
+  var SEP = '[role="separator"]';
+  var SEP_HIDDEN = "data-claudia-tidy-sep";
+  function collapseSeparators(menu) {
+    const parents = /* @__PURE__ */ new Set();
+    for (const s of menu.querySelectorAll(SEP)) if (s.parentElement) parents.add(s.parentElement);
+    for (const parent of parents) {
+      let prev = "start";
+      const seps = [];
+      for (const c of [...parent.children]) {
+        const isSep = c.matches(SEP);
+        if (isSep) c.removeAttribute(SEP_HIDDEN);
+        const gone = c.hasAttribute(ATTR) || !isSep && c.offsetParent === null && c.getClientRects().length === 0;
+        if (gone) continue;
+        if (isSep) {
+          if (prev !== "item") c.setAttribute(SEP_HIDDEN, "");
+          else {
+            prev = "sep";
+            seps.push(c);
+          }
+        } else prev = "item";
+      }
+      if (prev === "sep") seps[seps.length - 1]?.setAttribute(SEP_HIDDEN, "");
+    }
+  }
   function itemsOf(menu) {
     return [...menu.querySelectorAll('[role="menuitem"], [role="menuitem"] + a, a[role="menuitem"]')].filter((el) => !el.hasAttribute("data-claudia-entry"));
   }
@@ -1637,7 +1776,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     pending = null;
     start() {
       this.api.setStyle(
-        `:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }
+        `:root:not([${REVEAL}]) [${ATTR}], [${SEP_HIDDEN}] { display: none !important; }
 ` + KINDS2.map((k) => `:root[${REVEAL}="${k}"] [${ATTR}]:not([${ATTR}="${k}"]) { display: none !important; }`).join("\n"),
         "tidy"
       );
@@ -1663,7 +1802,9 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
         for (const el of itemsOf(menu)) {
           const k = classify(el);
           if (k && this.enabled(k)) el.setAttribute(ATTR, k);
+          else if (isDeadFeedback(el)) el.setAttribute(ATTR, "feedback");
         }
+        collapseSeparators(menu);
         if (this.pending) this.activate(menu, this.pending);
       } else if (document.documentElement.hasAttribute(REVEAL) && !this.pending) {
         document.documentElement.removeAttribute(REVEAL);
@@ -2140,6 +2281,8 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   function currentKit(root) {
     if (root) {
       const live = readKit(root);
+      if (live.scroll && !/overflow-y-auto/.test(live.scroll)) delete live.scroll;
+      if (live.outer && !/\bflex\b/.test(live.outer)) delete live.outer;
       for (const [k, v] of Object.entries(live)) if (v) fresh[k] = v;
     }
     return { ...kit_snapshot_default, ...fresh };
@@ -2220,7 +2363,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       this.ui = ui2;
       this.tab = tab;
       this.kit = currentKit(dialog);
-      this.scroll = h("div", { className: this.kit.scroll });
+      this.scroll = h("div", { className: this.kit.scroll, style: "flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:var(--cds-pad-lg,16px);scrollbar-gutter:stable" });
     }
     state;
     updates = null;
@@ -2711,7 +2854,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
   }
   function showInDialog(dialog, nav, panel, tab) {
     const pane = new Pane(ui, dialog, tab);
-    const container = h("div", { [MARK2]: "", className: "flex min-h-0 flex-1 flex-col" }, pane.scroll);
+    const container = h("div", { [MARK2]: "", className: "flex min-h-0 flex-1 flex-col", style: "display:flex;flex-direction:column;flex:1 1 auto;min-height:0" }, pane.scroll);
     const hidden = [];
     for (const c of [...panel.children]) {
       c.setAttribute(HIDDEN, "");

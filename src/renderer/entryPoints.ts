@@ -1,8 +1,8 @@
 // Ways into Claudia Settings from Claude's own UI, the way Slick sits inside
 // Slack's Preferences (the page itself is settingsPane.ts):
-//   - "Claudia Settings" in the account menu (bottom-left), under Settings;
-//   - a "Claudia" entry at the bottom of Claude's Settings dialog.
-// Both are copies of Claude's own items, so they look native. They're found by
+//   - a "Claudia" section (three tabs) at the bottom of Claude's Settings dialog;
+//   - Ctrl/Cmd+Shift+, (see runtime.ts).
+// The tabs are copies of Claude's own nav buttons, so they look native. They're found by
 // attributes, not text, so they work in any language. Part of the runtime,
 // not a plugin: they're how you get back in after turning plugins off.
 
@@ -10,7 +10,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const MARK = 'data-claudia-entry';
 
 const STYLE = `
-[${MARK}="account"]:hover { background: var(--df-hover, color-mix(in srgb, currentColor 8%, transparent)); }
 [${MARK}] svg { width: 1em; height: 1em; display: block; }
 [${MARK}$="-label"] { font-size: 12px; line-height: 16px; letter-spacing: .02em; color: color-mix(in srgb, currentColor 55%, transparent); user-select: none; white-space: nowrap; }
 `;
@@ -50,61 +49,6 @@ function labelOf(el: Element): Element | null {
 function strip(el: Element, attrs: string[]) {
   for (const a of attrs) el.removeAttribute(a);
   for (const d of el.querySelectorAll('[id]')) d.removeAttribute('id');
-}
-
-function closeMenu(menu: Element) {
-  const esc = { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true };
-  menu.dispatchEvent(new KeyboardEvent('keydown', esc));
-}
-
-/** Ctrl+, → Ctrl+Shift+, (⌘, → ⇧⌘, on a Mac), reusing Claude's own key caps. */
-function addShift(shortcut: Element) {
-  const keys = shortcut.querySelectorAll('kbd');
-  const last = keys[keys.length - 1];
-  if (!last) return;
-  const mac = /⌘/.test(shortcut.textContent ?? '');
-  const shift = last.cloneNode(false) as HTMLElement;
-  shift.textContent = mac ? '⇧' : 'Shift';
-  const plus = keys[0]?.nextElementSibling;
-  if (!mac && plus && plus.tagName !== 'KBD') {
-    last.before(shift, plus.cloneNode(true));
-  } else {
-    keys[0]!.before(shift);
-  }
-}
-
-function accountItem(menu: Element, open: (tab?: string) => void) {
-  if (menu.querySelector(`[${MARK}]`)) return;
-  const settings = menu.querySelector('[role="menuitem"][data-testid="user-menu-settings"]');
-  if (!settings) return;
-  const item = settings.cloneNode(true) as HTMLElement;
-  strip(item, ['id', 'data-testid', 'data-highlighted', 'data-cds-opens-dialog', 'aria-describedby']);
-  item.setAttribute(MARK, 'account');
-  item.setAttribute('aria-keyshortcuts', 'Control+Shift+,');
-  item.setAttribute('data-cds-shortcut', 'Control+Shift+,');
-  const label = labelOf(item);
-  if (label) label.textContent = 'Claudia Settings';
-  swapIcon(item);
-  const shortcut = item.querySelector('[data-cds="Shortcut"]');
-  if (shortcut) addShift(shortcut);
-
-  const activate = (e: Event) => {
-    e.preventDefault();
-    e.stopPropagation();
-    closeMenu(menu);
-    open();
-  };
-  item.addEventListener('click', activate);
-  item.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') activate(e);
-  });
-  // Claude marks the item under the pointer with data-highlighted; do the same.
-  item.addEventListener('pointerenter', () => {
-    for (const other of menu.querySelectorAll('[data-highlighted]')) other.removeAttribute('data-highlighted');
-    item.setAttribute('data-highlighted', '');
-  });
-  item.addEventListener('pointerleave', () => item.removeAttribute('data-highlighted'));
-  settings.after(item);
 }
 
 /** `icon`: SVG path data (24x24, stroked) for the entry's glyph; default is Claudia's puzzle piece. */
@@ -199,8 +143,6 @@ export function installEntryPoints(open: (tab?: string) => void) {
   const scan = () => {
     queued = false;
     try {
-      const menu = document.querySelector('[role="menu"][data-account-menu]');
-      if (menu) accountItem(menu, open);
       const nav = document.querySelector('nav[data-perf-region="settings_nav"]');
       if (nav) settingsNavEntry(nav, open);
     } catch {

@@ -41,6 +41,41 @@ export function classify(el: Element): Kind | null {
   return null;
 }
 
+/** "Send feedback" greyed out (it can't be used on this account): no point showing it. */
+function isDeadFeedback(el: Element): boolean {
+  const id = (el.getAttribute('data-testid') ?? '').toLowerCase();
+  const text = ((el as HTMLElement).innerText ?? el.textContent ?? '').trim().toLowerCase();
+  if (!/feedback/.test(id) && !/^(send )?feedback\b/.test(text)) return false;
+  return el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled');
+}
+
+const SEP = '[role="separator"]';
+const SEP_HIDDEN = 'data-claudia-tidy-sep';
+
+/** Hiding items can leave two dividers in a row, or one at the very top or bottom: hide the extra ones. */
+function collapseSeparators(menu: Element) {
+  const parents = new Set<Element>();
+  for (const s of menu.querySelectorAll(SEP)) if (s.parentElement) parents.add(s.parentElement);
+  for (const parent of parents) {
+    let prev: 'start' | 'sep' | 'item' = 'start';
+    const seps: Element[] = [];
+    for (const c of [...parent.children]) {
+      const isSep = c.matches(SEP);
+      if (isSep) c.removeAttribute(SEP_HIDDEN);
+      const gone = c.hasAttribute(ATTR) || (!isSep && (c as HTMLElement).offsetParent === null && c.getClientRects().length === 0);
+      if (gone) continue;
+      if (isSep) {
+        if (prev !== 'item') c.setAttribute(SEP_HIDDEN, '');
+        else {
+          prev = 'sep';
+          seps.push(c);
+        }
+      } else prev = 'item';
+    }
+    if (prev === 'sep') seps[seps.length - 1]?.setAttribute(SEP_HIDDEN, '');
+  }
+}
+
 function itemsOf(menu: Element) {
   return [...menu.querySelectorAll('[role="menuitem"], [role="menuitem"] + a, a[role="menuitem"]')].filter((el) => !el.hasAttribute('data-claudia-entry'));
 }
@@ -51,7 +86,7 @@ export default class TidyAccountMenu extends ClaudiaPlugin {
   start() {
     // Hidden, except the one a Settings entry asked for (reveal=<kind>).
     this.api.setStyle(
-      `:root:not([${REVEAL}]) [${ATTR}] { display: none !important; }\n` +
+      `:root:not([${REVEAL}]) [${ATTR}], [${SEP_HIDDEN}] { display: none !important; }\n` +
         KINDS.map((k) => `:root[${REVEAL}="${k}"] [${ATTR}]:not([${ATTR}="${k}"]) { display: none !important; }`).join('\n'),
       'tidy',
     );
@@ -81,7 +116,9 @@ export default class TidyAccountMenu extends ClaudiaPlugin {
       for (const el of itemsOf(menu)) {
         const k = classify(el);
         if (k && this.enabled(k)) el.setAttribute(ATTR, k);
+        else if (isDeadFeedback(el)) el.setAttribute(ATTR, 'feedback');
       }
+      collapseSeparators(menu);
       if (this.pending) this.activate(menu, this.pending);
     } else if (document.documentElement.hasAttribute(REVEAL) && !this.pending) {
       document.documentElement.removeAttribute(REVEAL);

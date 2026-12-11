@@ -36,7 +36,7 @@ whole UI, chats, MCP servers and plugins can be driven without a claude.ai login
   - `steps-code-selection.json`: starts a real Claude Code session (the mock gateway answers) and
     selects the reply, to check the theme's selection color in the Code view. It stubs the folder
     picker (`dialog.showOpenDialog`) in the main process.
-  - `steps-pr6.json`, `steps-tidy.json`: sidebar trim, the account menu and its moved entries.
+  - `steps-sidebar-more.json`: the Chat sidebar's More menu and Edit sidebar dialog. `steps-tidy.json`: the account menu and its moved entries.
   - `steps-kit.json`: dumps what `readKit()` reads from Claude's Settings, to refresh
     `src/renderer/kit.snapshot.json` after a Claude update (merge the Desktop app and Appearance dumps).
 
