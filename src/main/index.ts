@@ -15,6 +15,7 @@ import { failSafe, launchOfficialClaude, claudeLinksIn } from './failsafe.ts';
 import { log } from './log.ts';
 import { startMcpSync } from './mcpSync.ts';
 import { prepareNatives } from './natives.ts';
+import type { NativeCopy } from '../shared/nativeRedirect.ts';
 import { readyMode } from './readyMode.ts';
 import { applyPatches, CLAUDIA_AUMID, setMenuHandlers } from './patch.ts';
 import { paths } from './paths.ts';
@@ -109,8 +110,9 @@ function main() {
 
   const settings = settingsStore.load();
 
+  let natives: NativeCopy | null;
   try {
-    prepareNatives(claude);
+    natives = prepareNatives(claude);
   } catch (e) {
     return failSafe('natives', `Could not copy Claude's native modules: ${String(e)}`, claude);
   }
@@ -124,7 +126,7 @@ function main() {
 
   setBuiltinThemes(builtinThemes);
   pluginHost.init({ metas, mains, safeMode, isAllowed: allowedOrigin });
-  applyPatches(claude, { ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
+  applyPatches(claude, { natives, ownClaudeLinks: () => settingsStore.get().loader.ownClaudeLinks });
   // After applyPatches: its scheme merger has to see this call, or Claude's own
   // registerSchemesAsPrivileged replaces it and claudia:// loses bypassCSP.
   registerScheme();
