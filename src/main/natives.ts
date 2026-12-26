@@ -14,6 +14,16 @@ import { paths } from './paths.ts';
 
 const norm = (p: string) => path.resolve(p).toLowerCase();
 
+/**
+ * Where `file` lives below `root`, or null when it is not in there. Node hands
+ * dlopen() a namespaced path (\\\\?\\C:\\...), so drop that prefix before measuring.
+ */
+export function pathInside(root: string, file: string, p: path.PlatformPath = path): string | null {
+  const plain = p.resolve(file.replace(/^\\\\\?\\(?!UNC\\)/i, ''));
+  const base = p.resolve(root) + p.sep;
+  return plain.toLowerCase().startsWith(base.toLowerCase()) ? plain.slice(base.length) : null;
+}
+
 function mirrorId(claude: ClaudeInstall): string {
   const hash = crypto.createHash('sha256').update(norm(claude.resources)).digest('hex').slice(0, 10);
   return `${claude.version || 'unknown'}-${hash}`;
@@ -60,12 +70,11 @@ export function prepareNatives(claude: ClaudeInstall): void {
     log.info('mirrored Claude native modules to', mirror);
   }
 
-  const source = norm(claude.resources) + path.sep;
   const map = (file: string): string => {
     if (typeof file !== 'string') return file;
-    const resolved = norm(path.toNamespacedPath(file).replace(/^\\\\\?\\/, ''));
-    if (!resolved.startsWith(source)) return file;
-    const candidate = path.join(mirror, path.resolve(file).slice(source.length));
+    const relative = pathInside(claude.resources, file);
+    if (relative === null) return file;
+    const candidate = path.join(mirror, relative);
     return fs.existsSync(candidate) ? candidate : file;
   };
 
