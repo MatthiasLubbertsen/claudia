@@ -6,6 +6,7 @@
 //  - app: Claude sees its own asar path and version, its data stays in Claudia's
 //    profile (never the official app's folder), and claude:// links only get
 //    registered to Claudia when the user chose that at install time.
+//  - utilityProcess: Claude's helper processes get the native module redirect too.
 //  - menus: a "Claudia" submenu in the app menu, extra items in link menus.
 //  - nativeImage/Tray: so Claude's tray icon can show the App Icon (src/main/appIcon.ts).
 
@@ -17,6 +18,7 @@ import { trayOverrides } from './appIcon.ts';
 import type { ClaudeInstall } from './claudeFinder.ts';
 import { log } from './log.ts';
 import { isInside, paths } from './paths.ts';
+import { forkThroughHelper, type NativeCopy } from '../shared/nativeRedirect.ts';
 
 export const CLAUDIA_AUMID = 'Claudia.Claudia';
 
@@ -156,12 +158,17 @@ function contextItemsFor(): Electron.MenuItemConstructorOptions[] {
   return out;
 }
 
-export function applyPatches(claude: ClaudeInstall, opts: { ownClaudeLinks: () => boolean }) {
+export function applyPatches(claude: ClaudeInstall, opts: { natives: NativeCopy | null; ownClaudeLinks: () => boolean }) {
   installSchemeMerger();
 
   overrides.autoUpdater = new NoopAutoUpdater();
   overrides.crashReporter = noopCrashReporter;
   Object.assign(overrides, trayOverrides());
+  if (opts.natives) {
+    const { utilityProcess } = electron;
+    const fork = forkThroughHelper(utilityProcess.fork.bind(utilityProcess), path.join(__dirname, 'helper.js'), opts.natives);
+    overrides.utilityProcess = { fork };
+  }
 
   // Claude must believe it runs from its own bundle, or it can't find its assets.
   Object.defineProperty(process, 'resourcesPath', { configurable: true, value: claude.resources });
