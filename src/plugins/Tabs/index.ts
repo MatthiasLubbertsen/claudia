@@ -14,11 +14,12 @@ import {
   restoreState,
   setTitle,
   tabPath,
+  TitleTracker,
   visit,
   type Mode,
   type Tab,
 } from './tabs.ts';
-import { addRowMenuItems, rowAt } from '../../renderer/sidebarRows.ts';
+import { addRowMenuItems, rowAt, rowTitle } from '../../renderer/sidebarRows.ts';
 
 const HOSTS = ['.dframe-pane-host'];
 const DRAG_TYPE = 'application/x-claudia-tab';
@@ -89,7 +90,7 @@ export default class Tabs extends ClaudiaPlugin<Config> {
   private active: string | null = null;
   private lastActive: string | null = null;
   private forceNew = false;
-  private staleTitle: string | null = null;
+  private titles = new TitleTracker();
   private strip = document.createElement('div');
   private navCount = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -143,6 +144,7 @@ export default class Tabs extends ClaudiaPlugin<Config> {
 
   private onNavigate(url: URL) {
     this.navCount++;
+    this.titles.navigated();
     const p = tabPath(url.pathname);
     if (!p) {
       if (this.active) this.lastActive = this.active;
@@ -154,23 +156,32 @@ export default class Tabs extends ClaudiaPlugin<Config> {
     this.tabs = visit(this.tabs, p, previous, this.mode, this.forceNew);
     this.forceNew = false;
     this.active = this.lastActive = p;
-    // document.title still shows the page we left for a moment.
-    this.staleTitle = document.title;
     if (p === NEW_CHAT) this.tabs = setTitle(this.tabs, p, cleanTitle('', p));
+    this.readTitle();
     this.changed();
+  }
+
+  /** Names the selected tab after the page's title. True if that changed a tab. */
+  private readTitle(): boolean {
+    // The URL already moved but onNavigate hasn't run yet: this title isn't the old tab's.
+    if (tabPath(location.pathname) !== this.active) return false;
+    const title = this.titles.read(document.title);
+    if (title === null || !this.active) return false;
+    const before = this.tabs;
+    this.tabs = setTitle(before, this.active, cleanTitle(title, this.active));
+    return this.tabs !== before;
+  }
+
+  /** Names tabs that still have no title after their sidebar row. True if that changed a tab. */
+  private nameFromSidebar(): boolean {
+    const before = this.tabs;
+    for (const tab of before) if (!tab.title) this.tabs = setTitle(this.tabs, tab.path, rowTitle(tab.path));
+    return this.tabs !== before;
   }
 
   private watchTitle() {
     const update = () => {
-      if (!this.active || document.title === this.staleTitle) return;
-      this.staleTitle = null;
-      const t = cleanTitle(document.title, this.active);
-      if (!t) return;
-      const next = setTitle(this.tabs, this.active, t);
-      if (next !== this.tabs) {
-        this.tabs = next;
-        this.changed();
-      }
+      if (this.readTitle()) this.changed();
     };
     const mo = new MutationObserver(update);
     const attach = () => {
@@ -181,7 +192,10 @@ export default class Tabs extends ClaudiaPlugin<Config> {
     else document.addEventListener('DOMContentLoaded', attach, { once: true, signal: this.api.signal });
     this.api.signal.addEventListener('abort', () => mo.disconnect());
     // In case the title changes without us seeing it (or matches the old one).
-    const iv = setInterval(update, 1500);
+    const iv = setInterval(() => {
+      const read = this.readTitle();
+      if (this.nameFromSidebar() || read) this.changed();
+    }, 1500);
     this.api.signal.addEventListener('abort', () => clearInterval(iv));
   }
 

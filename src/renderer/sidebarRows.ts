@@ -31,6 +31,13 @@ export function rowAt(target: EventTarget | null): Row | null {
   return { path, title, el };
 }
 
+/** The name the sidebar shows for a page ("/chat/<uuid>"), or '' if it has no row there. */
+export function rowTitle(path: string): string {
+  const [, kind, id] = path.split('/');
+  if (!kind || !id || !KINDS[kind] || !ID.test(id)) return '';
+  return rowAt(document.querySelector(`[data-row-key="${kind}:${id}"]`))?.title ?? '';
+}
+
 export type RowMenuItem = { label: string; run(row: Row): void };
 
 const STYLE = `
