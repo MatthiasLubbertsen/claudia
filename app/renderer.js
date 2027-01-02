@@ -477,6 +477,21 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     const t = docTitle.replace(/\s+[-–—|]\s+Claude\s*$/i, "").trim();
     return t && t.toLowerCase() !== "claude" ? t.slice(0, 200) : "";
   }
+  var TitleTracker = class {
+    seen = null;
+    stale = null;
+    /** The page changed. */
+    navigated() {
+      this.stale = this.seen;
+    }
+    /** `title` if it belongs to the current page, otherwise null. */
+    read(title) {
+      if (title === this.stale) return null;
+      this.stale = null;
+      this.seen = title;
+      return title;
+    }
+  };
   function restoreState(value) {
     const out = { tabs: [], active: null };
     const v = value;
@@ -565,6 +580,11 @@ ${decls.map((d) => `  ${d} !important;`).join("\n")}
     const label = el.querySelector('[data-cds="OverflowTooltip"]');
     const title = (label?.innerText || label?.textContent || "").trim().slice(0, 200);
     return { path, title, el };
+  }
+  function rowTitle(path) {
+    const [, kind, id] = path.split("/");
+    if (!kind || !id || !KINDS[kind] || !ID2.test(id)) return "";
+    return rowAt(document.querySelector(`[data-row-key="${kind}:${id}"]`))?.title ?? "";
   }
   var STYLE = `
 [data-claudia-row-item] { cursor: default; user-select: none; }
@@ -705,7 +725,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     active = null;
     lastActive = null;
     forceNew = false;
-    staleTitle = null;
+    titles = new TitleTracker();
     strip = document.createElement("div");
     navCount = 0;
     saveTimer = null;
@@ -752,6 +772,7 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
     }
     onNavigate(url) {
       this.navCount++;
+      this.titles.navigated();
       const p = tabPath(url.pathname);
       if (!p) {
         if (this.active) this.lastActive = this.active;
@@ -763,21 +784,28 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       this.tabs = visit(this.tabs, p, previous, this.mode, this.forceNew);
       this.forceNew = false;
       this.active = this.lastActive = p;
-      this.staleTitle = document.title;
       if (p === NEW_CHAT) this.tabs = setTitle(this.tabs, p, cleanTitle("", p));
+      this.readTitle();
       this.changed();
+    }
+    /** Names the selected tab after the page's title. True if that changed a tab. */
+    readTitle() {
+      if (tabPath(location.pathname) !== this.active) return false;
+      const title = this.titles.read(document.title);
+      if (title === null || !this.active) return false;
+      const before = this.tabs;
+      this.tabs = setTitle(before, this.active, cleanTitle(title, this.active));
+      return this.tabs !== before;
+    }
+    /** Names tabs that still have no title after their sidebar row. True if that changed a tab. */
+    nameFromSidebar() {
+      const before = this.tabs;
+      for (const tab of before) if (!tab.title) this.tabs = setTitle(this.tabs, tab.path, rowTitle(tab.path));
+      return this.tabs !== before;
     }
     watchTitle() {
       const update = () => {
-        if (!this.active || document.title === this.staleTitle) return;
-        this.staleTitle = null;
-        const t = cleanTitle(document.title, this.active);
-        if (!t) return;
-        const next = setTitle(this.tabs, this.active, t);
-        if (next !== this.tabs) {
-          this.tabs = next;
-          this.changed();
-        }
+        if (this.readTitle()) this.changed();
       };
       const mo = new MutationObserver(update);
       const attach = () => {
@@ -787,7 +815,10 @@ html[data-claudia-tabs-hidden] [data-claudia-tabs] { display: none !important; }
       if (document.head) attach();
       else document.addEventListener("DOMContentLoaded", attach, { once: true, signal: this.api.signal });
       this.api.signal.addEventListener("abort", () => mo.disconnect());
-      const iv = setInterval(update, 1500);
+      const iv = setInterval(() => {
+        const read = this.readTitle();
+        if (this.nameFromSidebar() || read) this.changed();
+      }, 1500);
       this.api.signal.addEventListener("abort", () => clearInterval(iv));
     }
     changed() {

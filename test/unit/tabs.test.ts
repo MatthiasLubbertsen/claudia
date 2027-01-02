@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  MAX_TABS, NEW_CHAT, addTab, adjacent, cleanTitle, closeOthers, closeTab, moveTab, restoreState, setTitle, tabPath, visit, type Tab,
+  MAX_TABS, NEW_CHAT, addTab, adjacent, cleanTitle, closeOthers, closeTab, moveTab, restoreState, setTitle, tabPath, TitleTracker, visit, type Tab,
 } from '../../src/plugins/Tabs/tabs.ts';
 
 const t = (path: string, title = ''): Tab => ({ path, title });
@@ -68,4 +68,22 @@ test('moveTab, adjacent, setTitle', () => {
   assert.equal(adjacent([], null, 1), null);
   assert.equal(setTitle(tabs, A, 'Hi')[0]!.title, 'Hi');
   assert.equal(setTitle(tabs, A, ''), tabs);
+});
+
+test('TitleTracker ignores the old page\'s title when Claude updates it after the URL', () => {
+  const titles = new TitleTracker();
+  assert.equal(titles.read('First - Claude'), 'First - Claude');
+  titles.navigated();
+  assert.equal(titles.read('First - Claude'), null);
+  assert.equal(titles.read('Second - Claude'), 'Second - Claude');
+});
+
+test('TitleTracker accepts a title that is already there when the navigation is noticed', () => {
+  const titles = new TitleTracker();
+  // The first page: nothing seen before, so its title counts right away.
+  titles.navigated();
+  assert.equal(titles.read('First - Claude'), 'First - Claude');
+  // Claude changed the URL and the title in one go.
+  titles.navigated();
+  assert.equal(titles.read('Second - Claude'), 'Second - Claude');
 });

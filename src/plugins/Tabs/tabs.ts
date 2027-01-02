@@ -22,6 +22,31 @@ export function cleanTitle(docTitle: string, path: string): string {
   return t && t.toLowerCase() !== 'claude' ? t.slice(0, 200) : '';
 }
 
+/**
+ * Works out whether document.title is about the page on screen. Claude sometimes
+ * updates it after the URL (so for a moment it still names the page you left) and
+ * sometimes together with the URL (when it drew the chat on mouse-down). So the
+ * title to ignore is the last one seen on the old page, not the one that's there
+ * by the time we hear about the navigation.
+ */
+export class TitleTracker {
+  private seen: string | null = null;
+  private stale: string | null = null;
+
+  /** The page changed. */
+  navigated() {
+    this.stale = this.seen;
+  }
+
+  /** `title` if it belongs to the current page, otherwise null. */
+  read(title: string): string | null {
+    if (title === this.stale) return null;
+    this.stale = null;
+    this.seen = title;
+    return title;
+  }
+}
+
 /** Saved state back from storage, dropping anything malformed. */
 export function restoreState(value: unknown): TabState {
   const out: TabState = { tabs: [], active: null };
